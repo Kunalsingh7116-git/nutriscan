@@ -6,6 +6,9 @@ const auth = require('../middleware/auth');
 const { RevokedSession, event, limit, sessionFor } = require('../security');
 const input = require('../input');
 const challenge = require('../emailChallenge');
+const guestDevice = require('../guestDevice');
+const publicUser = require('../userProfile');
+const { withWrite } = require('../transactions');
 
 router.use('/google', require('./googleAuth'));
 
@@ -50,29 +53,45 @@ const invalidCredentials = { message: 'Invalid credentials.' };
 // Compare against a fixed synthetic hash when there is no password account.
 const unusedPasswordHash = '$2a$10$X9rse9UpzTO.7P4vLahLHOZmmlor4dyUIvqC6WfzsTv14bsWYfp92';
 
-function publicUser(user) {
-  return { user_id: user.user_id, name: user.name, email: user.email, age: user.age, requires_password: true,
-    createdAt: user.createdAt, avatar: user.avatar, phone_number: user.phone_number };
-}
-
 router.post('/guest', guestLimit, async (req, res) => {
+  if (['cross-site', 'same-site'].includes(req.get('sec-fetch-site'))) return res.sendStatus(403);
+  res.set('Cache-Control', 'no-store');
   try {
+    const saved = guestDevice.readCredential(req);
+    if (saved) {
+      const existing = await User.findOne({
+        guestRecoveryHash: guestDevice.digest(saved), isGuest: true, deletingAt: null,
+      }).select('+sessionVersion');
+      if (existing) {
+        guestDevice.remember(res, saved);
+        return res.json({ token: sessionFor(existing), user: publicUser(existing) });
+      }
+      if (!req.body?.name) guestDevice.forget(res);
+    }
+    const { name, motionPreference } = req.body || {};
+    if (name === undefined) return res.status(200).json({ needsName: true });
+    if (!input.text(name, 80)) return res.status(400).json({ message: 'Enter a name with up to 80 characters.' });
+    const credential = guestDevice.newCredential();
     const user = await User.create({
-      isGuest: true,
-      name: { first: 'Guest', last: 'User' },
+      isGuest: true, name: { first: name.trim() }, displayName: name.trim(),
+      motionPreference: ['full', 'reduced', 'system'].includes(motionPreference) ? motionPreference : undefined,
       email: `${randomUUID()}@guest.invalid`,
+      guestRecoveryHash: guestDevice.digest(credential),
     });
-    res.set('Cache-Control', 'no-store').status(201).json({
-      token: sessionFor(user),
-      user: { user_id: user.user_id, name: user.name, isGuest: true },
-    });
+    guestDevice.remember(res, credential);
+    res.status(201).json({ token: sessionFor(user), user: publicUser(user) });
   } catch {
     event('guest.start_failed');
     res.status(503).json({ message: 'Couldn’t start a guest session. Try again shortly.' });
   }
 });
 
-router.post('/register', verifyLimit, async (req, res) => {
+function upgradeAuth(req, res, next) {
+  if (req.body?.upgrade !== true) return next();
+  return auth(req, res, () => auth.requireGuest(req, res, next));
+}
+
+router.post('/register', verifyLimit, upgradeAuth, async (req, res) => {
   const { first_name, last_name, password, phone_number, date_of_birth, code } = req.body || {};
   const email = input.email(req.body?.email);
   if (!email || !input.text(first_name, 80) || !input.text(last_name, 80)
@@ -82,6 +101,29 @@ router.post('/register', verifyLimit, async (req, res) => {
     return res.status(400).json({ message: 'Enter valid account details and a password with at least 12 characters.' });
   }
   try {
+    if (req.user?.isGuest) {
+      const passwordHash = await bcrypt.hash(password, 10);
+      const user = await withWrite(async session => {
+        if (!await challenge.consume('signup', email, code, session)) return null;
+        const upgraded = await User.findOneAndUpdate({
+          user_id: req.user.userId, isGuest: true, deletingAt: null,
+          sessionVersion: req.user.sessionVersion || { $in: [0, null] },
+        }, {
+          $set: {
+            name: { first: first_name.trim(), last: last_name.trim() }, email,
+            password: passwordHash, phone_number: phone_number ? [phone_number.trim()] : [],
+            date_of_birth, isGuest: false,
+          },
+          $unset: { guestRecoveryHash: '' },
+          $inc: { sessionVersion: 1 },
+        }, { new: true, session }).select('+sessionVersion +password');
+        if (!upgraded) throw Object.assign(new Error('Guest session unavailable'), { status: 409 });
+        return upgraded;
+      }, { requireTransaction: true });
+      if (!user) return res.status(400).json(codeError);
+      guestDevice.forget(res);
+      return res.set('Cache-Control', 'no-store').status(201).json({ token: sessionFor(user), user: publicUser(user) });
+    }
     if (!await challenge.consume('signup', email, code)) return res.status(400).json(codeError);
     const user = await User.create({
       name: { first: first_name.trim(), last: last_name.trim() },
@@ -90,6 +132,8 @@ router.post('/register', verifyLimit, async (req, res) => {
     res.set('Cache-Control', 'no-store').status(201).json({ token: sessionFor(user), user: publicUser(user) });
   } catch (error) {
     if (error.code === 11000) return res.status(400).json({ message: 'Couldn’t create this account. Check your details or sign in.' });
+    if (error.status === 409) return res.status(409).json({ message: 'This guest session has changed. Sign in to continue.' });
+    if (error.status === 503) return res.status(503).json({ message: 'Account conversion is temporarily unavailable. Your guest profile is saved.' });
     event('registration.failed');
     res.status(500).json({ message: 'Couldn’t create your account. Try again.' });
   }
@@ -139,6 +183,7 @@ router.post('/password-reset', verifyLimit, async (req, res) => {
 
 router.post('/logout', auth, async (req, res) => {
   try {
+    if (req.user.isGuest) await guestDevice.enrollLegacy(req, res);
     await RevokedSession.updateOne(
       { _id: req.user.sessionId },
       { $setOnInsert: { expiresAt: new Date(req.user.expiresAt * 1000) } },

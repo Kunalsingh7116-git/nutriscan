@@ -9,6 +9,7 @@ const { withWrite, withUserWrite } = require('../transactions');
 const { clearFor } = require('../emailChallenge');
 const GoogleSignIn = require('../models/GoogleSignIn');
 const { inspectPhoto } = require('../imageInput');
+const publicUser = require('../userProfile');
 
 const HealthProfile = require('../models/HealthProfile');
 const ConsumptionRecord = require('../models/ConsumptionRecord');
@@ -20,15 +21,6 @@ const personalModels = [HealthProfile, ConsumptionRecord, DailyIntake, Alert, Sa
 const deletionReasons = new Set([
   'no-longer-tracking', 'meal-logging', 'scan-accuracy', 'missing-features', 'technical-issues', 'privacy', 'other',
 ]);
-
-function publicUser(user) {
-  if (user.isGuest) return { user_id: user.user_id, name: user.name, isGuest: true };
-  return {
-    user_id: user.user_id, name: user.name, email: user.email, age: user.age,
-    phone_number: user.phone_number, requires_password: Boolean(user.password),
-    avatar: user.avatar, createdAt: user.createdAt,
-  };
-}
 
 router.get('/me', auth, async (req, res) => {
   try {
@@ -76,17 +68,23 @@ function validAvatar(value) {
   const encoded = value.slice(prefix.length);
   const bytes = Buffer.from(encoded, 'base64');
   if (bytes.toString('base64') !== encoded || inspectPhoto(bytes) !== 'image/jpeg') return false;
-  const { width, height } = imageSize(bytes);
-  return width === 192 && height === 192;
+  try {
+    const { width, height } = imageSize(bytes);
+    return width === 192 && height === 192;
+  } catch { return false; }
 }
 
-router.put('/me', auth, auth.requireAccount, async (req, res) => {
-  const { first_name, last_name, phone_number, avatar } = req.body || {};
+router.put('/me', auth, async (req, res) => {
+  const { first_name, last_name, phone_number, avatar, displayName, profileAge, calorieGoal, motionPreference } = req.body || {};
   if ((first_name !== undefined && !text(first_name, 80)) || (last_name !== undefined && !text(last_name, 80))
-    || (phone_number !== undefined && phone_number !== '' && !text(phone_number, 32))) {
+    || (phone_number !== undefined && phone_number !== '' && !text(phone_number, 32))
+    || (displayName !== undefined && !text(displayName, 80))
+    || (motionPreference !== undefined && !['full', 'reduced', 'system'].includes(motionPreference))
+    || (profileAge != null && (!Number.isInteger(profileAge) || profileAge < 0 || profileAge > 130))
+    || (calorieGoal != null && (!Number.isInteger(calorieGoal) || calorieGoal < 1 || calorieGoal > 20000))) {
     return res.status(400).json({ message: 'Enter valid profile details.' });
   }
-  if (avatar !== undefined && !validAvatar(avatar)) {
+  if (avatar != null && !validAvatar(avatar)) {
     return res.status(400).json({ message: 'Choose a valid profile photo and try again.' });
   }
 
@@ -95,11 +93,15 @@ router.put('/me', auth, auth.requireAccount, async (req, res) => {
   if (last_name !== undefined) update['name.last'] = last_name.trim();
   if (phone_number !== undefined) update.phone_number = phone_number ? [phone_number.trim()] : [];
   if (avatar !== undefined) update.avatar = avatar;
+  if (displayName !== undefined) update.displayName = displayName.trim();
+  if (profileAge !== undefined) update.profileAge = profileAge;
+  if (calorieGoal !== undefined) update.calorieGoal = calorieGoal;
+  if (motionPreference !== undefined) update.motionPreference = motionPreference;
   const userId = req.user.userId;
 
   try {
     const user = await withUserWrite(userId, session => User.findOneAndUpdate(
-      { user_id: userId, deletingAt: null }, { $set: update }, { session, new: true, runValidators: true }
+      { user_id: userId, deletingAt: null, sessionVersion: req.user.sessionVersion || { $in: [0, null] } }, { $set: update }, { session, new: true, runValidators: true }
     ).select('+password'));
     if (!user) return res.sendStatus(401);
     res.set('Cache-Control', 'no-store').json(publicUser(user));

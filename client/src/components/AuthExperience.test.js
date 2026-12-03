@@ -69,6 +69,22 @@ test('guest sign-in skips validation and disables both submits while pending', a
   expect(mockLogin).toHaveBeenCalledWith('guest-token', user);
 });
 
+test('first-time guests give their name before an account is created', async () => {
+  api.post.mockResolvedValueOnce({ data: { needsName: true } })
+    .mockResolvedValueOnce({ data: { token: 'guest-token', user: { isGuest: true } } });
+  render(<MotionProvider><MemoryRouter><Login /></MemoryRouter></MotionProvider>);
+  fireEvent.click(screen.getByRole('button', { name: 'Continue as Guest' }));
+  expect(await screen.findByRole('heading', { name: 'What should we call you?' })).toBeVisible();
+  const name = screen.getByLabelText('Display name');
+  expect(name).toHaveFocus();
+  expect(mockLogin).not.toHaveBeenCalled();
+  fireEvent.change(name, { target: { value: 'First Guest' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Continue as Guest' }));
+  expect(await screen.findByText('Guest session ready.')).toBeVisible();
+  expect(api.post).toHaveBeenNthCalledWith(2, '/auth/guest', { name: 'First Guest', motionPreference: 'system' },
+    expect.objectContaining({ signal: expect.anything() }));
+});
+
 test('login validates inline and maps credential, network, and rate-limit failures', async () => {
   api.post.mockRejectedValueOnce({ response: { status: 400 } })
     .mockRejectedValueOnce(new Error('Network Error'))

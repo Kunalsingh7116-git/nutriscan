@@ -25,27 +25,32 @@ const settingsPath = '/profile/account';
 
 export default function Profile() {
   const { user } = useAuth();
-  return user?.isGuest ? <GuestProfile /> : <AccountProfile user={user} />;
+  return user?.isGuest ? <GuestProfile user={user} /> : <AccountProfile user={user} />;
 }
 
-function GuestProfile() {
+function GuestProfile({ user }) {
   const { logout } = useAuth();
   const navigate = useNavigate();
   const [leaving, setLeaving] = useState(false);
+  const { state: routeState } = useLocation();
+  const reduced = useReducedMotion();
 
-  async function leave(destination) {
+  async function leave() {
     setLeaving(true);
     const ended = await logout();
-    navigate(destination, { replace: true, state: { logoutFailed: !ended } });
+    navigate('/login', { replace: true, state: { logoutFailed: !ended } });
   }
 
   return <div className="page profile-page account-surface">
     <ProfilePageHeader title="Your profile" />
     <section className="account-identity account-identity-centered" aria-label="Guest profile">
-      <div><h2>Guest</h2><p>Guest activity is available only during this session and won’t carry over to a new account.</p></div>
-      <button type="button" className="btn btn-primary" disabled={leaving} onClick={() => leave('/register')}>Create an account</button>
-      <button type="button" className="btn btn-outline" disabled={leaving} onClick={() => leave('/login')}>Sign out</button>
+      <ProfileAvatar user={user} shared />
+      <div><h2>{user.displayName || user.name?.first || 'Guest'}</h2><p>Your nutrition journey is saved on this device. Create an account to access your data across devices.</p></div>
+      <Link to={editPath} className="btn btn-outline" viewTransition={!reduced}><Pencil size={15} aria-hidden="true" /> Edit profile</Link>
+      <button type="button" className="btn btn-primary" disabled={leaving} onClick={() => navigate('/register')}>Create an account</button>
+      <button type="button" className="btn btn-outline" disabled={leaving} onClick={leave}>Sign out</button>
     </section>
+    {routeState?.profileSaved && <div className="profile-status" role="status"><p><Check size={17} aria-hidden="true" /> Profile saved</p></div>}
   </div>;
 }
 

@@ -7,6 +7,9 @@ module.exports = mongoose.model('GoogleSignIn', new mongoose.Schema({
   android: Boolean,
   status: String,
   userId: String,
+  guestSessionId: String,
+  googleSubject: String,
+  verifiedEmail: String,
   error: String,
   expiresAt: { type: Date, expires: 0, required: true },
 }));

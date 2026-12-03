@@ -7,7 +7,7 @@ import Brand from '../components/Brand';
 import AuthExperience from '../components/AuthExperience';
 import GoogleSignIn from '../components/GoogleSignIn';
 import SmoothButton from '../components/ui/SmoothButton';
-import useReducedMotion from '../hooks/useReducedMotion';
+import { useMotionPreference } from '../hooks/useReducedMotion';
 import { LoginScrollControls, LoginThemeSwitch, useLoginTheme } from '../components/LoginControls';
 import './Login.css';
 
@@ -42,8 +42,11 @@ export default function Login() {
   const [success, setSuccess] = useState(null);
   const [fieldErrors, setFieldErrors] = useState({});
   const [showPassword, setShowPassword] = useState(false);
+  const [guestName, setGuestName] = useState(null);
+  const nameInput = useRef(null);
+  const namingGuest = guestName !== null;
   const { login } = useAuth();
-  const reduced = useReducedMotion();
+  const { reduced, preference } = useMotionPreference();
   const [systemReduced, setSystemReduced] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   const reducedMotion = reduced || systemReduced;
   const theme = useLoginTheme();
@@ -97,7 +100,11 @@ export default function Login() {
   useLayoutEffect(() => {
     if (shouldFocusTitle.current) title.current.focus({ preventScroll: true });
     shouldFocusTitle.current = false;
-  }, [resetStep]);
+  }, [resetStep, namingGuest]);
+
+  useLayoutEffect(() => {
+    if (namingGuest) nameInput.current?.focus({ preventScroll: true });
+  }, [namingGuest]);
 
   async function run(action) {
     if (busy || request.current) return;
@@ -116,8 +123,10 @@ export default function Login() {
         setNotice('Your password was changed. Sign in with your new password.');
       } else {
         const endpoint = action === 'guest' ? '/auth/guest' : '/auth/login';
-        const { data } = await api.post(endpoint, action === 'guest' ? null : form, options);
-        setSuccess(data);
+        const body = action === 'guest' ? (namingGuest ? { name: guestName.trim(), motionPreference: preference } : null) : form;
+        const { data } = await api.post(endpoint, body, options);
+        if (action === 'guest' && data.needsName) setGuestName('');
+        else setSuccess(data);
       }
     } catch (err) {
       if (controller.signal.aborted) return;
@@ -171,13 +180,13 @@ export default function Login() {
       <AuthExperience>
         <div className="auth-card">
           <LoginThemeSwitch {...theme} />
-          {resetStep > 0 && <button type="button" className="btn auth-flow-link auth-back" disabled={busy} onClick={() => changeStep(0)}>
+          {(resetStep > 0 || namingGuest) && <button type="button" className="btn auth-flow-link auth-back" disabled={busy} onClick={() => { if (namingGuest) setGuestName(null); changeStep(0); }}>
             <ArrowLeft size={16} aria-hidden="true" /> Back to sign-in
           </button>}
           <div className="auth-logo">
             <Brand />
-            <h1 ref={title} tabIndex={-1} data-focus-target>{resetStep === 2 ? 'Enter your recovery code' : resetStep === 1 ? 'Reset your password' : 'Welcome back'}</h1>
-            <p>{resetStep === 2 ? 'Check your inbox and spam folder for the 8-digit code.'
+            <h1 ref={title} tabIndex={-1} data-focus-target>{namingGuest ? 'What should we call you?' : resetStep === 2 ? 'Enter your recovery code' : resetStep === 1 ? 'Reset your password' : 'Welcome back'}</h1>
+            <p>{namingGuest ? 'Keep your browser’s site cookies to return to this guest profile.' : resetStep === 2 ? 'Check your inbox and spam folder for the 8-digit code.'
               : resetStep === 1 ? 'Enter the email you use for NutriScan.' : 'Sign in to see your nutrition and log meals.'}</p>
           </div>
           {error && <div className="alert-box alert-error" role="alert">{error}
@@ -188,7 +197,23 @@ export default function Login() {
             {success.user.isGuest ? 'Guest session ready.' : 'Signed in successfully.'}</p>}
           {!resetStep && !notice && state?.accountDeleted && <p className="alert-box alert-success" role="status">Your NutriScan account was deleted.</p>}
           {!resetStep && !notice && state?.logoutFailed && <p className="alert-box alert-error" role="alert">Signed out on this device. The server could not end this session.</p>}
-          <form noValidate onSubmit={handleSubmit}>
+          {namingGuest ? <form onSubmit={event => {
+            event.preventDefault();
+            if (!guestName.trim()) {
+              setError('Enter your name to continue.');
+              nameInput.current?.focus();
+              return;
+            }
+            run('guest');
+          }}>
+            <div className="form-group">
+              <label className="form-label" htmlFor="guest-name">Display name</label>
+              <input ref={nameInput} id="guest-name" className="form-input" autoComplete="nickname"
+                value={guestName} maxLength={80} required readOnly={busy} onChange={event => { setGuestName(event.target.value); setError(''); }} />
+            </div>
+            <SmoothButton type="submit" className="btn btn-primary auth-submit" loading={pending === 'guest'}
+              disabled={busy} reduceMotion={reducedMotion}>Continue as Guest</SmoothButton>
+          </form> : <form noValidate onSubmit={handleSubmit}>
             <div className="form-group">
               <label className="form-label" htmlFor="login-email">Email</label>
               <input id="login-email" autoComplete="email" className="form-input" type="email" value={form.email}
@@ -226,8 +251,8 @@ export default function Login() {
             {resetStep === 2 && <button type="button" className="btn auth-flow-link" disabled={busy} onClick={() => changeStep(1)}>
               Change email or request a new code
             </button>}
-          </form>
-          {resetStep === 0 && <>
+          </form>}
+          {!namingGuest && resetStep === 0 && <>
             <div className="login-divider">or</div>
             <SmoothButton type="button" className="btn btn-outline login-guest-button" loading={pending === 'guest'}
               disabled={busy} reduceMotion={reducedMotion} onClick={() => run('guest')}>Continue as Guest</SmoothButton>

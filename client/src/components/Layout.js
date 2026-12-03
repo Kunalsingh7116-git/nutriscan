@@ -5,6 +5,7 @@ import { Bell, BookOpen, Camera, ChevronRight, LayoutGrid, Leaf, Plus, UserRound
 import { useAuth } from '../context/AuthContext';
 import api from '../utils/api';
 import Brand from './Brand';
+import { ProfileAvatar } from './ProfileIdentity';
 import RouteLoading from './RouteLoading';
 import MobileNavigation from './MobileNavigation';
 import { preloadRoute } from '../utils/routeLoaders';
@@ -73,8 +74,8 @@ export default function Layout() {
           <h2>A little more mindful.</h2><p>One meal at a time. Keep your food story in one place.</p>
           <Link className="btn btn-primary" to="/log-food"><Plus size={16} aria-hidden="true" />Log a meal</Link>
         </div>
-        <Link className="sidebar-account" to="/profile"><span className="account-avatar">{user?.name?.first?.[0] || 'N'}</span>
-          <span><strong>{user?.name?.first || 'My account'}</strong><small>Personal workspace</small></span><ChevronRight size={15} aria-hidden="true" /></Link>
+        <Link className="sidebar-account" to="/profile"><ProfileAvatar user={user} className="account-avatar" fallback="N" />
+          <span><strong>{user?.displayName || user?.name?.first || 'My account'}</strong><small>Personal workspace</small></span><ChevronRight size={15} aria-hidden="true" /></Link>
       </aside>
       <div className="main-content">
         <header className="workspace-header">

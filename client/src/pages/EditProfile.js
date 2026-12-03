@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Camera } from 'lucide-react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { ProfileAvatar, ProfilePageHeader } from '../components/ProfileIdentity';
+import { accountName, ProfileAvatar, ProfilePageHeader } from '../components/ProfileIdentity';
 import DeleteAccountAction from '../components/DeleteAccountAction';
 import api from '../utils/api';
 import { healthFields, lifestyles, useHealthProfile } from '../utils/healthProfile';
@@ -22,7 +22,9 @@ function healthValues(profile) {
 }
 
 async function prepareAvatar(file) {
-  if (!file.type.startsWith('image/') || file.size > 20 * 1024 * 1024) throw new Error('Choose a photo smaller than 20 MB.');
+  if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || !file.size || file.size > 20 * 1024 * 1024) {
+    throw new Error('Choose a photo in JPEG, PNG, or WebP format, up to 20 MB.');
+  }
   const url = URL.createObjectURL(file);
   try {
     const source = new Image();
@@ -35,7 +37,11 @@ async function prepareAvatar(file) {
     context.fillStyle = '#fff';
     context.fillRect(0, 0, 192, 192);
     context.drawImage(source, (source.naturalWidth - edge) / 2, (source.naturalHeight - edge) / 2, edge, edge, 0, 0, 192, 192);
-    return canvas.toDataURL('image/jpeg', 0.8);
+    for (const quality of [0.8, 0.65, 0.5]) {
+      const avatar = canvas.toDataURL('image/jpeg', quality);
+      if (avatar.length <= 48000) return avatar;
+    }
+    throw new Error('Choose a photo with less detail or a smaller file.');
   } finally {
     URL.revokeObjectURL(url);
   }
@@ -43,15 +49,14 @@ async function prepareAvatar(file) {
 
 function HealthFields({ profile, edits, onChange }) {
   const form = { ...healthValues(profile), ...edits };
-  const required = Boolean(profile || Object.values(edits).some(Boolean));
   return (
     <fieldset className="profile-field-group" id="edit-health">
       <legend>Health details</legend>
       <div className="profile-measure-fields">
         {[['Weight', 'weight', 'kg', 'kilograms'], ['Height', 'height', 'cm', 'centimeters']].map(([name, field, unit, ariaUnit]) => <label key={field}>
           <span>{name}</span>
-          <span className="profile-unit-input"><input className="form-input" type="number" step="any" min="0.1" inputMode="decimal"
-            aria-label={name + ' in ' + ariaUnit} value={form[field]} required={required}
+          <span className="profile-unit-input"><input className="form-input" type="number" step="any" min="0.1" max="700" inputMode="decimal"
+            aria-label={name + ' in ' + ariaUnit} value={form[field]}
             onChange={event => onChange(field, event.target.value)} /><span aria-hidden="true">{unit}</span></span>
         </label>)}
       </div>
@@ -59,7 +64,7 @@ function HealthFields({ profile, edits, onChange }) {
         <legend>Activity level</legend>
         <div className="profile-options">
           {lifestyles.map(({ value, label }) => <label key={value}>
-            <input type="radio" name="activity" value={value} checked={form.lifestyle_type === value} required={required}
+            <input type="radio" name="activity" value={value} checked={form.lifestyle_type === value}
               onChange={() => onChange('lifestyle_type', value)} /><span>{label}</span>
           </label>)}
         </div>
@@ -96,6 +101,9 @@ export default function EditProfile() {
     first_name: user?.name?.first ?? '',
     last_name: user?.name?.last ?? '',
     phone_number: user?.phone_number?.[0] ?? '',
+    displayName: user?.isGuest ? user.displayName || user.name?.first : accountName(user),
+    profileAge: user?.age ?? '',
+    calorieGoal: user?.calorieGoal ?? '',
     avatar: user?.avatar,
     ...personal,
   };
@@ -124,19 +132,25 @@ export default function EditProfile() {
     setError('');
     let healthSaved = false;
     try {
-      const profileForm = { ...healthValues(profile), ...health };
-      if (state === 'ready' && Object.keys(health).length && (profile || Object.values(health).some(Boolean))) {
-        const { data } = await api.put('/health-profiles', {
-          weight: Number(profileForm.weight), height: Number(profileForm.height),
-          lifestyle_type: profileForm.lifestyle_type, allergies: splitEntries(profileForm.allergies),
-          medical_conditions: splitEntries(profileForm.medical_conditions),
-        });
+      if (state === 'ready' && Object.keys(health).length) {
+        const updates = { ...health };
+        for (const field of ['weight', 'height']) {
+          if (field in updates) updates[field] = updates[field] === '' ? null : Number(updates[field]);
+        }
+        for (const [field] of healthFields) {
+          if (field in updates) updates[field] = splitEntries(updates[field]);
+        }
+        const { data } = await api.put('/health-profiles', updates);
         healthSaved = true;
         setProfile(data);
         setHealth({});
       }
       if (Object.keys(personal).length) {
-        const { data } = await api.put('/users/me', personal);
+        const updates = { ...personal };
+        for (const field of ['profileAge', 'calorieGoal']) {
+          if (field in updates) updates[field] = updates[field] === '' ? null : Number(updates[field]);
+        }
+        const { data } = await api.put('/users/me', updates);
         setUser(previous => ({ ...previous, ...data }));
       }
       navigate(profilePath, { replace: true, state: { profileSaved: true } });
@@ -160,17 +174,22 @@ export default function EditProfile() {
     <div className="page profile-edit-page account-surface">
       <ProfilePageHeader title="Edit profile" back={back} backLabel={back === profilePath ? 'Back to Profile' : 'Back to Account Settings'} />
       <div className="profile-edit-image">
-        <ProfileAvatar user={{ ...user, avatar: account.avatar, name: { first: account.first_name, last: account.last_name } }} shared />
+        <ProfileAvatar user={{ ...user, avatar: account.avatar, displayName: account.displayName, name: { first: account.first_name, last: account.last_name } }} shared />
         <button className="profile-photo-button" type="button" aria-label="Change profile photo" disabled={preparing || saving}
           onClick={() => photoInput.current?.click()}><Camera size={19} aria-hidden="true" /></button>
-        <input ref={photoInput} type="file" accept="image/*" capture="user" hidden onChange={changePhoto} />
+        <input ref={photoInput} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={changePhoto} />
       </div>
+      {account.avatar && <p className="profile-photo-status"><button type="button" className="btn btn-outline"
+        disabled={preparing || saving} onClick={() => setPersonal(values => ({ ...values, avatar: null }))}>Remove photo</button></p>}
       {preparing && <p className="profile-photo-status" role="status">Preparing profile photo…</p>}
       <form className="profile-editor" onSubmit={save} aria-busy={saving}>
         <fieldset className="profile-edit-fields" disabled={saving}>
           {healthFirst && healthContent}
           <fieldset className="profile-field-group profile-personal-fields">
             <legend>Personal information</legend>
+            <label>Display name<input className="form-input" value={account.displayName ?? ''} autoComplete="nickname" maxLength={80} required
+              onChange={event => setPersonal(values => ({ ...values, displayName: event.target.value }))} /></label>
+            {!user?.isGuest && <>
             <div className="profile-measure-fields">
               {[['First name', 'first_name', 'given-name'], ['Last name', 'last_name', 'family-name']].map(([label, field, autoComplete]) => (
                 <label key={field}>{label}<input className="form-input" value={account[field]} autoComplete={autoComplete} maxLength={80} required
@@ -180,6 +199,13 @@ export default function EditProfile() {
             <label>Email<input className="form-input" type="email" value={user?.email ?? ''} readOnly autoComplete="email" /></label>
             <label>Phone number <small>Optional</small><input className="form-input" type="tel" value={account.phone_number}
               autoComplete="tel" maxLength={32} onChange={event => setPersonal(values => ({ ...values, phone_number: event.target.value }))} /></label>
+            </>}
+            <div className="profile-measure-fields">
+              <label>Age <small>Optional</small><input className="form-input" type="number" inputMode="numeric" min="0" max="130" step="1"
+                value={account.profileAge} onChange={event => setPersonal(values => ({ ...values, profileAge: event.target.value }))} /></label>
+              <label>Daily calorie goal <small>Optional</small><input className="form-input" type="number" inputMode="numeric" min="1" max="20000" step="1"
+                value={account.calorieGoal} placeholder="2,000 kcal" onChange={event => setPersonal(values => ({ ...values, calorieGoal: event.target.value }))} /></label>
+            </div>
           </fieldset>
           {!healthFirst && healthContent}
         </fieldset>
@@ -188,7 +214,7 @@ export default function EditProfile() {
       </form>
       <div className="profile-edit-footer">
         <Link className="btn btn-outline" to={back}>Cancel</Link>
-        <DeleteAccountAction compact disabled={saving} />
+        {!user?.isGuest && <DeleteAccountAction compact disabled={saving} />}
       </div>
     </div>
   );

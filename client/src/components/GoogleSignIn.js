@@ -9,7 +9,7 @@ const storageKey = 'ns_google_claim';
 const android = navigator.userAgent.includes('NutriScanAndroid');
 const nativeGoogle = navigator.userAgent.includes('NutriScanNativeGoogle');
 
-export default function GoogleSignIn({ disabled, onAuthenticated, onPendingChange, reduceMotion }) {
+export default function GoogleSignIn({ disabled, onAuthenticated, onPendingChange, reduceMotion, upgrade }) {
   const { login } = useAuth();
   const navigate = useNavigate();
   const { pathname } = useLocation();
@@ -93,13 +93,13 @@ export default function GoogleSignIn({ disabled, onAuthenticated, onPendingChang
     setError('');
     try {
       if (nativeGoogle) {
-        const { data } = await api.post('/auth/google/native/start');
+        const { data } = await api.post('/auth/google/native/start', upgrade ? { upgrade: true } : undefined);
         nativeNonce.current = data.nonce;
         const query = new URLSearchParams({ nonce: data.nonce, client_id: data.clientId });
         window.location.assign('/android/google-sign-in?' + query);
         return;
       }
-      const { data } = await api.post('/auth/google/start', { android });
+      const { data } = await api.post('/auth/google/start', { android, ...(upgrade ? { upgrade: true } : {}) });
       sessionStorage.setItem(storageKey, data.claim);
       if (android) setClaim(data.claim);
       window.location.assign(data.url);
@@ -118,7 +118,7 @@ export default function GoogleSignIn({ disabled, onAuthenticated, onPendingChang
         <button className="btn btn-outline" type="button" disabled={onAuthenticated && disabled} onClick={() => {
           sessionStorage.removeItem(storageKey);
           setClaim(null);
-          if (pathname === '/auth/google') navigate('/login', { replace: true });
+          if (pathname === '/auth/google') navigate(upgrade ? '/register' : '/login', { replace: true });
         }}>Cancel Google sign-in</button>
       </> : <>
         {onAuthenticated ? <SmoothButton className="btn btn-outline" disabled={disabled || !available} loading={starting} reduceMotion={reduceMotion} onClick={start}>

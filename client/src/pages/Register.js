@@ -8,13 +8,17 @@ import GoogleSignIn from '../components/GoogleSignIn';
 import SmoothButton from '../components/ui/SmoothButton';
 
 export default function Register() {
-  const [form, setForm] = useState({ first_name: '', last_name: '', email: '', password: '', phone_number: '', date_of_birth: '' });
+  const { login, user } = useAuth();
+  const upgrade = user?.isGuest === true;
+  const [form, setForm] = useState(() => ({
+    first_name: upgrade ? user.name?.first ?? '' : '', last_name: upgrade ? user.name?.last ?? '' : '',
+    email: '', password: '', phone_number: '', date_of_birth: '',
+  }));
   const [error, setError] = useState('');
   const [emailUnavailable, setEmailUnavailable] = useState(false);
   const [loading, setLoading] = useState(false);
   const [codeSent, setCodeSent] = useState(false);
   const [code, setCode] = useState('');
-  const { login } = useAuth();
   const navigate = useNavigate();
 
   const handleSubmit = async (e) => {
@@ -26,7 +30,7 @@ export default function Register() {
         setCodeSent(true);
         return;
       }
-      const r = await api.post('/auth/register', { ...form, code });
+      const r = await api.post('/auth/register', { ...form, code, ...(upgrade ? { upgrade: true } : {}) });
       login(r.data.token, r.data.user);
       navigate('/dashboard');
     } catch (err) {
@@ -89,9 +93,9 @@ export default function Register() {
             {codeSent ? 'Create account' : 'Send verification code'}
           </SmoothButton>
         </form>
-        <GoogleSignIn disabled={loading} />
+        <GoogleSignIn disabled={loading} upgrade={upgrade} />
         <p style={{ textAlign: 'center', marginTop: 20, fontSize: '0.85rem', color: 'var(--text-muted)' }}>
-          Have an account? <Link to="/login" style={{ color: 'var(--accent)', textDecoration: 'none', fontWeight: 700 }}>Sign In</Link>
+          {upgrade ? <Link to="/profile">Back to your guest profile</Link> : <>Have an account? <Link to="/login" style={{ color: 'var(--accent)', textDecoration: 'none', fontWeight: 700 }}>Sign In</Link></>}
         </p>
       </div>
     </AuthExperience>

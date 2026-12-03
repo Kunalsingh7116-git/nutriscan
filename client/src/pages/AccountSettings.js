@@ -6,6 +6,7 @@ import { accountName, ProfileAvatar, ProfilePageHeader } from '../components/Pro
 import { useAuth } from '../context/AuthContext';
 import { useMotionPreference } from '../hooks/useReducedMotion';
 import { preloadRoute } from '../utils/routeLoaders';
+import api from '../utils/api';
 import './Profile.css';
 import './AccountSettings.css';
 
@@ -18,11 +19,25 @@ function SettingLink({ to, Icon, title, state, shared = false }) {
 }
 
 export default function AccountSettings() {
-  const { user, logout } = useAuth();
+  const { user, logout, setUser } = useAuth();
   const { reduced, preference, changePreference } = useMotionPreference();
   const navigate = useNavigate();
   const [signingOut, setSigningOut] = useState(false);
+  const [savingMotion, setSavingMotion] = useState(false);
+  const [motionError, setMotionError] = useState('');
   useEffect(() => { preloadRoute('/profile'); preloadRoute('/profile/edit'); }, []);
+
+  async function saveMotion(next) {
+    setSavingMotion(true);
+    setMotionError('');
+    changePreference(next);
+    try {
+      const { data } = await api.put('/users/me', { motionPreference: next });
+      setUser(current => current?.user_id === data.user_id ? { ...current, motionPreference: data.motionPreference } : current);
+    } catch {
+      setMotionError('Motion preference changed on this device. Its account copy couldn’t be saved. Try again.');
+    } finally { setSavingMotion(false); }
+  }
 
   async function signOut() {
     if (signingOut) return;
@@ -56,13 +71,15 @@ export default function AccountSettings() {
             <span className="account-setting-icon"><Activity size={19} aria-hidden="true" /></span>
             <div><strong id="motion-switch-label">Reduce motion</strong>
               {preference === 'system' ? <small>Following your device setting</small>
-                : <button className="text-button account-setting-reset" type="button" onClick={() => changePreference('system')}>Follow device setting</button>}
+                : <button className="text-button account-setting-reset" type="button" disabled={savingMotion} onClick={() => saveMotion('system')}>Follow device setting</button>}
             </div>
             <button className="account-setting-switch" role="switch" type="button" aria-checked={reduced} aria-labelledby="motion-switch-label"
-              onClick={() => changePreference(reduced ? 'full' : 'reduced')}><span /></button>
+              disabled={savingMotion} onClick={() => saveMotion(reduced ? 'full' : 'reduced')}><span /></button>
           </div>
         </div>
       </section>
+
+      {motionError && <p className="alert-box alert-error" role="alert">{motionError}</p>}
 
       <section className="account-settings-group" aria-labelledby="settings-account">
         <h2 id="settings-account">Privacy &amp; account</h2>

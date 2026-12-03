@@ -352,3 +352,5 @@ select.form-input { padding-right:32px; appearance:none; background-image:url("d
 @media(pointer:coarse) {
   .form-input:is(input,select,textarea) { font-size:max(16px,1rem); }
 }
+
+.account-avatar img { width: 100%; height: 100%; border-radius: inherit; object-fit: cover; }

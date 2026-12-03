@@ -70,7 +70,8 @@ export default function Dashboard() {
   });
   const hour = new Date().getHours();
   const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
-  const firstName = user?.name?.first?.trim();
+  const firstName = user?.displayName || user?.name?.first?.trim();
+  const calorieGoal = user?.calorieGoal ?? metrics[0].goal;
 
   function moveDate(step) {
     const next = new Date(selected);
@@ -110,9 +111,9 @@ export default function Dashboard() {
       </section>
       <section className="daily-balance" aria-labelledby="daily-balance-title">
         <div className="section-heading"><h2 id="daily-balance-title">Daily energy</h2><Flame size={19} aria-hidden="true" /></div>
-        <div className="energy-ring" style={{ '--energy-progress': `${Math.min(100, (intake?.total_calories || 0) / 2000 * 100)}%` }}>
+        <div className="energy-ring" style={{ '--energy-progress': `${Math.min(100, (intake?.total_calories || 0) / calorieGoal * 100)}%` }}>
           <div>{activeData ? <strong><NumberTicker value={intake?.total_calories || 0} /></strong> : <ShimmerSkeleton className="energy-skeleton" label="Loading daily calories" />}<span>kcal logged</span></div>
-        </div><p>Daily reference <strong>2,000 kcal</strong></p>
+        </div><p>{user?.calorieGoal ? 'Daily goal' : 'Daily reference'} <strong>{number.format(calorieGoal)} kcal</strong></p>
         <span className="energy-caption">{meals.length ? `${meals.length} ${meals.length === 1 ? 'meal' : 'meals'} in your food log` : 'Every meal adds to the picture'}</span>
       </section></div>
 
@@ -123,7 +124,8 @@ export default function Dashboard() {
         </div>
         {error && <div className="alert-box alert-error" role="alert">Nutrition data couldn’t load. <button className="text-button" onClick={() => { setError(false); setAttempt(attempt + 1); }}>Try again</button></div>}
         <div className="metric-grid">
-          {metrics.map(({ key, name, unit, goal, Icon, tint }) => {
+          {metrics.map(({ key, name, unit, goal: reference, Icon, tint }) => {
+            const goal = key === 'calories' ? calorieGoal : reference;
             const value = intake?.['total_' + key] || 0;
             const progress = Math.min(100, Math.round(value / goal * 100));
             return (

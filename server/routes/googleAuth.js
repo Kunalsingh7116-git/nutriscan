@@ -4,6 +4,9 @@ const { event, limit, sessionFor } = require('../security');
 const { OAuth2Client } = require('google-auth-library');
 const User = require('../models/User');
 const GoogleSignIn = require('../models/GoogleSignIn');
+const auth = require('../middleware/auth');
+const guestDevice = require('../guestDevice');
+const publicUser = require('../userProfile');
 
 const random = () => randomBytes(32).toString('base64url');
 const hash = value => createHash('sha256').update(value).digest('base64url');
@@ -33,7 +36,49 @@ const startLimit = limit('google.start', { ip: 60, seconds: 900 });
 const finishLimit = limit('google.finish', { ip: 120, seconds: 900 });
 const claimLimit = limit('google.claim', { ip: 180, seconds: 300 });
 
-router.post('/native/start', startLimit, async (req, res) => {
+function authorizeUpgrade(req, res, next) {
+  if (req.body?.upgrade !== true) return next();
+  return auth(req, res, () => auth.requireGuest(req, res, next));
+}
+
+const conflictMessage = 'This Google account is already in use. Use a different email to keep your guest data with this account.';
+
+function boundGuest(req) {
+  return req.user?.isGuest ? { userId: req.user.userId, guestSessionId: req.user.sessionId } : {};
+}
+
+function verifiedGoogleAccount(identity) {
+  if (identity?.email_verified !== true || typeof identity.sub !== 'string' || !identity.sub
+    || typeof identity.email !== 'string' || !identity.email.trim()) return null;
+  return { googleSubject: identity.sub, verifiedEmail: identity.email.trim().toLowerCase() };
+}
+
+function completeGuest(req, res, flow, identity) {
+  return auth(req, res, async () => {
+    if (!req.user.isGuest || req.user.userId !== flow.userId || req.user.sessionId !== flow.guestSessionId) {
+      return res.status(403).json({ message: 'Return to the original guest session and try again.' });
+    }
+    if (!identity) return res.status(400).json({ message: 'Couldn’t verify this Google account.' });
+    try {
+      const account = await User.findOneAndUpdate({
+        user_id: flow.userId, isGuest: true, deletingAt: null,
+        sessionVersion: req.user.sessionVersion || { $in: [0, null] },
+      }, {
+        $set: { google_sub: identity.googleSubject, email: identity.verifiedEmail, isGuest: false },
+        $unset: { guestRecoveryHash: '' },
+        $inc: { sessionVersion: 1 },
+      }, { new: true }).select('+sessionVersion');
+      if (!account) return res.status(409).json({ message: 'This guest session has changed. Sign in to continue.' });
+      guestDevice.forget(res);
+      return sendSession(res, account);
+    } catch (error) {
+      if (error.code === 11000) return res.status(409).json({ message: conflictMessage });
+      return res.status(500).json({ message: 'Couldn’t complete account conversion. Your guest profile is saved.' });
+    }
+  });
+}
+
+router.post('/native/start', startLimit, authorizeUpgrade, async (req, res) => {
   const settings = config();
   if (!settings || req.get('origin') !== settings.origin || !settings.origin.startsWith('https:')) {
     return res.status(503).json({ message: 'Google sign-in requires the live NutriScan server.' });
@@ -41,7 +86,7 @@ router.post('/native/start', startLimit, async (req, res) => {
   try {
     const nonce = random();
     await GoogleSignIn.create({
-      state: nonce, claimHash: hash(random()), status: 'native',
+      state: nonce, claimHash: hash(random()), status: 'native', ...boundGuest(req),
       expiresAt: new Date(Date.now() + 5 * 60 * 1000),
     });
     res.json({ nonce, clientId: settings.clientId });
@@ -69,6 +114,7 @@ router.post('/native/finish', finishLimit, async (req, res) => {
   try {
     const flow = await GoogleSignIn.findOneAndDelete({ state: nonce, status: 'native', expiresAt: { $gt: new Date() } });
     if (!flow) return res.status(410).json({ message: 'This Google sign-in has expired. Start again.' });
+    if (flow.guestSessionId) return completeGuest(req, res, flow, verifiedGoogleAccount(identity));
     const account = await findGoogleUser(identity);
     if (!account) return res.status(400).json({
       message: 'Couldn’t use this Google account. If you already use this email, sign in with your password.',
@@ -79,7 +125,7 @@ router.post('/native/finish', finishLimit, async (req, res) => {
   }
 });
 
-router.post('/start', startLimit, async (req, res) => {
+router.post('/start', startLimit, authorizeUpgrade, async (req, res) => {
   const settings = config();
   if (!settings || req.get('origin') !== settings.origin) {
     return res.status(503).json({ message: 'Google sign-in isn’t available on this server address.' });
@@ -89,7 +135,7 @@ router.post('/start', startLimit, async (req, res) => {
   const verifier = random();
   try {
     await GoogleSignIn.create({
-      state, claimHash: hash(claim), verifier, android: req.body?.android === true,
+      state, claimHash: hash(claim), verifier, android: req.body?.android === true, ...boundGuest(req),
       status: 'pending', expiresAt: new Date(Date.now() + 10 * 60 * 1000),
     });
     const params = new URLSearchParams({
@@ -156,10 +202,18 @@ router.get('/callback', finishLimit, async (req, res) => {
     let result = { status: 'failed', error: 'Google sign-in was cancelled.' };
     if (typeof req.query.code === 'string' && !req.query.error) {
       try {
-        const user = await findGoogleUser(await googleIdentity(req.query.code, flow.verifier, settings));
-        result = user ? { status: 'ready', userId: user.user_id } : {
-          status: 'failed', error: 'Couldn’t use this Google account. If you already use this email, sign in with your password.',
-        };
+        const identity = await googleIdentity(req.query.code, flow.verifier, settings);
+        if (flow.guestSessionId) {
+          const verified = verifiedGoogleAccount(identity);
+          result = verified ? { status: 'ready', ...verified } : {
+            status: 'failed', error: 'Couldn’t verify this Google account.',
+          };
+        } else {
+          const user = await findGoogleUser(identity);
+          result = user ? { status: 'ready', userId: user.user_id } : {
+            status: 'failed', error: 'Couldn’t use this Google account. If you already use this email, sign in with your password.',
+          };
+        }
       } catch (error) {
         console.error('Google sign-in failed:', error.name);
         result = { status: 'failed', error: 'Couldn’t verify your Google account. Try again.' };
@@ -185,6 +239,7 @@ router.post('/claim', claimLimit, async (req, res) => {
       return res.status(410).json({ message: 'This Google sign-in has expired. Start again.' });
     }
     if (flow.status === 'failed') return res.status(400).json({ message: flow.error });
+    if (flow.guestSessionId) return completeGuest(req, res, flow, flow.googleSubject ? flow : null);
     const account = await User.findOne({ user_id: flow.userId, deletingAt: null }).select('+sessionVersion');
     if (!account) return res.status(410).json({ message: 'This Google sign-in has expired. Start again.' });
     sendSession(res, account);
@@ -195,9 +250,7 @@ router.post('/claim', claimLimit, async (req, res) => {
 });
 
 function sendSession(res, account) {
-  const { user_id, name, email, age, createdAt, avatar, phone_number } = account;
-  const token = sessionFor(account);
-  return res.json({ token, user: { user_id, name, email, age, requires_password: false, createdAt, avatar, phone_number } });
+  return res.json({ token: sessionFor(account), user: publicUser(account) });
 }
 
 module.exports = router;

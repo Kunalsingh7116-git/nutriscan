@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 import useReducedMotion from '../hooks/useReducedMotion';
 
 export function accountName(user) {
-  return [user?.name?.first, user?.name?.last].map(part => part?.trim()).filter(Boolean).join(' ') || 'My account';
+  return user?.displayName || [user?.name?.first, user?.name?.last].map(part => part?.trim()).filter(Boolean).join(' ') || 'My account';
 }
 
 export function accountDate(value) {
@@ -14,11 +14,12 @@ export function accountDate(value) {
   return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(date);
 }
 
-export function ProfileAvatar({ user, shared = false }) {
-  const initials = [user?.name?.first, user?.name?.last].map(part => part?.trim()?.[0]).filter(Boolean).join('').toUpperCase();
+export function ProfileAvatar({ user, shared = false, className = 'profile-avatar', fallback }) {
+  const name = user?.displayName || user?.name?.first || user?.name?.last;
+  const initial = Array.from(name?.trim() || '')[0]?.toUpperCase();
   return (
-    <span className={'profile-avatar' + (shared ? ' profile-avatar-shared' : '')} aria-hidden="true">
-      {user?.avatar ? <img src={user.avatar} width="192" height="192" alt="" /> : initials || <UserRound size={27} />}
+    <span className={className + (shared ? ' profile-avatar-shared' : '')} aria-hidden="true">
+      {user?.avatar ? <img src={user.avatar} width="192" height="192" alt="" /> : initial || fallback || <UserRound size={27} />}
     </span>
   );
 }
