@@ -6,7 +6,7 @@ const UserSchema = new mongoose.Schema({
   user_id: { type: String, unique: true, default: () => randomUUID() },
   name: {
     first: { type: String, required: true },
-    last: { type: String, required() { return !this.isGuest; } },
+    last: { type: String, required() { return !this.isGuest && !this.google_sub; } },
   },
   email: { type: String, required: true, unique: true, lowercase: true },
   google_sub: { type: String, unique: true, sparse: true, select: false },

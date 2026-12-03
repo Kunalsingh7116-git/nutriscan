@@ -147,6 +147,7 @@ export default function EditProfile() {
       }
       if (Object.keys(personal).length) {
         const updates = { ...personal };
+        if (!user?.name?.last && !updates.last_name?.trim()) delete updates.last_name;
         for (const field of ['profileAge', 'calorieGoal']) {
           if (field in updates) updates[field] = updates[field] === '' ? null : Number(updates[field]);
         }
@@ -192,7 +193,8 @@ export default function EditProfile() {
             {!user?.isGuest && <>
             <div className="profile-measure-fields">
               {[['First name', 'first_name', 'given-name'], ['Last name', 'last_name', 'family-name']].map(([label, field, autoComplete]) => (
-                <label key={field}>{label}<input className="form-input" value={account[field]} autoComplete={autoComplete} maxLength={80} required
+                <label key={field}>{label}<input className="form-input" value={account[field]} autoComplete={autoComplete} maxLength={80}
+                  required={field === 'first_name' || Boolean(user?.name?.last)}
                   onChange={event => setPersonal(values => ({ ...values, [field]: event.target.value }))} /></label>
               ))}
             </div>
