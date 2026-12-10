@@ -13,11 +13,13 @@ export const routeLoaders = {
   library: preloadable(() => import('../pages/FoodProducts')),
   alerts: preloadable(() => import('../pages/Alerts')),
   profile: preloadable(() => import('../pages/Profile')),
+  editProfile: preloadable(() => import('../pages/EditProfile')),
+  accountSettings: preloadable(() => import('../pages/AccountSettings')),
   manual: preloadable(() => import('../pages/LogFood')),
   register: preloadable(() => import('../pages/Register')),
 };
 
-const routeKeys = { '/dashboard': 'dashboard', '/log-food': 'photo', '/food-products': 'library', '/alerts': 'alerts', '/profile': 'profile', '/log-food/manual': 'manual', '/register': 'register' };
+const routeKeys = { '/dashboard': 'dashboard', '/log-food': 'photo', '/food-products': 'library', '/alerts': 'alerts', '/profile': 'profile', '/profile/edit': 'editProfile', '/profile/account': 'accountSettings', '/log-food/manual': 'manual', '/register': 'register' };
 export function preloadRoute(path) {
   // A failed prefetch must never block the link's normal navigation.
   routeLoaders[routeKeys[path]]?.().catch(() => {});

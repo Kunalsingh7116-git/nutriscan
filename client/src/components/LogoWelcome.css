@@ -1,4 +1,4 @@
-.logo-welcome { position: fixed; z-index: 100; inset: 0; display: grid; place-items: center; overflow: hidden; background: var(--bg); outline: none; }
+.logo-welcome { position: fixed; z-index: 100; inset: 0; display: grid; place-items: center; overflow: hidden; background: var(--bg); }
 .logo-welcome::before { content: ''; position: absolute; width: min(90vw, 620px); aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle, #e6f1e5 0%, #f7f9f600 69%); pointer-events: none; }
 .logo-welcome-center { position: relative; display: grid; justify-items: center; gap: 23px; padding: 24px; text-align: center; }
 .logo-welcome-brand .brand { font-size: clamp(30px, 6vw, 44px); letter-spacing: -.055em; }

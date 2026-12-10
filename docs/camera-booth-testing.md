@@ -1,0 +1,13 @@
+# Food Log camera booth
+
+The camera expands from **Take a photo** into the existing Food Log card, keeping the card and meal history in place. It starts with the rear camera when available. Capture stops the live stream and freezes the photo in the card. **Use photo** keeps the image visible while the existing meal-analysis flow runs. **Retake** discards the image and reopens the camera. The close button, Escape key, and browser Back reverse the opening transition.
+
+The web app requests video from its own origin. Android builds with inline-camera support also verify the requesting origin and visible Food Log URL before granting video access. Older Android builds can open the device camera from the booth and review the photo in NutriScan when they return. The Flashlight button requires a camera that exposes a continuous light control to the browser. [W3C camera controls](https://www.w3.org/TR/image-capture/) · [Android WebView permission requests](https://developer.android.com/reference/android/webkit/WebChromeClient#onPermissionRequest(android.webkit.PermissionRequest))
+
+## User testing
+
+1. On Android with the updated wrapper, Android Chrome, iPhone Safari, and desktop Chromium and Firefox, open the booth, grant camera access, frame a plate, take a photo, retake it, and submit a second photo. Verify the camera starts at the rear when available and that the first photo is never sent.
+2. On a device with two cameras, test double-tap and the **Flip camera** button. On a single-camera device, check the recovery message and restored preview. Test the flashlight on a supported rear camera and its disabled state on other cameras.
+3. Deny permission, then try uploading an image. Check that a stalled camera shows the same fallback after 15 seconds. Repeat with an older Android wrapper and its **Device camera** option. Test the close icon, Escape, Android Back, and leaving the page while permission is pending. Check the device camera indicator switches off after capture or exit.
+4. With a keyboard, a screen reader, and reduced motion, verify focus enters the booth, controls announce their names and states, **Read camera instructions** works where speech synthesis is available, and focus returns to **Take a photo**. Check that the card and meal history stay in place during opening, review, and closing.
+5. Ask three to five testers to complete a photo scan without coaching. Record whether they found the shutter and the review actions, where they hesitated, and which device and browser they used. Prioritize blockers that prevent capture, review, or leaving the booth, then rerun the same tasks after changes.

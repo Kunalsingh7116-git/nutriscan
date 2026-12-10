@@ -22,7 +22,11 @@ h1, h2, h3 { font-family: var(--heading); }
 button, input, select, textarea { font: inherit; }
 button:disabled { cursor: default; opacity: .5; }
 a { color: var(--accent); }
-:focus-visible { outline: 2px solid #287a56; outline-offset: 3px; }
+:where(a[href], button, input, select, textarea, summary, [role="button"], [role="tab"], [tabindex]:not([tabindex="-1"])):focus-visible {
+  outline: 2px solid #287a56;
+  outline-offset: 3px;
+}
+[data-focus-target]:focus { outline: none; }
 .mono { font-variant-numeric: tabular-nums; }
 .brand-link { text-decoration: none; color: var(--text); width: fit-content; }
 .brand { display: inline-flex; align-items: center; color: var(--text); font: 800 23px/1 var(--heading); letter-spacing: -1.2px; white-space: nowrap; }
@@ -33,7 +37,6 @@ a { color: var(--accent); }
 .main-content { min-width: 0; }
 .workspace-header { background: var(--surface); border-bottom: 1px solid var(--border); padding: env(safe-area-inset-top) max(15px, env(safe-area-inset-right)) 0 max(15px, env(safe-area-inset-left)); }
 .app-bar { max-width: 1024px; height: 61px; margin: auto; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-.app-bar .app-signout { width: 44px; height: 44px; }
 .page { padding: 23px clamp(15px, 3vw, 32px) calc(88px + env(safe-area-inset-bottom)); max-width: 1088px; margin: auto; }
 .mobile-bottom-nav { position: fixed; z-index: 10; inset: auto 0 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); border-top: 1px solid var(--border); padding: 5px max(4px, calc((100vw - 700px) / 2)) max(5px, env(safe-area-inset-bottom)); background: var(--surface); }
 .mobile-nav-item { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 49px; gap: 3px; color: var(--text-muted); font-size: clamp(10px, 1.5vw, 12px); text-decoration: none; text-align: center; border-radius: 8px; }
@@ -123,7 +126,7 @@ a { color: var(--accent); }
 .btn-sm { min-height: 32px; padding: 4px 10px; font-size: 12px; }
 .form-group { margin-bottom: 15px; }
 .form-label { display: block; margin-bottom: 6px; color: var(--text-dim); font-size: 13px; font-weight: 700; }
-.form-input { width: 100%; min-height: 42px; padding: 8px 11px; background: var(--surface); border: 1px solid #cdd9cc; border-radius: var(--radius-sm); color: var(--text); font-size: 14px; }
+.form-input { width: 100%; min-width: 0; min-height: 42px; padding: 8px 11px; background: var(--surface); border: 1px solid #cdd9cc; border-radius: var(--radius-sm); color: var(--text); font-size: 14px; }
 .form-input::placeholder { color: var(--text-muted); }
 .form-input:focus { border-color: var(--accent); }
 select.form-input { cursor: pointer; }
@@ -149,15 +152,18 @@ select.form-input { cursor: pointer; }
   inset: auto 0 0;
   width: min(100%, 480px);
   max-width: 100%;
-  max-height: 85dvh;
+  max-height: 85vh;
+  max-height: min(85dvh, calc(100dvh - env(safe-area-inset-top, 0px) - 8px));
   margin: 0 auto;
-  padding: 24px 20px calc(20px + env(safe-area-inset-bottom));
+  padding: 24px max(20px, env(safe-area-inset-right, 0px)) calc(20px + env(safe-area-inset-bottom, 0px)) max(20px, env(safe-area-inset-left, 0px));
   border: 1px solid var(--border);
   border-bottom: 0;
   border-radius: 24px 24px 0 0;
   background: var(--surface);
   color: var(--text);
   text-align: center;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 .library-sheet[open] { display: grid; gap: 14px; animation: library-sheet-enter 240ms ease-out both; }
 .library-sheet::backdrop { background: #16231e65; }
@@ -178,7 +184,7 @@ select.form-input { cursor: pointer; }
 .nutrient-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--border); }
 .nutrient-row:last-child { border-bottom: none; }
 .modal-overlay { position: fixed; inset: 0; background: #192a2280; display: grid; place-items: center; z-index: 1001; padding: 20px; }
-.modal { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 24px; width: 100%; max-width: 500px; max-height: 90vh; overflow-y: auto; }
+.modal { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 24px; width: 100%; min-width: 0; max-width: 500px; max-height: 90vh; max-height: min(90dvh, 100%); overflow-y: auto; overscroll-behavior: contain; }
 .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 17px; }
 .modal-title { font-size: 1.1rem; font-weight: 800; }
 .modal-close { background: none; border: none; color: var(--text-muted); cursor: pointer; font-size: 1.2rem; }
@@ -202,14 +208,12 @@ select.form-input { cursor: pointer; }
 .photo-card { padding: 18px; }
 .upload-panel { min-height: 320px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 13px; padding: 22px 14px; border: 1px dashed #b0c7b5; border-radius: 14px; background: #f7faf5; text-align: center; }
 .upload-panel h2, .photo-review h2 { font-size: 26px; font-weight: 800; letter-spacing: -.04em; }
-.upload-panel p, .photo-review p, .camera-panel p { color: var(--text-muted); font-size: 14px; line-height: 1.5; }
+.upload-panel p, .photo-review p { color: var(--text-muted); font-size: 14px; line-height: 1.5; }
 .upload-panel .photo-note { font-size: 12px; }
 .camera-glyph { display: grid; place-items: center; border-radius: 16px; width: 64px; height: 64px; background: #e8f1e6; color: var(--accent); }
 .scan-actions { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 9px; }
 .photo-sidebar > .inline-link { margin: 14px 6px 0; }
-.camera-panel { display: grid; gap: 12px; }
-.camera-panel video { display: block; width: 100%; max-height: 370px; background: #182e22; border-radius: 12px; }
-.camera-panel .btn, .photo-review .btn { width: fit-content; }
+.photo-review .btn { width: fit-content; }
 .meal-photo { display: block; width: 100%; object-fit: cover; max-height: 230px; aspect-ratio: 2.2; border-radius: 13px; }
 .upload-panel .meal-photo { max-width: 300px; }
 .photo-review { display: grid; gap: 11px; }

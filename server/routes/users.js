@@ -1,5 +1,6 @@
 const router = require('express').Router();
 const bcrypt = require('bcryptjs');
+const { imageSize } = require('image-size');
 const auth = require('../middleware/auth');
 const User = require('../models/User');
 const { event, limit } = require('../security');
@@ -7,18 +8,19 @@ const { text } = require('../input');
 const { withWrite, withUserWrite } = require('../transactions');
 const { clearFor } = require('../emailChallenge');
 const GoogleSignIn = require('../models/GoogleSignIn');
+const { inspectPhoto } = require('../imageInput');
+const publicUser = require('../userProfile');
 
-const personalModels = [
-  require('../models/HealthProfile'), require('../models/ConsumptionRecord'), require('../models/DailyIntake'),
-  require('../models/Alert'), require('../models/SavedFood'), require('../models/MealPhoto'),
-];
-
-function publicUser(user) {
-  return {
-    user_id: user.user_id, name: user.name, email: user.email, age: user.age,
-    phone_number: user.phone_number, requires_password: Boolean(user.password),
-  };
-}
+const HealthProfile = require('../models/HealthProfile');
+const ConsumptionRecord = require('../models/ConsumptionRecord');
+const DailyIntake = require('../models/DailyIntake');
+const Alert = require('../models/Alert');
+const SavedFood = require('../models/SavedFood');
+const MealPhoto = require('../models/MealPhoto');
+const personalModels = [HealthProfile, ConsumptionRecord, DailyIntake, Alert, SavedFood, MealPhoto];
+const deletionReasons = new Set([
+  'no-longer-tracking', 'meal-logging', 'scan-accuracy', 'missing-features', 'technical-issues', 'privacy', 'other',
+]);
 
 router.get('/me', auth, async (req, res) => {
   try {
@@ -31,34 +33,90 @@ router.get('/me', auth, async (req, res) => {
   }
 });
 
+async function activitySummary(model, filter, dateField) {
+  const [count, latest] = await Promise.all([
+    model.countDocuments(filter),
+    model.findOne(filter).sort({ [dateField]: -1 }).select(dateField).lean(),
+  ]);
+  return { count, latest: latest?.[dateField] ?? null };
+}
+
+router.get('/me/deletion-summary', auth, auth.requireAccount, limit('account.deletion_summary', { ip: 80, account: 20, seconds: 60 }), async (req, res) => {
+  try {
+    const user = await User.findOne({ user_id: req.user.userId, deletingAt: null }).select('createdAt').lean();
+    if (!user) return res.sendStatus(401);
+    const filter = { user_id: req.user.userId };
+    const [meals, savedFoods, photos, nutrition, health, alerts] = await Promise.all([
+      activitySummary(ConsumptionRecord, filter, 'date'),
+      activitySummary(SavedFood, filter, 'createdAt'),
+      activitySummary(MealPhoto, filter, 'createdAt'),
+      activitySummary(DailyIntake, filter, 'date'),
+      HealthProfile.findOne(filter).select('updatedAt').lean(),
+      activitySummary(Alert, filter, 'date'),
+    ]);
+    res.set('Cache-Control', 'no-store').json({ createdAt: user.createdAt ?? null, meals, savedFoods, photos,
+      nutrition, health: { count: Number(Boolean(health)), latest: health?.updatedAt ?? null }, alerts });
+  } catch {
+    event('account.deletion_summary_failed');
+    res.status(500).json({ message: 'Couldn’t load your account activity. Try again.' });
+  }
+});
+
+function validAvatar(value) {
+  const prefix = 'data:image/jpeg;base64,';
+  if (typeof value !== 'string' || value.length > 48000 || !value.startsWith(prefix)) return false;
+  const encoded = value.slice(prefix.length);
+  const bytes = Buffer.from(encoded, 'base64');
+  if (bytes.toString('base64') !== encoded || inspectPhoto(bytes) !== 'image/jpeg') return false;
+  try {
+    const { width, height } = imageSize(bytes);
+    return width === 192 && height === 192;
+  } catch { return false; }
+}
+
 router.put('/me', auth, async (req, res) => {
-  const { first_name, last_name, phone_number } = req.body || {};
+  const { first_name, last_name, phone_number, avatar, displayName, profileAge, calorieGoal, motionPreference } = req.body || {};
   if ((first_name !== undefined && !text(first_name, 80)) || (last_name !== undefined && !text(last_name, 80))
-    || (phone_number !== undefined && phone_number !== '' && !text(phone_number, 32))) {
+    || (phone_number !== undefined && phone_number !== '' && !text(phone_number, 32))
+    || (displayName !== undefined && !text(displayName, 80))
+    || (motionPreference !== undefined && !['full', 'reduced', 'system'].includes(motionPreference))
+    || (profileAge != null && (!Number.isInteger(profileAge) || profileAge < 0 || profileAge > 130))
+    || (calorieGoal != null && (!Number.isInteger(calorieGoal) || calorieGoal < 1 || calorieGoal > 20000))) {
     return res.status(400).json({ message: 'Enter valid profile details.' });
+  }
+  if (avatar != null && !validAvatar(avatar)) {
+    return res.status(400).json({ message: 'Choose a valid profile photo and try again.' });
   }
 
   const update = {};
   if (first_name !== undefined) update['name.first'] = first_name.trim();
   if (last_name !== undefined) update['name.last'] = last_name.trim();
   if (phone_number !== undefined) update.phone_number = phone_number ? [phone_number.trim()] : [];
+  if (avatar !== undefined) update.avatar = avatar;
+  if (displayName !== undefined) update.displayName = displayName.trim();
+  if (profileAge !== undefined) update.profileAge = profileAge;
+  if (calorieGoal !== undefined) update.calorieGoal = calorieGoal;
+  if (motionPreference !== undefined) update.motionPreference = motionPreference;
   const userId = req.user.userId;
 
   try {
     const user = await withUserWrite(userId, session => User.findOneAndUpdate(
-      { user_id: userId, deletingAt: null }, { $set: update }, { session, new: true, runValidators: true }
+      { user_id: userId, deletingAt: null, sessionVersion: req.user.sessionVersion || { $in: [0, null] } }, { $set: update }, { session, new: true, runValidators: true }
     ).select('+password'));
     if (!user) return res.sendStatus(401);
-    res.json(publicUser(user));
+    res.set('Cache-Control', 'no-store').json(publicUser(user));
   } catch (error) {
     event('profile.update_failed');
     res.status(error.status === 401 ? 401 : 500).json({ message: 'Couldn’t update your account. Try again.' });
   }
 });
 
-router.delete('/me', auth, limit('account.delete', { ip: 16, account: 4, seconds: 900 }), async (req, res) => {
-  const { confirmation, password } = req.body || {};
+router.delete('/me', auth, auth.requireAccount, limit('account.delete', { ip: 16, account: 4, seconds: 900 }), async (req, res) => {
+  const { confirmation, password, reason } = req.body || {};
   if (confirmation !== 'DELETE') return res.status(400).json({ message: 'Enter DELETE to confirm.' });
+  if (reason !== undefined && !deletionReasons.has(reason)) {
+    return res.status(400).json({ message: 'Choose a listed reason or select Prefer not to say.' });
+  }
 
   const filter = { user_id: req.user.userId, deletingAt: null };
   try {
@@ -84,6 +142,7 @@ router.delete('/me', auth, limit('account.delete', { ip: 16, account: 4, seconds
       await User.deleteOne({ _id: user._id }, { session });
     }, { requireTransaction: true });
     event('account.deleted');
+    if (reason) event('account.deletion_reason.' + reason);
     res.sendStatus(204);
   } catch (error) {
     event('account.delete_failed');

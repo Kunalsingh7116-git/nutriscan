@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import api from '../utils/api';
+import { useAuth } from '../context/AuthContext';
 import { getAll } from '../utils/paginatedApi';
 import SavedFoods from '../components/SavedFoods';
 import { PackageOpen, Plus, Search, Utensils, X } from 'lucide-react';
@@ -73,6 +74,8 @@ function ProductCard({ product }) {
 }
 
 export default function FoodProducts() {
+  const { user } = useAuth();
+  const canAddProduct = !user?.isGuest;
   const [products, setProducts] = useState([]);
   const [filtered, setFiltered] = useState([]);
   const [search, setSearch] = useState('');
@@ -110,7 +113,7 @@ export default function FoodProducts() {
         <div>
           <span className="page-eyebrow">YOUR PERSONAL PANTRY</span><h1>Food library</h1><p>Good finds, saved meals, and everyday favourites.</p>
         </div>
-        <button className="btn btn-primary" onClick={() => setShowModal(true)}><Plus size={17} aria-hidden="true" />Add product</button>
+        {canAddProduct && <button className="btn btn-primary" onClick={() => setShowModal(true)}><Plus size={17} aria-hidden="true" />Add product</button>}
       </div>
 
       <SavedFoods />
@@ -124,7 +127,7 @@ export default function FoodProducts() {
       </div>
 
       {loading ? <div className="card-grid card-grid-3">{[0,1,2].map(item => <ShimmerSkeleton key={item} className="product-skeleton" label="Loading food products" />)}</div> : loadError ? <div className="library-empty" role="alert"><PackageOpen size={32} /><h2>Your pantry couldn’t load</h2><button className="btn btn-outline" onClick={fetchProducts}>Try again</button></div> : filtered.length === 0 ? (
-        <div className="library-empty"><PackageOpen size={34} aria-hidden="true" /><h2>{search || category ? 'No matching foods' : 'Make room for your favourites'}</h2><p>{search || category ? 'Try another search or category.' : 'Add a food product to keep its nutrition ready for your next meal.'}</p>{!search && !category && <button className="btn btn-outline" onClick={() => setShowModal(true)}><Plus size={16} />Add your first product</button>}</div>
+        <div className="library-empty"><PackageOpen size={34} aria-hidden="true" /><h2>{search || category ? 'No matching foods' : canAddProduct ? 'Make room for your favourites' : 'No food products yet'}</h2><p>{search || category ? 'Try another search or category.' : canAddProduct ? 'Add a food product to keep its nutrition ready for your next meal.' : 'Create an account to add a product to the shared catalog.'}</p>{canAddProduct && !search && !category && <button className="btn btn-outline" onClick={() => setShowModal(true)}><Plus size={16} />Add your first product</button>}</div>
       ) : (
         <div className="card-grid card-grid-3">
           {filtered.map(p => <ProductCard key={p.product_id} product={p} />)}

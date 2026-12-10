@@ -6,8 +6,10 @@
 /* The navigation stays mounted while each route gets a short arrival. */
 .route-scene { min-width: 0; }
 .mobile-bottom-nav { display: block; }
-.nav-track { position: relative; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); width: 100%; max-width: 700px; margin-inline: auto; isolation: isolate; }
-.nav-active-indicator { position: absolute; z-index: -1; inset: 0 auto 0 0; width: 20%; border-radius: 10px; background: #edf5ed; transform: translateX(calc(var(--active-tab, 0) * 100%)); pointer-events: none; }
+.nav-track { position: relative; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); width: 100%; margin-inline: auto; isolation: isolate; touch-action: pan-y pinch-zoom; user-select: none; }
+.nav-indicator-clip { position: absolute; z-index: -1; inset: 0; overflow: hidden; border-radius: 999px; pointer-events: none; }
+.nav-active-indicator { position: absolute; inset: 0 auto 0 0; width: 20%; border-radius: 999px; pointer-events: none; }
+.nav-track[data-scrubbing] { cursor: grabbing; }
 .mobile-nav-item.active { background: transparent; }
 .mobile-nav-item svg { flex: none; }
 .metric-track > div { width: 100%; transform-origin: left center; }
@@ -15,10 +17,9 @@
 /* MotionProvider resolves the device preference and an explicit in-app choice. */
 @media all {
   .route-scene { animation: page-arrive 240ms var(--motion-ease); }
-  .nav-active-indicator { transition: transform 300ms var(--motion-spring); }
   .mobile-nav-item { transition: color 180ms ease; }
   .mobile-nav-item svg { transition: transform 220ms var(--motion-spring); }
-  .mobile-nav-item.active svg { transform: translateY(-1px); }
+  .mobile-nav-item[data-selected] svg { transform: translateY(-1px); }
   .btn, .icon-button, .scan-cta, .answer-options button, .health-alert-read,
   .health-alerts-filters button { transition: transform 150ms var(--motion-ease), background-color 180ms ease, border-color 180ms ease, box-shadow 180ms ease; }
   .btn:active:not(:disabled), .icon-button:active:not(:disabled), .scan-cta:active,
@@ -75,9 +76,3 @@
 html[data-motion="reduced"] *, html[data-motion="reduced"] *::before, html[data-motion="reduced"] *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 html[data-motion="reduced"] .scan-hero-art, html[data-motion="reduced"] .mobile-nav-item svg,
 html[data-motion="reduced"] button:active, html[data-motion="reduced"] a:active { transform: none; }
-
-.motion-preference { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin-top: 20px; }
-.motion-preference h2 { font-size: 17px; letter-spacing: -.025em; }
-.motion-preference p { margin-top: 6px; color: var(--text-muted); font-size: 13px; line-height: 1.5; }
-.motion-preference label { display: grid; gap: 6px; min-width: 210px; font-size: 12px; color: var(--text-muted); font-weight: 600; }
-@media (max-width: 520px) { .motion-preference { align-items: stretch; flex-direction: column; gap: 16px; } }

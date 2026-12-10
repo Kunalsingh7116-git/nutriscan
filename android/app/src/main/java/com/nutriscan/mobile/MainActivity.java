@@ -1,16 +1,20 @@
 package com.nutriscan.mobile;
 
+import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.graphics.Bitmap;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.CancellationSignal;
 import android.provider.MediaStore;
 import android.text.InputType;
 import android.webkit.CookieManager;
+import android.webkit.PermissionRequest;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
@@ -39,6 +43,7 @@ import java.util.Locale;
 
 public class MainActivity extends Activity {
     private static final int PHOTO_REQUEST = 1;
+    private static final int CAMERA_PERMISSION = 2;
 
     private WebView webView;
     private URI server;
@@ -48,6 +53,8 @@ public class MainActivity extends Activity {
     private boolean showingError;
     private boolean resetHistory;
     private CancellationSignal googleRequest;
+    private PermissionRequest pendingCamera;
+    private boolean cameraPermissionInFlight;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -56,13 +63,18 @@ public class MainActivity extends Activity {
         webView = new WebView(this);
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
-        settings.setUserAgentString(settings.getUserAgentString() + " NutriScanAndroid NutriScanNativeGoogle");
+        settings.setUserAgentString(settings.getUserAgentString() + " NutriScanAndroid NutriScanNativeGoogle NutriScanInlineCamera");
         settings.setDomStorageEnabled(true);
         settings.setAllowFileAccess(false);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         CookieManager.getInstance().setAcceptThirdPartyCookies(webView, false);
 
         webView.setWebViewClient(new WebViewClient() {
+            @Override
+            public void onPageStarted(WebView view, String url, Bitmap favicon) {
+                denyPendingCamera();
+            }
+
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 if (!request.isForMainFrame()) return false;
@@ -102,6 +114,26 @@ public class MainActivity extends Activity {
         });
 
         webView.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public void onPermissionRequest(PermissionRequest request) {
+                if (!isMealCameraRequest(request) || cameraPermissionInFlight) {
+                    request.deny();
+                    return;
+                }
+                if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+                    request.grant(new String[] { PermissionRequest.RESOURCE_VIDEO_CAPTURE });
+                    return;
+                }
+                pendingCamera = request;
+                cameraPermissionInFlight = true;
+                requestPermissions(new String[] { Manifest.permission.CAMERA }, CAMERA_PERMISSION);
+            }
+
+            @Override
+            public void onPermissionRequestCanceled(PermissionRequest request) {
+                if (request == pendingCamera) pendingCamera = null;
+            }
+
             @Override
             public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
                 if (!sameServer(Uri.parse(view.getUrl()))) return false;
@@ -174,9 +206,42 @@ public class MainActivity extends Activity {
     }
 
     private boolean sameServer(Uri url) {
-        return server.getScheme().equalsIgnoreCase(url.getScheme())
+        return server != null && server.getScheme().equalsIgnoreCase(url.getScheme())
             && server.getHost().equalsIgnoreCase(url.getHost())
             && effectivePort(server.getScheme(), server.getPort()) == effectivePort(url.getScheme(), url.getPort());
+    }
+
+    private boolean isMealCameraRequest(PermissionRequest request) {
+        String currentUrl = webView.getUrl();
+        if (currentUrl == null || isFinishing() || isDestroyed()) return false;
+        Uri page = Uri.parse(currentUrl);
+        Uri origin = request.getOrigin();
+        String[] resources = request.getResources();
+        return "https".equalsIgnoreCase(page.getScheme()) && "/log-food".equals(page.getPath())
+            && "1".equals(page.getQueryParameter("camera"))
+            && sameServer(page) && sameServer(origin)
+            && resources.length == 1 && PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(resources[0]);
+    }
+
+    private void denyPendingCamera() {
+        PermissionRequest request = pendingCamera;
+        pendingCamera = null;
+        if (request != null) request.deny();
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
+        super.onRequestPermissionsResult(code, permissions, results);
+        if (code != CAMERA_PERMISSION) return;
+        cameraPermissionInFlight = false;
+        PermissionRequest request = pendingCamera;
+        pendingCamera = null;
+        if (request == null) return;
+        if (results.length == 1 && results[0] == PackageManager.PERMISSION_GRANTED && isMealCameraRequest(request)) {
+            request.grant(new String[] { PermissionRequest.RESOURCE_VIDEO_CAPTURE });
+        } else {
+            request.deny();
+        }
     }
 
     private static int effectivePort(String scheme, int port) {
@@ -185,6 +250,7 @@ public class MainActivity extends Activity {
     }
 
     private void connect(URI origin) {
+        denyPendingCamera();
         resetHistory = true;
         server = origin;
         getPreferences(MODE_PRIVATE).edit().putString("server", origin.toString()).apply();
@@ -272,7 +338,7 @@ public class MainActivity extends Activity {
             capture.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
             startActivityForResult(capture, PHOTO_REQUEST);
             return true;
-        } catch (IOException | ActivityNotFoundException error) {
+        } catch (IOException | ActivityNotFoundException | SecurityException error) {
             cleanupCamera();
             return false;
         }
@@ -313,6 +379,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         if (googleRequest != null) googleRequest.cancel();
+        denyPendingCamera();
         finishPhoto(null);
         cleanupCamera();
         webView.destroy();

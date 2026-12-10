@@ -52,12 +52,12 @@ async function send(purpose, email) {
   }
 }
 
-async function consume(purpose, email, code) {
+async function consume(purpose, email, code, session) {
   if (typeof code !== 'string' || !/^\d{8}$/.test(code)) return false;
   const _id = keyFor(purpose, email);
   return Boolean(await Challenge.findOneAndDelete({
     _id, codeHash: hashCode(_id, code), expiresAt: { $gt: new Date() },
-  }));
+  }, { session }));
 }
 
 function clearFor(email, session) {

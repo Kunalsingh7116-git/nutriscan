@@ -198,7 +198,7 @@ Open **[localhost:5000/login](http://localhost:5000/login)**. Express serves the
 
 ## 📱 Build for Android
 
-The Android app loads a hosted NutriScan server; it requires a reachable backend and database. The source currently declares app version **1.3**. A prebuilt **[NutriScan 1.3 APK](https://drive.google.com/file/d/13xwcfWZrq6rTIV_z3KvcvCPLviKbS0kw/view?usp=sharing)** is hosted on Google Drive; open the link and choose **Download**. To build from source, follow the steps below.
+The Android app loads a hosted NutriScan server and requires a reachable backend and database. The source declares app version **1.4**. The published **[NutriScan 1.3 APK](https://drive.google.com/file/d/13xwcfWZrq6rTIV_z3KvcvCPLviKbS0kw/view?usp=sharing)** is available on Google Drive. Version 1.3 can use the device camera and return to Food Log to review the photo. To build from source, follow the steps below.
 
 1. Install **JDK 17** and **Android SDK Platform 34**. Set up the Android SDK location for your environment.
 2. From the repository root, build a debug APK:
@@ -235,6 +235,8 @@ Email/password authentication works without Google OAuth configuration. To enabl
 3. Add **`MONGODB_URI`**, **`JWT_SECRET`**, and a vision provider API key to the Vercel environment. The database must be reachable from the deployed backend.
 4. Add the Google OAuth environment values if you want Google sign-in, using the deployment's exact callback URL.
 5. Deploy, then verify registration/sign-in, a real scan, meal logging, and library reuse.
+
+See [account flows and email setup](docs/account-flows.md) for the Resend settings required by email registration and password recovery.
 
 ## 🧩 Troubleshooting
 

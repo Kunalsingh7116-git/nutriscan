@@ -1,0 +1,126 @@
+.delete-account-dialog {
+  position: fixed;
+  inset: var(--delete-visual-top, 0px) 0 auto;
+  width: 100%;
+  height: 100%;
+  height: var(--delete-visual-height, 100dvh);
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  background: transparent;
+}
+.delete-account-dialog::backdrop { background: transparent; }
+.delete-account-backdrop { position: absolute; inset: 0; background: #122b218c; }
+.delete-account-shell {
+  position: absolute;
+  inset: auto 0 0;
+  width: min(100%, 536px);
+  max-height: calc(100% - max(12px, env(safe-area-inset-top, 0px)));
+  margin-inline: auto;
+  transform-origin: top left;
+}
+.delete-account-sheet {
+  display: flex;
+  min-height: 0;
+  max-height: min(680px, calc(var(--delete-visual-height, 100dvh) - max(12px, env(safe-area-inset-top, 0px))));
+  flex-direction: column;
+  border: 1px solid var(--border);
+  border-radius: 26px 26px 0 0;
+  color: var(--text);
+  background: var(--surface);
+  box-shadow: 0 16px 40px #142d2424;
+  overflow: hidden;
+  --delete-gutter: clamp(15px, 4vw, 25px);
+}
+.delete-account-content, .delete-account-actions {
+  padding-inline: max(var(--delete-gutter), env(safe-area-inset-left, 0px)) max(var(--delete-gutter), env(safe-area-inset-right, 0px));
+}
+.delete-account-content { min-height: 0; padding-block: 19px 14px; overflow: auto; overscroll-behavior: contain; }
+.delete-account-dialog header { display: flex; align-items: flex-start; gap: 11px; margin-bottom: 14px; }
+.delete-account-dialog h2 { align-self: center; font-size: clamp(1.12rem, 4.8vw, 1.5rem); line-height: 1.2; letter-spacing: -.03em; }
+.delete-account-dialog header .icon-button { flex: none; }
+.delete-account-symbol {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: var(--radius-sm);
+  background: var(--surface2);
+  color: var(--danger);
+}
+.delete-account-dialog fieldset { border: 0; min-width: 0; }
+.delete-account-dialog legend { font-size: .89rem; font-weight: 700; }
+.delete-account-dialog legend span { color: var(--text-muted); font-weight: 400; }
+.delete-account-reasons { display: grid; gap: 2px; margin-top: 8px; }
+.delete-account-reasons label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 7px 9px;
+  cursor: pointer;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  font-size: .875rem;
+  transition: background-color 160ms, border-color 160ms;
+}
+.delete-account-reasons label:has(:checked) { border-color: var(--border); background: var(--surface2); }
+.delete-account-reasons input { flex: none; width: 17px; height: 17px; accent-color: var(--accent); }
+.delete-account-identity {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 13px;
+  margin-bottom: 15px;
+  border-radius: var(--radius);
+  background: var(--surface2);
+  overflow-wrap: anywhere;
+}
+.delete-account-identity .profile-avatar { width: 46px; height: 46px; font-size: 17px; }
+.delete-account-identity div { display: grid; gap: 3px; min-width: 0; }
+.delete-account-identity div > span { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; color: var(--text-muted); font-size: .79rem; }
+.delete-summary-heading { font-size: .95rem; }
+.delete-summary-status { min-height: 1.1rem; color: var(--text-muted); font-size: .77rem; }
+.delete-summary-status button { min-height: 34px; }
+.delete-summary-list {
+  list-style: none;
+  padding-inline: 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.delete-summary-list li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding-block: 6px;
+}
+.delete-summary-list li + li { border-top: 1px solid var(--border); }
+.delete-summary-icon { display: grid; place-items: center; width: 30px; height: 30px; color: var(--accent); }
+.delete-summary-list li strong { display: block; font-size: .81rem; line-height: 1.25; }
+.delete-summary-list small, .delete-summary-count { color: var(--text-muted); font-size: .72rem; }
+.delete-summary-count { text-align: end; font-variant-numeric: tabular-nums; }
+.delete-irreversible { margin-top: 12px; color: var(--danger); font-size: .875rem; font-weight: 700; }
+.delete-reauth { margin-top: 12px; }
+.delete-account-dialog .form-input { min-height: 44px; font-size: 16px; }
+.delete-account-dialog .alert-box { margin: 14px 0 0; }
+.delete-account-actions {
+  display: grid;
+  grid-template-columns: minmax(0, .72fr) minmax(0, 1.28fr);
+  gap: 8px;
+  padding-block: 10px max(14px, env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+}
+.delete-account-actions .btn { min-height: 44px; white-space: normal; line-height: 1.25; }
+.delete-account-actions .btn-delete-confirm { background: var(--danger); color: #fff; }
+.delete-account-actions .btn-delete-confirm:hover:not(:disabled) { filter: brightness(.92); }
+@media (min-width: 440px) {
+  .delete-account-reasons { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 8px; }
+}
+html[data-motion="reduced"] .delete-account-reasons label { transition: none; }

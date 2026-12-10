@@ -20,7 +20,7 @@ test('navigation and workspace stay available while a route is downloading', asy
   </Routes></MemoryRouter>);
   expect(screen.getByRole('navigation', { name: 'Desktop navigation' })).toBeVisible();
   expect(screen.getByRole('navigation', { name: 'Main navigation' })).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Sign out' })).toBeEnabled();
+  expect(screen.queryByRole('button', { name: /sign out|log out|delete account/i })).not.toBeInTheDocument();
   expect(screen.getByRole('status', { name: 'Opening page' })).toBeInTheDocument();
   await act(async () => { finishImport({ default: () => <h1>Your profile</h1> }); });
   expect(await screen.findByRole('heading', { name: 'Your profile' })).toBeVisible();

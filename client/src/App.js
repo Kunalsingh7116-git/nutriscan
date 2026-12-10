@@ -1,9 +1,11 @@
-import React, { lazy, Suspense } from 'react';
+import React, { lazy, Suspense, useLayoutEffect } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { Analytics } from '@vercel/analytics/react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import Layout from './components/Layout';
 import Login from './pages/Login';
 import SessionWelcome from './components/SessionWelcome';
+import { useMotionPreference } from './hooks/useReducedMotion';
 import { routeLoaders } from './utils/routeLoaders';
 const Register = lazy(routeLoaders.register);
 const Dashboard = lazy(routeLoaders.dashboard);
@@ -12,6 +14,8 @@ const LogFood = lazy(routeLoaders.manual);
 const PhotoLog = lazy(routeLoaders.photo);
 const Alerts = lazy(routeLoaders.alerts);
 const Profile = lazy(routeLoaders.profile);
+const EditProfile = lazy(routeLoaders.editProfile);
+const AccountSettings = lazy(routeLoaders.accountSettings);
 
 function SessionStatus() {
   const { authError, retryAuth } = useAuth();
@@ -26,22 +30,42 @@ function PrivateRoute({ children }) {
   return user ? children : <Navigate to="/login" />;
 }
 
-function PublicRoute({ children }) {
+function PublicRoute({ children, allowGuest = false }) {
   const { user, loading } = useAuth();
   if (loading) return <SessionStatus />;
-  return user ? <Navigate to="/dashboard" /> : children;
+  return user && !(allowGuest && user.isGuest) ? <Navigate to="/dashboard" /> : children;
+}
+
+function GoogleCallback() {
+  const { user } = useAuth();
+  return user?.isGuest ? <Register /> : <Login />;
+}
+
+function AccountRoute({ children }) {
+  const { user } = useAuth();
+  return user?.isGuest ? <Navigate to="/profile" replace /> : children;
+}
+
+function AccountMotion() {
+  const { user } = useAuth();
+  const { changePreference } = useMotionPreference();
+  useLayoutEffect(() => {
+    if (user?.motionPreference) changePreference(user.motionPreference);
+  }, [user?.user_id, user?.motionPreference, changePreference]);
+  return null;
 }
 
 export default function App() {
   return (
     <AuthProvider>
+      <AccountMotion />
       <BrowserRouter>
         <SessionWelcome>
         <Suspense fallback={<div className="loading" role="status"><div className="spinner" />Loading...</div>}>
         <Routes>
           <Route path="/login" element={<PublicRoute><Login /></PublicRoute>} />
-          <Route path="/auth/google" element={<PublicRoute><Login /></PublicRoute>} />
-          <Route path="/register" element={<PublicRoute><Register /></PublicRoute>} />
+          <Route path="/auth/google" element={<PublicRoute allowGuest><GoogleCallback /></PublicRoute>} />
+          <Route path="/register" element={<PublicRoute allowGuest><Register /></PublicRoute>} />
           <Route path="/" element={<PrivateRoute><Layout /></PrivateRoute>}>
             <Route index element={<Navigate to="/dashboard" />} />
             <Route path="dashboard" element={<Dashboard />} />
@@ -50,11 +74,14 @@ export default function App() {
             <Route path="log-food/manual" element={<LogFood />} />
             <Route path="alerts" element={<Alerts />} />
             <Route path="profile" element={<Profile />} />
+            <Route path="profile/edit" element={<EditProfile />} />
+            <Route path="profile/account" element={<AccountRoute><AccountSettings /></AccountRoute>} />
           </Route>
         </Routes>
         </Suspense>
         </SessionWelcome>
       </BrowserRouter>
+      <Analytics />
     </AuthProvider>
   );
 }

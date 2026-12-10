@@ -25,6 +25,10 @@ app.use('/api/alerts', require('./routes/alerts'));
 // Serve React in production
 app.use('/api', (req, res) => res.status(404).json({ message: 'API route not found.' }));
 if (process.env.NODE_ENV === 'production' && !process.env.VERCEL) {
+  app.use((req, res, next) => {
+    res.set('Permissions-Policy', 'camera=(self), microphone=()');
+    next();
+  });
   app.use(express.static(path.join(__dirname, '../client/build')));
   app.get('*', (req, res) =>
     res.sendFile(path.join(__dirname, '../client/build/index.html'))

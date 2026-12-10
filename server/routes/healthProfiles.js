@@ -21,7 +21,7 @@ function profileResponse(profile) {
 function validFields(fields) {
   return Object.entries(fields).every(([field, value]) => {
     if (field === 'weight' || field === 'height') {
-      return Number.isFinite(value) && value >= 0.1 && value <= 700;
+      return value === null || (Number.isFinite(value) && value >= 0.1 && value <= 700);
     }
     if (field === 'lifestyle_type') return ['Active', 'Sedentary', 'Moderate'].includes(value);
     return Array.isArray(value) && value.length <= 30 && value.every(item => text(item, 120));
@@ -51,7 +51,7 @@ router.get('/', auth, async (req, res) => {
 router.post('/', auth, async (req, res) => {
   try {
     const fields = profileFields(req.body || {});
-    if (!validFields(fields) || !requiredFields.every(field => Object.hasOwn(fields, field))) {
+    if (!validFields(fields) || !requiredFields.every(field => fields[field] != null)) {
       return res.status(400).json({ message: 'Enter valid health profile details.' });
     }
     const userId = req.user.userId;
@@ -69,14 +69,11 @@ router.put('/', auth, async (req, res) => {
     if (!validFields(fields) || !Object.keys(fields).length) {
       return res.status(400).json({ message: 'Enter valid health profile details.' });
     }
-    const complete = requiredFields.every(field => Object.hasOwn(fields, field));
-    const update = { $set: fields };
-    if (complete) update.$setOnInsert = { profile_id: randomUUID() };
+    const update = { $set: fields, $setOnInsert: { profile_id: randomUUID() } };
     const userId = req.user.userId;
     const profile = await withUserWrite(userId, session => HealthProfile.findOneAndUpdate(
-      { user_id: userId }, update, { session, new: true, upsert: complete, runValidators: true }
+      { user_id: userId }, update, { session, new: true, upsert: true, runValidators: true }
     ));
-    if (!profile) return res.status(400).json({ message: 'Add your height, weight, and activity level to set up your profile.' });
     res.json(profileResponse(profile));
   } catch (err) { profileError(res, err); }
 });

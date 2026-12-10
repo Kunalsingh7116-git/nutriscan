@@ -36,8 +36,16 @@ test('supported app security flows on a disposable local MongoDB replica set', {
   global.fetch = async (url, options) => {
     if (String(url) === 'https://api.resend.com/emails') {
       const { to, text } = JSON.parse(options.body);
+      if (to[0] === 'delivery-error@example.test') return new Response('{}', { status: 403 });
       codes.set(to[0], /:\s(\d{8})\./.exec(text)[1]);
       return new Response('{}', { status: 200 });
+    }
+    if (String(url) === 'https://oauth2.googleapis.com/token') {
+      return Response.json({ access_token: options.body.get('code') });
+    }
+    if (String(url) === 'https://openidconnect.googleapis.com/v1/userinfo') {
+      const identity = options.headers.Authorization.slice('Bearer '.length);
+      return Response.json({ sub: identity, email: identity + '@example.test', email_verified: true });
     }
     if (String(url).startsWith('https://generativelanguage.googleapis.com/')) {
       providerCalls++;
@@ -56,12 +64,17 @@ test('supported app security flows on a disposable local MongoDB replica set', {
   await new Promise(resolve => server.once('listening', resolve));
   t.after(() => new Promise(resolve => { server.close(resolve); server.closeAllConnections(); }));
 
-  async function request(apiPath, method = 'GET', body, token) {
+  const origin = 'http://127.0.0.1:' + server.address().port;
+  process.env.GOOGLE_CLIENT_ID = 'synthetic-google-client';
+  process.env.GOOGLE_CLIENT_SECRET = 'synthetic-google-secret';
+  process.env.GOOGLE_REDIRECT_URI = origin + '/api/auth/google/callback';
+
+  async function request(apiPath, method = 'GET', body, token, extraHeaders) {
     const binary = Buffer.isBuffer(body);
     const response = await nativeFetch('http://127.0.0.1:' + server.address().port + '/api' + apiPath, {
-      method,
+      method, redirect: 'manual',
       headers: { ...(binary ? { 'Content-Type': 'application/octet-stream' } : headers),
-        ...(token ? { Authorization: 'Bearer ' + token } : {}) },
+        ...(token ? { Authorization: 'Bearer ' + token } : {}), ...extraHeaders },
       body: body === undefined || binary ? body : JSON.stringify(body),
     });
     const json = response.headers.get('content-type')?.includes('application/json') ? await response.json() : null;
@@ -74,6 +87,14 @@ test('supported app security flows on a disposable local MongoDB replica set', {
   const missingCode = await request('/auth/register', 'POST', details);
   assert.equal(missingCode.status, 400);
   assert.equal(await User.countDocuments(), 0);
+  delete process.env.ACCOUNT_EMAIL_FROM;
+  const unconfigured = await request('/auth/password-reset/code', 'POST', { email });
+  process.env.ACCOUNT_EMAIL_FROM = 'security@example.test';
+  assert.equal(unconfigured.status, 503);
+  assert.equal(unconfigured.json.code, 'ACCOUNT_EMAIL_UNAVAILABLE');
+  const providerFailure = await request('/auth/password-reset/code', 'POST', { email: 'delivery-error@example.test' });
+  assert.equal(providerFailure.status, 503);
+  assert.deepEqual(providerFailure.json, unconfigured.json);
   assert.equal((await request('/auth/register/code', 'POST', { email })).status, 202);
   const signup = await request('/auth/register', 'POST', { ...details, code: codes.get(email) });
   assert.equal(signup.status, 201);
@@ -129,10 +150,93 @@ test('supported app security flows on a disposable local MongoDB replica set', {
   assert.equal(intake.json[0].total_calories, 200);
   assert.deepEqual((await request('/consumption', 'GET', undefined, other.json.token)).json, []);
 
+  assert.deepEqual((await request('/auth/guest', 'POST', { user_id: signup.json.user.user_id })).json, { needsName: true });
+  const guest = await request('/auth/guest', 'POST', { name: 'Nutrition Tester', motionPreference: 'reduced' });
+  const secondGuest = await request('/auth/guest', 'POST', { name: 'Separate Device' });
+  assert.equal(guest.status, 201);
+  assert.equal(secondGuest.status, 201);
+  assert.equal(guest.headers.get('cache-control'), 'no-store');
+  assert.notEqual(guest.json.user.user_id, secondGuest.json.user.user_id);
+  const guestToken = guest.json.token;
+  assert.equal(guest.json.user.isGuest, true);
+  assert.equal(guest.json.user.email, undefined);
+  assert.deepEqual((await request('/users/me', 'GET', undefined, guestToken)).json, guest.json.user);
+  assert.match(guest.headers.get('set-cookie'), /HttpOnly.*SameSite=Strict/);
+  const deviceCookie = guest.headers.get('set-cookie').split(';')[0];
+  assert.equal((await request('/users/me', 'GET', undefined, undefined, { Cookie: deviceCookie })).status, 401);
+  const editedGuest = await request('/users/me', 'PUT', {
+    displayName: 'Updated Guest', profileAge: 24, calorieGoal: 2100,
+  }, guestToken);
+  assert.equal(editedGuest.json.displayName, 'Updated Guest');
+  assert.equal((await request('/users/me', 'PUT', { avatar: 'data:image/png;base64,AA==' }, guestToken)).status, 400);
+  assert.equal((await request('/health-profiles', 'PUT', { height: 176 }, guestToken)).json.height, 176);
+  assert.equal((await request('/users/me', 'DELETE', {}, guestToken)).status, 403);
+  assert.equal((await request('/users/me/deletion-summary', 'GET', undefined, guestToken)).status, 403);
+  assert.equal((await request('/food-products', 'POST', item, guestToken)).status, 403);
+  assert.equal((await request('/food-products', 'GET', undefined, guestToken)).status, 200);
+  assert.deepEqual((await request('/consumption', 'GET', undefined, guestToken)).json, []);
+  assert.equal((await request('/consumption/' + manual.json.record_id, 'DELETE', undefined, guestToken)).status, 404);
+  assert.equal((await request('/consumption', 'POST', { product_id: product.json.product_id, quantity: '1', date, time: '12:00' }, guestToken)).status, 201);
+  assert.equal((await request('/consumption', 'GET', undefined, guestToken)).json.length, 1);
+  assert.deepEqual((await request('/consumption', 'GET', undefined, secondGuest.json.token)).json, []);
+  assert.equal((await request('/auth/logout', 'POST', {}, secondGuest.json.token)).status, 204);
+  assert.equal((await request('/users/me', 'GET', undefined, secondGuest.json.token)).status, 401);
+  const secondCookie = secondGuest.headers.get('set-cookie').split(';')[0];
+  const googleGuest = await request('/auth/guest', 'POST', {}, undefined, { Cookie: secondCookie });
+  const google = await request('/auth/google/start', 'POST', { upgrade: true }, googleGuest.json.token, { Origin: origin });
+  assert.equal(google.status, 200);
+  const googleState = new URL(google.json.url).searchParams.get('state');
+  assert.equal((await request('/auth/google/callback?state=' + googleState + '&code=google-guest')).status, 303);
+  const googleClaim = await request('/auth/google/claim', 'POST', { claim: google.json.claim }, googleGuest.json.token);
+  assert.equal(googleClaim.status, 200);
+  assert.equal(googleClaim.json.user.user_id, secondGuest.json.user.user_id);
+  assert.equal(googleClaim.json.user.displayName, 'Separate Device');
+  assert.equal(googleClaim.json.user.isGuest, undefined);
+
+  const guestPhoto = await request('/meal-photos', 'POST', photo, guestToken);
+  assert.equal(guestPhoto.status, 201);
+  assert.equal((await request('/consumption/meal', 'POST', {
+    id: randomUUID(), title: 'Guest scan', date, time: '13:00', photoId: guestPhoto.json.id, saveToLibrary: true,
+    items: [{ name: 'Example', grams: 50, calories: 50, protein: 3, carbs: 8, fat: 1, fiber: 1, sugar: 0, sodium: 4 }],
+  }, guestToken)).status, 201);
+  assert.equal((await request('/auth/logout', 'POST', {}, guestToken)).status, 204);
+  assert.equal((await request('/users/me', 'GET', undefined, guestToken)).status, 401);
+  const resumed = await request('/auth/guest', 'POST', {}, undefined, { Cookie: deviceCookie });
+  assert.equal(resumed.status, 200);
+  assert.equal(resumed.json.user.user_id, guest.json.user.user_id);
+  assert.equal(resumed.json.user.displayName, 'Updated Guest');
+  assert.equal(resumed.json.user.motionPreference, 'reduced');
+  assert.equal(resumed.json.user.calorieGoal, 2100);
+  assert.equal(resumed.json.user.age, 24);
+  const resumedToken = resumed.json.token;
+  assert.equal((await request('/consumption', 'GET', undefined, resumedToken)).json.length, 2);
+  assert.equal((await request('/meal-photos/' + guestPhoto.json.id, 'GET', undefined, resumedToken)).status, 200);
+  assert.equal((await request('/auth/register/code', 'POST', { email: otherEmail })).status, 202);
+  assert.equal((await request('/auth/register', 'POST', { ...details, email: otherEmail, code: codes.get(otherEmail), upgrade: true }, resumedToken)).status, 400);
+  assert.equal((await request('/users/me', 'GET', undefined, resumedToken)).json.isGuest, true);
+  const convertedEmail = 'converted@example.test';
+  assert.equal((await request('/auth/register/code', 'POST', { email: convertedEmail })).status, 202);
+  const converted = await request('/auth/register', 'POST', { ...details, email: convertedEmail, code: codes.get(convertedEmail), upgrade: true }, resumedToken);
+  assert.equal(converted.status, 201);
+  assert.equal(converted.json.user.user_id, guest.json.user.user_id);
+  assert.equal(converted.json.user.displayName, 'Updated Guest');
+  assert.equal(converted.json.user.isGuest, undefined);
+  assert.equal((await request('/users/me', 'GET', undefined, resumedToken)).status, 401);
+  assert.deepEqual((await request('/auth/guest', 'POST', {}, undefined, { Cookie: deviceCookie })).json, { needsName: true });
+  const convertedLogin = await request('/auth/login', 'POST', { email: convertedEmail, password });
+  assert.equal(convertedLogin.status, 200);
+  const convertedToken = convertedLogin.json.token;
+  assert.equal((await request('/health-profiles', 'GET', undefined, convertedToken)).json.height, 176);
+  assert.equal((await request('/daily-intake?date=' + date, 'GET', undefined, convertedToken)).json[0].total_calories, 150);
+  assert.equal((await request('/saved-foods', 'GET', undefined, convertedToken)).json.length, 1);
+  assert.equal((await request('/meal-photos/' + guestPhoto.json.id, 'GET', undefined, convertedToken)).status, 200);
+
+
   const uploaded = await request('/meal-photos', 'POST', photo, token);
   assert.equal(uploaded.status, 201);
   assert.match(uploaded.json.id, /^[0-9a-f-]{36}$/);
   assert.equal((await request('/meal-photos/' + uploaded.json.id, 'GET', undefined, other.json.token)).status, 404);
+  assert.equal((await request('/meal-photos/' + uploaded.json.id, 'GET', undefined, convertedToken)).status, 404);
   assert.equal((await request('/meal-photos/' + uploaded.json.id, 'GET', undefined, token)).status, 200);
   assert.equal((await request('/meal-photos', 'POST', photo, token)).json.id, uploaded.json.id);
   const stored = await mongoose.model('MealPhoto').findOne({ public_id: uploaded.json.id }).select('_id');
@@ -160,6 +264,21 @@ test('supported app security flows on a disposable local MongoDB replica set', {
   assert.equal((await activeScan).status, 200);
   assert.equal(providerCalls, 1);
 
+  assert.equal((await request('/users/me/deletion-summary', 'GET')).status, 401);
+  const accountSummary = await request('/users/me/deletion-summary', 'GET', undefined, token);
+  assert.equal(accountSummary.status, 200);
+  assert.ok(Number.isFinite(Date.parse(accountSummary.json.createdAt)));
+  assert.deepEqual(accountSummary.json.meals, { count: 2, latest: date });
+  assert.deepEqual(accountSummary.json.nutrition, { count: 1, latest: date });
+  assert.equal(accountSummary.json.savedFoods.count, 1);
+  assert.equal(accountSummary.json.photos.count, 1);
+  assert.equal(accountSummary.json.health.count, 1);
+  const otherSummary = (await request('/users/me/deletion-summary', 'GET', undefined, other.json.token)).json;
+  for (const item of ['meals', 'savedFoods', 'photos', 'nutrition', 'health', 'alerts']) {
+    assert.deepEqual(otherSummary[item], { count: 0, latest: null });
+  }
+  assert.equal((await request('/users/me', 'PUT', { avatar: 'data:image/jpeg;base64,AAAA' }, token)).status, 400);
+
   const enforce = limit('test.budget', { account: 2, seconds: 900 });
   const dummyRequest = { user: { userId: 'local-audit-budget' } };
   const observe = async () => {
@@ -180,8 +299,9 @@ test('supported app security flows on a disposable local MongoDB replica set', {
   } finally {
     savedDelete.mock.restore();
   }
-  assert.equal((await request('/users/me', 'DELETE', { confirmation: 'DELETE', password: updatedPassword }, token)).status, 204);
+  assert.equal((await request('/users/me', 'DELETE', { confirmation: 'DELETE', password: updatedPassword, reason: 'scan-accuracy' }, token)).status, 204);
   assert.equal((await request('/users/me', 'GET', undefined, token)).status, 401);
+  assert.equal((await request('/users/me/deletion-summary', 'GET', undefined, token)).status, 401);
   assert.equal((await request('/users/me', 'GET', undefined, other.json.token)).status, 200);
   for (const name of ['HealthProfile', 'MealPhoto', 'ConsumptionRecord', 'DailyIntake', 'SavedFood', 'Alert']) {
     assert.equal(await mongoose.model(name).countDocuments({ user_id: signup.json.user.user_id }), 0);
