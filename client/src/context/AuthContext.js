@@ -1,13 +1,14 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import axios from 'axios';
 import { preloadRoute } from '../utils/routeLoaders';
+import { readAuthToken, writeAuthToken } from '../utils/authToken';
 
 const AuthContext = createContext();
 export const useAuth = () => useContext(AuthContext);
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
-  const [token, setToken] = useState(localStorage.getItem('ns_token'));
+  const [token, setToken] = useState(readAuthToken);
   const [loading, setLoading] = useState(true);
   const verifiedToken = useRef(null);
   const workspaceCache = useRef(new Map());
@@ -32,7 +33,7 @@ export function AuthProvider({ children }) {
         .catch(error => {
           if (controller.signal.aborted) return;
           if (error.response?.status === 401) {
-            localStorage.removeItem('ns_token');
+            writeAuthToken(null);
             delete axios.defaults.headers.common['Authorization'];
             setToken(null);
             setUser(null);
@@ -50,7 +51,7 @@ export function AuthProvider({ children }) {
   const login = (tok, userData) => {
     workspaceCache.current.clear();
     verifiedToken.current = tok;
-    localStorage.setItem('ns_token', tok);
+    writeAuthToken(tok);
     axios.defaults.headers.common['Authorization'] = `Bearer ${tok}`;
     setToken(tok);
     setUser(userData);
@@ -61,13 +62,13 @@ export function AuthProvider({ children }) {
   };
 
   const logout = async ({ revoke = true } = {}) => {
-    const active = localStorage.getItem('ns_token');
+    const active = readAuthToken();
     const request = revoke && active ? axios.post('/api/auth/logout', null, {
       headers: { Authorization: `Bearer ${active}` }, timeout: 5000,
     }).then(() => true, error => error.response?.status === 401) : Promise.resolve(true);
     workspaceCache.current.clear();
     verifiedToken.current = null;
-    localStorage.removeItem('ns_token');
+    writeAuthToken(null);
     delete axios.defaults.headers.common['Authorization'];
     setToken(null);
     setUser(null);

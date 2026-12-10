@@ -10,6 +10,7 @@ import SmoothButton from '../components/ui/SmoothButton';
 export default function Register() {
   const [form, setForm] = useState({ first_name: '', last_name: '', email: '', password: '', phone_number: '', date_of_birth: '' });
   const [error, setError] = useState('');
+  const [emailUnavailable, setEmailUnavailable] = useState(false);
   const [loading, setLoading] = useState(false);
   const [codeSent, setCodeSent] = useState(false);
   const [code, setCode] = useState('');
@@ -18,7 +19,7 @@ export default function Register() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    setError(''); setLoading(true);
+    setError(''); setEmailUnavailable(false); setLoading(true);
     try {
       if (!codeSent) {
         await api.post('/auth/register/code', { email: form.email });
@@ -29,7 +30,10 @@ export default function Register() {
       login(r.data.token, r.data.user);
       navigate('/dashboard');
     } catch (err) {
-      setError(err.response?.data?.message || 'Registration failed');
+      const unavailable = !codeSent && err.response?.status === 503;
+      setEmailUnavailable(unavailable);
+      setError(unavailable ? 'We couldn’t send a verification code. Try again later or continue with Google.'
+        : err.response?.data?.message || 'Couldn’t continue registration. Check your connection and try again.');
     } finally { setLoading(false); }
   };
 
@@ -40,12 +44,14 @@ export default function Register() {
       <div className="auth-card">
         <div className="auth-logo">
           <Brand />
-          <h1 tabIndex={-1}>Create your account</h1>
+          <h1>Create your account</h1>
         </div>
-        {error && <div className="alert-box alert-error" role="alert">{error}</div>}
+        {error && <div className="alert-box alert-error" role="alert">{error}
+          {emailUnavailable && <> <a href="/about#contact">Contact support</a> if the problem continues.</>}
+        </div>}
         <form onSubmit={handleSubmit}>
           {!codeSent ? <>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 12 }}>
             <div className="form-group">
               <label className="form-label" htmlFor="register-first">First name</label>
               <input id="register-first" autoComplete="given-name" className="form-input" value={form.first_name} onChange={e => f('first_name', e.target.value)} required />

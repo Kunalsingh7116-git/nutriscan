@@ -1,0 +1,82 @@
+.account-settings-group { margin-top: 17px; }
+.account-settings-group > h2 { margin: 0 0 7px 4px; font-size: 14px; font-weight: 800; }
+.account-settings-list {
+  padding-inline: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: 0 4px 14px #1b352107;
+}
+.account-setting {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 56px;
+  padding: 7px 3px;
+  color: var(--text);
+  background: transparent;
+  border: 0;
+  text-align: start;
+  text-decoration: none;
+  font-size: 14px;
+  cursor: pointer;
+}
+.account-setting + .account-setting { border-top: 1px solid var(--border); }
+.account-setting strong { min-width: 0; overflow-wrap: anywhere; }
+.account-setting small { display: block; color: var(--text-muted); margin-top: 2px; font-size: 12px; }
+.account-setting > svg { flex: none; margin-inline-start: auto; color: var(--text-muted); }
+.account-setting-icon { flex: none; display: grid; place-items: center; width: 35px; height: 35px; border-radius: var(--radius-sm); background: var(--surface2); color: var(--accent); }
+.account-setting:focus-visible { outline-offset: -2px; }
+.account-setting-delete, .account-setting-delete .account-setting-icon { color: var(--danger); }
+.account-setting-delete .account-setting-icon { background: transparent; }
+.account-setting-motion { cursor: default; }
+.account-setting-reset { display: block; text-align: start; min-height: 28px; font-size: 12px; }
+.account-setting-switch {
+  position: relative;
+  flex: none;
+  width: 52px;
+  height: 44px;
+  margin-inline-start: auto;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  cursor: pointer;
+}
+.account-setting-switch::before {
+  content: '';
+  position: absolute;
+  inset: 8px 0;
+  border-radius: inherit;
+  border: 1px solid var(--border);
+  background: var(--surface2);
+  transition: background-color 180ms;
+}
+.account-setting-switch span {
+  position: absolute;
+  inset: 11px auto auto 4px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow: 0 2px 5px #17382224;
+  transition: transform 240ms var(--motion-spring);
+}
+.account-setting-switch[aria-checked="true"]::before { background: var(--accent); }
+.account-setting-switch[aria-checked="true"] span { transform: translateX(22px); }
+.btn.account-setting-logout {
+  min-height: 46px;
+  width: 100%;
+  margin-top: 17px;
+  color: var(--danger);
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+html[data-motion="full"] .account-setting-logout svg { transition: transform 150ms var(--motion-ease); }
+html[data-motion="full"] .account-setting-logout:active svg { transform: translateX(3px) scale(.88); }
+html[data-motion="reduced"] .account-setting-switch::before, html[data-motion="reduced"] .account-setting-switch span { transition: none; }
+@media (hover: hover) {
+  a.account-setting:hover, button.account-setting:hover { color: var(--accent); }
+  button.account-setting-delete:hover { color: var(--danger); }
+  html[data-motion="full"] .account-setting-logout:hover:not(:disabled) svg { transform: translateX(2px); }
+}

@@ -1,11 +1,12 @@
 import { Suspense, useEffect, useLayoutEffect, useState } from 'react';
 import { motion } from 'motion/react';
-import { Outlet, NavLink, Link, useLocation, useNavigate } from 'react-router-dom';
-import { Bell, BookOpen, Camera, ChevronRight, LayoutGrid, Leaf, LogOut, Plus, UserRound } from 'lucide-react';
+import { Outlet, NavLink, Link, useLocation } from 'react-router-dom';
+import { Bell, BookOpen, Camera, ChevronRight, LayoutGrid, Leaf, Plus, UserRound } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import api from '../utils/api';
 import Brand from './Brand';
 import RouteLoading from './RouteLoading';
+import MobileNavigation from './MobileNavigation';
 import { preloadRoute } from '../utils/routeLoaders';
 import useReducedMotion from '../hooks/useReducedMotion';
 
@@ -18,9 +19,8 @@ const navItems = [
 ];
 
 export default function Layout() {
-  const { logout, user } = useAuth();
+  const { user } = useAuth();
   const reduced = useReducedMotion();
-  const navigate = useNavigate();
   const { pathname } = useLocation();
   const [unreadCount, setUnreadCount] = useState(0);
   const activeTab = Math.max(0, navItems.findIndex(item => pathname === item.to || pathname.startsWith(item.to + '/')));
@@ -80,28 +80,13 @@ export default function Layout() {
         <header className="workspace-header">
           <div className="app-bar">
             <Link className="brand-link" to="/dashboard"><Brand /></Link>
-            <div className="workspace-breadcrumb"><span>My workspace</span><ChevronRight size={14} aria-hidden="true" /><strong>{navItems[activeTab].label}</strong></div>
-            <div className="workspace-actions"><Link className="icon-button" to="/alerts" aria-label={unreadCount ? `Alerts, ${unreadCount} unread` : 'Alerts'}><Bell size={19} /></Link>
-              <span className="header-separator" />
-              <button type="button" className="icon-button app-signout" aria-label="Sign out" title="Sign out"
-                onClick={async () => { const ended = await logout(); navigate('/login', { replace: true, state: { logoutFailed: !ended } }); }}><LogOut size={18} /></button></div>
+            <div className="workspace-breadcrumb"><span>My workspace</span><ChevronRight size={14} aria-hidden="true" /><strong>{pathname === '/profile/account' ? 'Account Settings' : pathname === '/profile/edit' ? 'Edit profile' : navItems[activeTab].label}</strong></div>
+            <div className="workspace-actions">{user?.isGuest && <Link className="tag tag-green" to="/profile">Guest</Link>}<Link className="icon-button" to="/alerts" aria-label={unreadCount ? `Alerts, ${unreadCount} unread` : 'Alerts'}><Bell size={19} aria-hidden="true" /></Link></div>
           </div>
         </header>
-        <main id="page-content" tabIndex={-1} key={pathname} className="route-scene"><Suspense fallback={<RouteLoading />}><Outlet /></Suspense></main>
+        <main id="page-content" tabIndex={-1} data-focus-target key={pathname} className="route-scene"><Suspense fallback={<RouteLoading />}><Outlet /></Suspense></main>
       </div>
-      <nav className="mobile-bottom-nav" aria-label="Main navigation">
-        <div className="nav-track">
-          <span className="nav-active-indicator" style={{ '--active-tab': activeTab }} aria-hidden="true" />
-          {navItems.map(({ to, Icon, label }) => (
-            <NavLink key={to} to={to} className="mobile-nav-item"
-              onPointerEnter={() => preloadRoute(to)} onFocus={() => preloadRoute(to)} onPointerDown={() => preloadRoute(to)}>
-              <Icon size={19} aria-hidden="true" />
-              <span>{label}</span>
-              {to === '/alerts' && unreadCount > 0 && <span className="nav-count" aria-label={`${unreadCount} unread`}>{unreadCount}</span>}
-            </NavLink>
-          ))}
-        </div>
-      </nav>
+      <MobileNavigation items={navItems} activeTab={activeTab} unreadCount={unreadCount} reduced={reduced} />
     </div>
   );
 }

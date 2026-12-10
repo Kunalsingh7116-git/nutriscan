@@ -41,9 +41,62 @@ test('the restored form submits the same credentials and completes sign-in', asy
   fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'example-password' } });
   expect(screen.getByLabelText('Password')).toHaveAttribute('type', 'password');
   fireEvent.click(screen.getByRole('button', { name: 'Sign In', exact: true }));
+  expect(await screen.findByText('Signed in successfully.')).toBeVisible();
+  expect(mockLogin).not.toHaveBeenCalled();
   expect(await screen.findByRole('heading', { name: 'Dashboard' })).toBeVisible();
-  expect(api.post).toHaveBeenCalledWith('/auth/login', { email: 'test@example.com', password: 'example-password' });
+  expect(api.post).toHaveBeenCalledWith('/auth/login', { email: 'test@example.com', password: 'example-password' }, expect.objectContaining({ signal: expect.anything() }));
   expect(mockLogin).toHaveBeenCalledWith('test-token', user);
+});
+
+test('guest sign-in skips validation and disables both submits while pending', async () => {
+  const user = { isGuest: true, name: { first: 'Guest' } };
+  let finish;
+  api.post.mockImplementation(() => new Promise(resolve => { finish = resolve; }));
+  render(<MotionProvider><MemoryRouter><Routes>
+    <Route path="/" element={<Login />} /><Route path="/dashboard" element={<h1>Dashboard</h1>} />
+  </Routes></MemoryRouter></MotionProvider>);
+  const guest = screen.getByRole('button', { name: 'Continue as Guest' });
+  const signIn = screen.getByRole('button', { name: 'Sign In', exact: true });
+  fireEvent.click(guest);
+  expect(guest).toBeDisabled();
+  expect(signIn).toBeDisabled();
+  fireEvent.click(guest);
+  expect(api.post).toHaveBeenCalledTimes(1);
+  expect(api.post).toHaveBeenCalledWith('/auth/guest', null, expect.objectContaining({ signal: expect.anything() }));
+  finish({ data: { token: 'guest-token', user } });
+  expect(await screen.findByText('Guest session ready.')).toBeVisible();
+  expect(await screen.findByRole('heading', { name: 'Dashboard' })).toBeVisible();
+  expect(mockLogin).toHaveBeenCalledWith('guest-token', user);
+});
+
+test('login validates inline and maps credential, network, and rate-limit failures', async () => {
+  api.post.mockRejectedValueOnce({ response: { status: 400 } })
+    .mockRejectedValueOnce(new Error('Network Error'))
+    .mockRejectedValueOnce({ response: { status: 429 } });
+  render(<MotionProvider><MemoryRouter><Login /></MemoryRouter></MotionProvider>);
+  const email = screen.getByLabelText('Email');
+  const password = screen.getByLabelText('Password');
+  const submit = screen.getByRole('button', { name: 'Sign In', exact: true });
+  fireEvent.click(submit);
+  expect(email).toHaveFocus();
+  expect(email).toHaveAccessibleDescription('Enter your email address.');
+  expect(password).toHaveAccessibleDescription('Enter your password.');
+  fireEvent.change(email, { target: { value: 'invalid' } });
+  fireEvent.click(submit);
+  expect(email).toHaveAccessibleDescription('Enter a valid email address.');
+  expect(api.post).not.toHaveBeenCalled();
+  fireEvent.change(email, { target: { value: 'user@example.com' } });
+  fireEvent.change(password, { target: { value: 'wrong' } });
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Show password' }));
+  expect(password).toHaveAttribute('type', 'text');
+  fireEvent.click(screen.getByRole('button', { name: 'Hide password' }));
+  expect(password).toHaveAttribute('type', 'password');
+  expect(api.post).not.toHaveBeenCalled();
+  for (const feedback of [/email address or password is incorrect/, /Check your connection/, /Too many attempts/]) {
+    fireEvent.click(submit);
+    expect(await screen.findByRole('alert')).toHaveTextContent(feedback);
+  }
 });
 
 test('signup sends only email first and requires the emailed code to create an account', async () => {
@@ -77,6 +130,24 @@ test('password recovery sends a code before accepting a new password', async () 
   fireEvent.change(screen.getByLabelText('New password'), { target: { value: 'synthetic-new-password' } });
   fireEvent.click(screen.getByRole('button', { name: 'Change password' }));
   expect(await screen.findByText('Your password was changed. Sign in with your new password.')).toBeVisible();
-  expect(api.post).toHaveBeenNthCalledWith(1, '/auth/password-reset/code', { email });
-  expect(api.post).toHaveBeenNthCalledWith(2, '/auth/password-reset', { email, password: 'synthetic-new-password', code: '12345678' });
+  expect(api.post).toHaveBeenNthCalledWith(1, '/auth/password-reset/code', { email }, expect.objectContaining({ signal: expect.anything() }));
+  expect(api.post).toHaveBeenNthCalledWith(2, '/auth/password-reset', { email, password: 'synthetic-new-password', code: '12345678' }, expect.objectContaining({ signal: expect.anything() }));
+});
+
+test('email outages keep recovery on the email step and allow returning to sign-in', async () => {
+  api.post.mockRejectedValueOnce({ response: { status: 503 } });
+  render(<MotionProvider><MemoryRouter><Login /></MemoryRouter></MotionProvider>);
+  fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'audit@example.test' } });
+  fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'synthetic-password' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Forgot password?' }));
+  expect(screen.getByRole('heading', { name: 'Reset your password' })).toHaveFocus();
+  fireEvent.click(screen.getByRole('button', { name: 'Send recovery code' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('We couldn’t send a recovery code.');
+  expect(screen.getByRole('link', { name: 'Contact support' })).toHaveAttribute('href', '/about#contact');
+  expect(screen.queryByLabelText('Verification code')).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Back to sign-in' }));
+  expect(screen.getByRole('heading', { name: 'Welcome back' })).toHaveFocus();
+  expect(screen.getByLabelText('Email')).toHaveValue('audit@example.test');
+  expect(screen.getByLabelText('Password')).toHaveValue('');
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
 });

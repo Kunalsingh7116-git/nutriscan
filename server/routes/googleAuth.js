@@ -195,9 +195,9 @@ router.post('/claim', claimLimit, async (req, res) => {
 });
 
 function sendSession(res, account) {
-  const { user_id, name, email, age } = account;
+  const { user_id, name, email, age, createdAt, avatar, phone_number } = account;
   const token = sessionFor(account);
-  return res.json({ token, user: { user_id, name, email, age, requires_password: false } });
+  return res.json({ token, user: { user_id, name, email, age, requires_password: false, createdAt, avatar, phone_number } });
 }
 
 module.exports = router;

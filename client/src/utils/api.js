@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { readAuthToken } from './authToken';
 
 const api = axios.create({ baseURL: '/api', timeout: 20000 });
 
@@ -9,7 +10,7 @@ api.interceptors.request.use(cfg => {
 });
 
 api.interceptors.request.use(cfg => {
-  const token = localStorage.getItem('ns_token');
+  const token = readAuthToken();
   if (token) cfg.headers.Authorization = `Bearer ${token}`;
   return cfg;
 });

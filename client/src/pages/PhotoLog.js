@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { AnimatePresence, motion } from 'motion/react';
 import { ArrowLeft, Camera, Check, ChevronDown, CircleHelp, ImagePlus, ScanLine, Trash2, Utensils } from 'lucide-react';
 import MealCamera, { readMealPhoto } from '../components/MealCamera';
 import StoredMealPhoto from '../components/StoredMealPhoto';
@@ -7,6 +8,7 @@ import examplePhoto from '../assets/meal-bowl.webp';
 import api from '../utils/api';
 import { exampleMeal } from '../utils/exampleMeal';
 import { dateKey, mealTime, timeKey } from '../utils/mealDate';
+import useReducedMotion from '../hooks/useReducedMotion';
 
 const portions = [
   [0.5, 'Half'], [0.75, '¾ portion'], [1, 'Estimated'], [1.25, '1¼ portions'], [1.5, '1½ portions'], [2, 'Double'],
@@ -16,6 +18,17 @@ const summary = [['calories', 'Calories', 'kcal'], ['protein', 'Protein', 'g'], 
 const moreNutrition = [['fiber', 'Fiber', 'g'], ['sugar', 'Sugar', 'g'], ['sodium', 'Sodium', 'mg']];
 const acceptedPhotos = 'image/jpeg,image/png,image/webp,image/heic,image/heif';
 const maxPhotoMb = Number(process.env.REACT_APP_MAX_MEAL_PHOTO_MB) || 10;
+const cameraSpring = { type: 'spring', stiffness: 410, damping: 37 };
+
+function cameraClip(button, panel) {
+  const inner = panel.getBoundingClientRect();
+  const trigger = button.getBoundingClientRect();
+  const top = Math.max(0, trigger.top - inner.top - panel.clientTop);
+  const left = Math.max(0, trigger.left - inner.left - panel.clientLeft);
+  const right = Math.max(0, panel.clientWidth - left - trigger.width);
+  const bottom = Math.max(0, panel.clientHeight - top - trigger.height);
+  return `inset(${top}px ${right}px ${bottom}px ${left}px round ${getComputedStyle(button).borderTopLeftRadius})`;
+}
 
 function selectedItems(scan, answers, sizes, excluded) {
   return scan.foods.flatMap((food, index) => {
@@ -39,15 +52,19 @@ function mealTitle(scan, items, answers, excluded) {
 
 export default function PhotoLog() {
   const navigate = useNavigate();
-  const [params] = useSearchParams();
+  const reducedMotion = useReducedMotion();
+  const location = useLocation();
+  const [params, setParams] = useSearchParams();
   const savedId = params.get('saved');
   const uploadInput = useRef(null);
-  const captureInput = useRef(null);
   const heading = useRef(null);
   const librarySheet = useRef(null);
   const request = useRef(null);
   const saveIdentity = useRef(null);
   const originalPhoto = useRef(null);
+  const cameraTrigger = useRef(null);
+  const [cameraOrigin, setCameraOrigin] = useState(null);
+  const [cameraHandoff, setCameraHandoff] = useState(false);
   const uploadedPhoto = useRef(null);
   const [stage, setStage] = useState(savedId ? 'library-loading' : 'start');
   const [photo, setPhoto] = useState('');
@@ -100,22 +117,49 @@ export default function PhotoLog() {
   }, [historyAttempt]);
 
   const questionIndex = stage === 'question' ? scan.foods.findIndex((food, index) => food.question && answers[index] === undefined) : -1;
-  useEffect(() => { heading.current?.focus(); }, [stage, questionIndex]);
+  const previousFocusScene = useRef({ stage, questionIndex });
+  useEffect(() => {
+    const previous = previousFocusScene.current;
+    if (previous.stage === stage && previous.questionIndex === questionIndex) return;
+    previousFocusScene.current = { stage, questionIndex };
+    heading.current?.focus({ preventScroll: true });
+  }, [stage, questionIndex]);
+  const cameraEntry = params.get('camera') === '1' && location.state?.mealCamera === true;
+  const cameraProcessing = cameraHandoff && (stage === 'preparing' || stage === 'analyzing');
+  const cameraVisible = !!cameraOrigin && (cameraEntry || cameraProcessing);
+  const displayStage = cameraProcessing ? cameraOrigin.stage : stage;
   useEffect(() => {
     if (stage !== 'library-choice') return;
     const dialog = librarySheet.current;
     dialog.showModal();
-    dialog.querySelector('h2').focus();
+    dialog.querySelector('h2').focus({ preventScroll: true });
     return () => dialog.close();
   }, [stage]);
 
-  function startCamera() {
-    setError('');
-    if (window.matchMedia('(pointer: coarse)').matches || !navigator.mediaDevices?.getUserMedia) {
-      captureInput.current.click();
-    } else {
-      setStage('camera');
-    }
+  function startCamera(event) {
+    const button = event.currentTarget;
+    const panel = button.closest('.upload-panel');
+    cameraTrigger.current = button;
+    setCameraOrigin({
+      stage,
+      height: panel.offsetHeight,
+      collapsed: cameraClip(button, panel),
+      expanded: `inset(0px 0px 0px 0px round ${getComputedStyle(panel).borderTopLeftRadius})`,
+    });
+    const next = new URLSearchParams(params);
+    next.set('camera', '1');
+    setParams(next, { state: { mealCamera: true } });
+  }
+
+  function closeCamera() {
+    if (cameraEntry) navigate(-1);
+  }
+
+  function useCameraPhoto(file) {
+    const next = new URLSearchParams(params);
+    next.delete('camera');
+    setParams(next, { replace: true });
+    scanFile(file, true);
   }
 
   function prepareReview(result) {
@@ -126,8 +170,9 @@ export default function PhotoLog() {
     setStage(result.foods.some(food => food.question) ? 'question' : 'review');
   }
 
-  async function analyze(image) {
+  async function analyze(image, fromCamera = false) {
     request.current?.abort();
+    setCameraHandoff(fromCamera);
     setExample(false);
     setError('');
     setPhoto(image);
@@ -147,7 +192,7 @@ export default function PhotoLog() {
     }
   }
 
-  async function scanFile(file) {
+  async function scanFile(file, fromCamera = false) {
     if (!file) return;
     setError('');
     if (file.size > maxPhotoMb * 1024 * 1024) {
@@ -155,13 +200,14 @@ export default function PhotoLog() {
       setError(`Choose a photo that is ${maxPhotoMb} MB or smaller.`);
       return;
     }
+    setCameraHandoff(fromCamera);
     setStage('preparing');
     try {
       const preview = await readMealPhoto(file);
       originalPhoto.current = file;
       uploadedPhoto.current = null;
       setSavedFood(null);
-      await analyze(preview);
+      await analyze(preview, fromCamera);
     }
     catch {
       setError('This photo couldn’t be opened. Try a JPEG, PNG, or WebP.');
@@ -248,30 +294,49 @@ export default function PhotoLog() {
   const totals = Object.fromEntries(nutrients.map(key => [key, Math.round(items.reduce((sum, item) => sum + item[key], 0))]));
   const foodQuestion = questionIndex >= 0 ? scan.foods[questionIndex] : null;
   const photoActions = <>
-    <button type="button" className="btn btn-primary" onClick={startCamera}><Camera size={18} /> Take a photo</button>
+    <button type="button" className="btn btn-primary" aria-expanded={cameraVisible} onClick={startCamera}><Camera size={18} /> Take a photo</button>
     <button type="button" className="btn btn-outline" onClick={() => uploadInput.current.click()}><ImagePlus size={18} /> Upload a photo</button>
   </>;
+  const cameraLayer = <AnimatePresence onExitComplete={() => {
+    if (cameraTrigger.current?.isConnected) cameraTrigger.current.focus({ preventScroll: true });
+  }}>
+    {cameraVisible && <motion.div key="meal-camera-layer" className="meal-camera-layer"
+      initial={reducedMotion ? false : { clipPath: cameraOrigin.collapsed }}
+      animate={{ clipPath: cameraOrigin.expanded }}
+      exit={{ clipPath: reducedMotion ? cameraOrigin.expanded : cameraOrigin.collapsed }}
+      transition={reducedMotion ? { duration: 0 } : cameraSpring}>
+      <MealCamera onCapture={useCameraPhoto} onClose={closeCamera} processing={cameraProcessing ? stage : ''}
+        onCancelAnalysis={reset} />
+    </motion.div>}
+  </AnimatePresence>;
+  const idleAttributes = {
+    className: 'meal-camera-idle',
+    inert: cameraVisible ? '' : undefined,
+    'aria-hidden': cameraVisible || undefined,
+  };
+  const cameraHostStyle = cameraVisible ? { minHeight: cameraOrigin.height } : undefined;
 
   return (
     <div className="page photo-page">
       <Link className="inline-link back-link" to="/dashboard"><ArrowLeft size={16} /> Overview</Link>
       <header className="overview-intro"><div><span className="page-eyebrow">A LITTLE INSIGHT IN EVERY BITE</span><h1>Food log</h1><p>Estimate and log a meal from a single photo.</p></div></header>
       <input ref={uploadInput} type="file" accept={acceptedPhotos} onChange={chooseFile} hidden />
-      <input ref={captureInput} type="file" accept="image/*" capture="environment" onChange={chooseFile} hidden />
       <div className="food-log-grid">
         <section className="card photo-card" aria-label="Log a meal">
-          {stage === 'start' && <div className="upload-panel">
-            <span className="camera-glyph"><ScanLine size={34} aria-hidden="true" /></span>
-            <h2 tabIndex={-1} ref={heading}>Snap your meal</h2>
-            <p>Get the whole plate in good light for a better estimate.</p>
-            {error && <p className="alert-box alert-error" role="alert">{error}</p>}
-            <div className="scan-actions">{photoActions}</div>
-            <Link className="inline-link" to="/food-products">Choose from Food Library</Link>
-            <p className="photo-note">Meal photos are sent to the configured AI provider for analysis.</p>
-            <button type="button" className="text-button" onClick={showExample}>Try an example scan</button>
+          {displayStage === 'start' && <div className="upload-panel meal-camera-host" data-camera-open={cameraVisible || undefined} style={cameraHostStyle}>
+            <div {...idleAttributes}>
+              <span className="camera-glyph"><ScanLine size={34} aria-hidden="true" /></span>
+              <h2 tabIndex={-1} data-focus-target ref={heading}>Snap your meal</h2>
+              <p>Get the whole plate in good light for a better estimate.</p>
+              {error && <p className="alert-box alert-error" role="alert">{error}</p>}
+              <div className="scan-actions">{photoActions}</div>
+              <Link className="inline-link" to="/food-products">Choose from Food Library</Link>
+              <p className="photo-note">Meal photos are sent to the configured AI provider for analysis.</p>
+              <button type="button" className="text-button" onClick={showExample}>Try an example scan</button>
+            </div>
+            {cameraLayer}
           </div>}
 
-          {stage === 'camera' && <MealCamera onCapture={scanFile} onClose={reset} onFallback={() => uploadInput.current.click()} />}
           {stage === 'library-loading' && <div className="upload-panel" role="status">Loading saved food…</div>}
           {stage === 'library-error' && <div className="upload-panel">
             <p role="alert">{error}</p><Link className="btn btn-outline" to="/food-products">Back to Food Library</Link>
@@ -281,7 +346,7 @@ export default function PhotoLog() {
               event.preventDefault();
               if (!saving && saveChoice === null) { setError(''); setStage('review'); }
             }}>
-            <h2 tabIndex={-1} id="library-sheet-title">Save this food to your library?</h2>
+            <h2 tabIndex={-1} data-focus-target id="library-sheet-title">Save this food to your library?</h2>
             <p id="library-sheet-description">Keep the photo and these nutrition estimates so you can log it again.</p>
             {error && <p className="alert-box alert-error" role="alert">{error}</p>}
             <div className="scan-actions">
@@ -294,28 +359,31 @@ export default function PhotoLog() {
             </div>
             {saveChoice === null && <button type="button" className="text-button" onClick={() => { setError(''); setStage('review'); }}>Back to review</button>}
           </dialog>}
-          {(stage === 'preparing' || stage === 'analyzing') && <div className="upload-panel" role="status">
+          {!cameraProcessing && (stage === 'preparing' || stage === 'analyzing') && <div className="upload-panel" role="status">
             {photo && stage === 'analyzing' && <img className="meal-photo" src={photo} alt="Meal awaiting analysis" />}
             <div className="spinner" aria-hidden="true" />
-            <h2 tabIndex={-1} ref={heading}>{stage === 'preparing' ? 'Opening your photo…' : 'Scanning your meal…'}</h2>
+            <h2 tabIndex={-1} data-focus-target ref={heading}>{stage === 'preparing' ? 'Opening your photo…' : 'Scanning your meal…'}</h2>
             {stage === 'analyzing' && <button type="button" className="text-button" onClick={reset}>Cancel scan</button>}
           </div>}
 
-          {(stage === 'failed' || stage === 'retake' || stage === 'setup') && <div className="upload-panel">
-            <span className="camera-glyph"><CircleHelp size={30} /></span>
-            <h2 tabIndex={-1} ref={heading}>{stage === 'retake' ? 'Want to try another photo?' : stage === 'setup' ? 'Photo analysis needs setup' : 'Scan unavailable'}</h2>
-            <p role="alert">{stage === 'retake' ? scan.reason || 'A brighter, closer photo may help.' : error}</p>
-            {stage !== 'setup' && <div className="scan-actions">{photoActions}</div>}
-            {stage !== 'retake' && <div className="scan-actions">
-              <button type="button" className="text-button" onClick={() => analyze(photo)}>Retry scan</button>
-              <button type="button" className="text-button" onClick={showExample}>Try an example scan</button>
-            </div>}
+          {(displayStage === 'failed' || displayStage === 'retake' || displayStage === 'setup') && <div className="upload-panel meal-camera-host" data-camera-open={cameraVisible || undefined} style={cameraHostStyle}>
+            <div {...idleAttributes}>
+              <span className="camera-glyph"><CircleHelp size={30} /></span>
+              <h2 tabIndex={-1} data-focus-target ref={heading}>{displayStage === 'retake' ? 'Want to try another photo?' : displayStage === 'setup' ? 'Photo analysis needs setup' : 'Scan unavailable'}</h2>
+              <p role="alert">{displayStage === 'retake' ? scan.reason || 'A brighter, closer photo may help.' : error}</p>
+              {displayStage !== 'setup' && <div className="scan-actions">{photoActions}</div>}
+              {displayStage !== 'retake' && <div className="scan-actions">
+                <button type="button" className="text-button" onClick={() => analyze(photo)}>Retry scan</button>
+                <button type="button" className="text-button" onClick={showExample}>Try an example scan</button>
+              </div>}
+            </div>
+            {cameraLayer}
           </div>}
 
           {foodQuestion && <div className="photo-review">
             <img className="meal-photo" src={photo} alt={example ? 'Example chicken and quinoa bowl' : 'Your selected meal'} />
             <div className="review-label">{example ? 'Example scan' : 'Quick check'} · {scan.foods.slice(0, questionIndex + 1).filter(food => food.question).length} of {scan.foods.filter(food => food.question).length}</div>
-            <h2 tabIndex={-1} ref={heading}>{foodQuestion.question}</h2>
+            <h2 tabIndex={-1} data-focus-target ref={heading}>{foodQuestion.question}</h2>
             <div className="answer-options">
               {foodQuestion.options.map((option, index) => <button type="button" key={index} onClick={() => chooseAnswer(questionIndex, index)}>{option.label}</button>)}
             </div>
@@ -326,7 +394,7 @@ export default function PhotoLog() {
             {savedFood ? <StoredMealPhoto id={savedFood.photo_id} className="meal-photo" alt={savedFood.title} />
               : <img className="meal-photo" src={photo} alt={example ? 'Example chicken and quinoa bowl' : 'Your selected meal'} />}
             <div className="review-label">{example ? 'Example scan' : savedFood ? 'From your Food Library' : 'Review your scan'}</div>
-            <h2 tabIndex={-1} ref={stage === 'review' ? heading : null}>{title}</h2>
+            <h2 tabIndex={-1} data-focus-target ref={stage === 'review' ? heading : null}>{title}</h2>
             <p>Estimated nutrition. Tap a food to change its portion or remove it.</p>
             <div className="review-totals">
               {summary.map(([key, label, unit]) => <div key={key}><span>{label}</span><strong>{totals[key]}<small> {unit}</small></strong></div>)}

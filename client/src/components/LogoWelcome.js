@@ -17,7 +17,6 @@ export default function LogoWelcome({ onComplete, signedIn = false }) {
     };
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
-    element.focus({ preventScroll: true });
     const hold = 2250;
     const easing = 'cubic-bezier(.22,1,.36,1)';
     const animations = [
@@ -45,7 +44,7 @@ export default function LogoWelcome({ onComplete, signedIn = false }) {
     };
   }, [onComplete, reduced, signedIn]);
 
-  return <div className="logo-welcome" ref={overlay} tabIndex={-1} role="status"
+  return <div className="logo-welcome" ref={overlay} role="status"
     aria-label={signedIn ? 'Opening your dashboard' : 'Welcome to NutriScan'}>
     <div className="logo-welcome-center">
       <div className="logo-welcome-brand"><Brand /></div>

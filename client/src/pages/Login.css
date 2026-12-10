@@ -1,0 +1,205 @@
+.login-experience {
+  --login-bg: var(--bg);
+  --login-glow: #eaf1e0;
+  --login-card-border: #e0e7da;
+  --login-input-border: #dce3d7;
+  --login-label: #53674e;
+  --login-outline-text: #3c5542;
+  --login-outline-hover: #f5f8f1;
+  --login-legal: #4b6255;
+  --login-primary: var(--accent);
+  --login-primary-hover: #1c4c33;
+  --login-primary-text: #fff;
+  --login-error-bg: #fcf0f0;
+  --login-error-border: #f2d2d5;
+  --login-success-bg: #eaf4e7;
+  background-color: var(--login-bg);
+  color: var(--text);
+}
+
+.login-experience[data-theme="dark"] {
+  color-scheme: dark;
+  --login-bg: #121d17;
+  --login-glow: #22392a;
+  --surface: #1a2a21;
+  --surface2: #23382b;
+  --border: #415a4a;
+  --accent: #a1dcb8;
+  --danger: #ffb5bd;
+  --text: #ebf3ed;
+  --text-muted: #b3c8ba;
+  --text-dim: #d0e0d4;
+  --login-card-border: var(--border);
+  --login-input-border: #657f6e;
+  --login-label: var(--text-dim);
+  --login-outline-text: var(--text);
+  --login-outline-hover: var(--surface2);
+  --login-legal: var(--text-muted);
+  --login-primary-hover: #b8edcc;
+  --login-primary-text: #14291c;
+  --login-error-bg: #42282d;
+  --login-error-border: #925b64;
+  --login-success-bg: #233d2c;
+}
+
+/* Keep the existing light gradient while allowing its fill to transition. */
+.login-experience .auth-experience-content {
+  position: relative;
+  isolation: isolate;
+  background: none;
+}
+.login-experience .auth-experience-content::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background-color: var(--login-glow);
+  mask-image: radial-gradient(ellipse at 50% 25%, #000, transparent 65%);
+  pointer-events: none;
+  content: "";
+}
+.login-experience .auth-card {
+  position: relative;
+  border-color: var(--login-card-border);
+}
+.login-experience .form-input { border-color: var(--login-input-border); background-color: var(--surface); }
+.login-experience .form-label { color: var(--login-label); }
+.login-experience .form-input::placeholder { color: var(--text-muted); }
+.login-experience .form-input:focus,
+.login-experience .form-input:hover { border-color: var(--accent); }
+.login-experience .form-input[aria-invalid="true"] { border-color: var(--danger); }
+.login-experience .btn-outline {
+  border-color: var(--login-input-border);
+  background-color: var(--surface);
+  color: var(--login-outline-text);
+}
+.login-experience .btn-outline:hover:not(:disabled) { background-color: var(--login-outline-hover); border-color: var(--accent); }
+.login-experience .btn-primary { background-color: var(--login-primary); color: var(--login-primary-text); }
+.login-experience .btn-primary:hover:not(:disabled) { background-color: var(--login-primary-hover); }
+.login-experience .auth-legal-links a { color: var(--login-legal); }
+.login-experience .auth-register-prompt a { font-weight: 700; text-decoration: none; }
+.login-experience .auth-register-prompt a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.login-experience .auth-legal-links a:hover { color: var(--accent); }
+.login-experience .auth-card:hover,
+.login-experience .auth-card:focus-within { border-color: var(--login-input-border); }
+.login-experience :focus-visible { outline-color: var(--accent); }
+.login-experience .alert-error { background-color: var(--login-error-bg); border-color: var(--login-error-border); }
+.login-experience .alert-success { background-color: var(--login-success-bg); }
+.login-experience .alert-error,
+.login-field-error { animation: login-fade 180ms ease-out; }
+.login-field-error { margin-top: 5px; color: var(--danger); font-size: .85rem; }
+.login-experience .login-success { display: flex; align-items: center; gap: 8px; animation: login-fade 180ms ease-out; }
+.login-success svg { flex: none; animation: login-check 240ms var(--motion-ease) both; }
+
+.login-experience, .login-experience .auth-experience-content::before,
+.login-experience .auth-card, .login-experience .form-input,
+.login-experience .btn, .login-experience a, .login-experience .brand,
+.login-experience .auth-logo p, .login-experience .form-label,
+.login-experience .form-input::placeholder, .login-theme-switch,
+.login-experience .auth-register-prompt, .login-experience .auth-field-help {
+  transition: color 180ms ease, background-color 180ms ease, border-color 180ms ease;
+}
+.login-experience, .login-experience .auth-experience-content::before,
+.login-experience .auth-card, .login-experience .form-input,
+.login-experience .btn, .login-theme-switch { transition-duration: 180ms, 300ms, 180ms; }
+
+.login-theme-switch {
+  position: absolute;
+  inset: 8px 10px auto auto;
+  display: flex;
+  align-items: center;
+  padding: 3px;
+  width: 52px;
+  height: 32px;
+  border: 1px solid var(--login-input-border);
+  border-radius: 999px;
+  color: var(--accent);
+  background-color: var(--surface2);
+  cursor: pointer;
+}
+.login-theme-switch:hover { border-color: var(--accent); }
+.login-theme-thumb {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background-color: var(--surface);
+  transition: background-color 300ms ease;
+}
+.login-theme-switch[aria-checked="true"] .login-theme-thumb { transform: translateX(20px); }
+
+@media (max-width: 420px) {
+  .login-theme-switch { inset-block-start: 2px; inset-inline-end: 14px; height: 25px; }
+  .login-theme-thumb { width: 19px; height: 19px; }
+  .login-theme-switch[aria-checked="true"] .login-theme-thumb { transform: translateX(25px); }
+}
+
+.login-password-field { position: relative; }
+.login-password-field .form-input { padding-inline-end: 46px; }
+.login-password-toggle {
+  position: absolute;
+  inset: 2px 3px 2px auto;
+  display: grid;
+  width: 42px;
+  place-items: center;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: color 180ms ease, background-color 180ms ease;
+}
+.login-password-toggle:hover { background-color: var(--surface2); color: var(--accent); }
+.login-password-toggle:focus-visible { outline-offset: -2px; }
+.login-divider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 14px 0;
+  color: var(--text-muted);
+  font-size: .85rem;
+}
+.login-divider::before, .login-divider::after { content: ""; flex: 1; height: 1px; background-color: var(--border); }
+.login-guest-button { width: 100%; min-height: 47px; }
+.login-google-spinner { display: inline-block; width: 16px; height: 16px; margin-inline-end: 8px; vertical-align: middle; }
+.login-experience .smooth-button[aria-busy="true"] { opacity: 1; }
+.login-experience .smooth-button .spinner { border-color: currentColor; border-inline-end-color: transparent; }
+
+.login-scroll-progress {
+  position: fixed;
+  z-index: 10;
+  inset: 0 0 auto;
+  height: 3px;
+  background-color: var(--accent);
+  pointer-events: none;
+  transform: scaleX(0);
+  transform-origin: left;
+}
+.login-back-top {
+  position: fixed;
+  z-index: 10;
+  inset: auto max(14px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) auto;
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border: 1px solid var(--login-input-border);
+  border-radius: var(--radius-sm);
+  background-color: var(--surface);
+  color: var(--accent);
+  cursor: pointer;
+  visibility: hidden;
+  opacity: 0;
+  transform: translateY(6px);
+  transition: opacity 180ms ease, transform 180ms ease, background-color 180ms ease, visibility 180ms;
+}
+.login-back-top[data-visible="true"] { visibility: visible; opacity: 1; transform: none; }
+.login-back-top:hover { background-color: var(--surface2); }
+
+@keyframes login-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes login-check { from { opacity: 0; transform: scale(.7); } to { opacity: 1; transform: none; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .login-experience *, .login-experience *::before, .login-experience *::after,
+  .login-experience { animation: none !important; transition: none !important; }
+}

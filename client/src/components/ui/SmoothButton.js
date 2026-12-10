@@ -2,8 +2,8 @@
 // See docs/UI-SOURCES.md. Motion follows NutriScan's explicit user preference.
 import { AnimatePresence, motion } from 'motion/react';
 import useReducedMotion from '../../hooks/useReducedMotion';
-export default function SmoothButton({ children, loading, disabled, className = 'btn btn-primary', ...props }) {
-  const reduced = useReducedMotion();
+export default function SmoothButton({ children, loading, disabled, reduceMotion, className = 'btn btn-primary', ...props }) {
+  const reduced = useReducedMotion() || reduceMotion;
   return <button type="button" {...props} className={`smooth-button ${className}`}
     disabled={disabled || loading} aria-busy={loading || undefined}>
     <span className="smooth-button-label" style={{ opacity: loading ? 0 : 1 }}>{children}</span>

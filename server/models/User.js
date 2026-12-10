@@ -10,12 +10,14 @@ const UserSchema = new mongoose.Schema({
   },
   email: { type: String, required: true, unique: true, lowercase: true },
   google_sub: { type: String, unique: true, sparse: true, select: false },
-  password: { type: String, select: false, required() { return !this.google_sub; } },
+  isGuest: Boolean,
+  password: { type: String, select: false, required() { return !this.google_sub && !this.isGuest; } },
   phone_number: [String],
+  avatar: String,
   deletingAt: { type: Date, select: false },
   sessionVersion: { type: Number, default: 0, select: false },
   writeVersion: { type: Number, default: 0, select: false },
-  date_of_birth: { type: Date, required() { return !this.google_sub; } },
+  date_of_birth: { type: Date, required() { return !this.google_sub && !this.isGuest; } },
 }, { timestamps: true });
 
 UserSchema.pre('save', async function () {

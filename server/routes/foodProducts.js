@@ -64,7 +64,7 @@ router.get('/:id', auth, searchLimit, async (req, res) => {
   }
 });
 
-router.post('/', auth, createLimit, async (req, res) => {
+router.post('/', auth, auth.requireAccount, createLimit, async (req, res) => {
   const { product_name, brand, category, barcode, serving_size } = req.body || {};
   const nutrients = Object.fromEntries(nutrientNames.map(field => {
     const raw = req.body?.[field];

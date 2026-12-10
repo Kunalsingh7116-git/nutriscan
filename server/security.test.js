@@ -36,6 +36,7 @@ test('supported app security flows on a disposable local MongoDB replica set', {
   global.fetch = async (url, options) => {
     if (String(url) === 'https://api.resend.com/emails') {
       const { to, text } = JSON.parse(options.body);
+      if (to[0] === 'delivery-error@example.test') return new Response('{}', { status: 403 });
       codes.set(to[0], /:\s(\d{8})\./.exec(text)[1]);
       return new Response('{}', { status: 200 });
     }
@@ -74,6 +75,14 @@ test('supported app security flows on a disposable local MongoDB replica set', {
   const missingCode = await request('/auth/register', 'POST', details);
   assert.equal(missingCode.status, 400);
   assert.equal(await User.countDocuments(), 0);
+  delete process.env.ACCOUNT_EMAIL_FROM;
+  const unconfigured = await request('/auth/password-reset/code', 'POST', { email });
+  process.env.ACCOUNT_EMAIL_FROM = 'security@example.test';
+  assert.equal(unconfigured.status, 503);
+  assert.equal(unconfigured.json.code, 'ACCOUNT_EMAIL_UNAVAILABLE');
+  const providerFailure = await request('/auth/password-reset/code', 'POST', { email: 'delivery-error@example.test' });
+  assert.equal(providerFailure.status, 503);
+  assert.deepEqual(providerFailure.json, unconfigured.json);
   assert.equal((await request('/auth/register/code', 'POST', { email })).status, 202);
   const signup = await request('/auth/register', 'POST', { ...details, code: codes.get(email) });
   assert.equal(signup.status, 201);
@@ -129,10 +138,35 @@ test('supported app security flows on a disposable local MongoDB replica set', {
   assert.equal(intake.json[0].total_calories, 200);
   assert.deepEqual((await request('/consumption', 'GET', undefined, other.json.token)).json, []);
 
+  const guest = await request('/auth/guest', 'POST');
+  const secondGuest = await request('/auth/guest', 'POST');
+  assert.equal(guest.status, 201);
+  assert.equal(secondGuest.status, 201);
+  assert.equal(guest.headers.get('cache-control'), 'no-store');
+  assert.notEqual(guest.json.user.user_id, secondGuest.json.user.user_id);
+  const guestToken = guest.json.token;
+  assert.equal(guest.json.user.isGuest, true);
+  assert.equal(guest.json.user.email, undefined);
+  assert.deepEqual((await request('/users/me', 'GET', undefined, guestToken)).json, guest.json.user);
+  assert.equal((await request('/users/me', 'PUT', {}, guestToken)).status, 403);
+  assert.equal((await request('/users/me', 'DELETE', {}, guestToken)).status, 403);
+  assert.equal((await request('/users/me/deletion-summary', 'GET', undefined, guestToken)).status, 403);
+  assert.equal((await request('/food-products', 'POST', item, guestToken)).status, 403);
+  assert.equal((await request('/food-products', 'GET', undefined, guestToken)).status, 200);
+  assert.deepEqual((await request('/consumption', 'GET', undefined, guestToken)).json, []);
+  assert.equal((await request('/consumption/' + manual.json.record_id, 'DELETE', undefined, guestToken)).status, 404);
+  assert.equal((await request('/consumption', 'POST', { product_id: product.json.product_id, quantity: '1', date, time: '12:00' }, guestToken)).status, 201);
+  assert.equal((await request('/consumption', 'GET', undefined, guestToken)).json.length, 1);
+  assert.deepEqual((await request('/consumption', 'GET', undefined, secondGuest.json.token)).json, []);
+  assert.equal((await request('/auth/logout', 'POST', {}, secondGuest.json.token)).status, 204);
+  assert.equal((await request('/users/me', 'GET', undefined, secondGuest.json.token)).status, 401);
+
   const uploaded = await request('/meal-photos', 'POST', photo, token);
   assert.equal(uploaded.status, 201);
   assert.match(uploaded.json.id, /^[0-9a-f-]{36}$/);
   assert.equal((await request('/meal-photos/' + uploaded.json.id, 'GET', undefined, other.json.token)).status, 404);
+  assert.equal((await request('/meal-photos/' + uploaded.json.id, 'GET', undefined, guestToken)).status, 404);
+  assert.equal((await request('/auth/logout', 'POST', {}, guestToken)).status, 204);
   assert.equal((await request('/meal-photos/' + uploaded.json.id, 'GET', undefined, token)).status, 200);
   assert.equal((await request('/meal-photos', 'POST', photo, token)).json.id, uploaded.json.id);
   const stored = await mongoose.model('MealPhoto').findOne({ public_id: uploaded.json.id }).select('_id');
@@ -160,6 +194,21 @@ test('supported app security flows on a disposable local MongoDB replica set', {
   assert.equal((await activeScan).status, 200);
   assert.equal(providerCalls, 1);
 
+  assert.equal((await request('/users/me/deletion-summary', 'GET')).status, 401);
+  const accountSummary = await request('/users/me/deletion-summary', 'GET', undefined, token);
+  assert.equal(accountSummary.status, 200);
+  assert.ok(Number.isFinite(Date.parse(accountSummary.json.createdAt)));
+  assert.deepEqual(accountSummary.json.meals, { count: 2, latest: date });
+  assert.deepEqual(accountSummary.json.nutrition, { count: 1, latest: date });
+  assert.equal(accountSummary.json.savedFoods.count, 1);
+  assert.equal(accountSummary.json.photos.count, 1);
+  assert.equal(accountSummary.json.health.count, 1);
+  const otherSummary = (await request('/users/me/deletion-summary', 'GET', undefined, other.json.token)).json;
+  for (const item of ['meals', 'savedFoods', 'photos', 'nutrition', 'health', 'alerts']) {
+    assert.deepEqual(otherSummary[item], { count: 0, latest: null });
+  }
+  assert.equal((await request('/users/me', 'PUT', { avatar: 'data:image/jpeg;base64,AAAA' }, token)).status, 400);
+
   const enforce = limit('test.budget', { account: 2, seconds: 900 });
   const dummyRequest = { user: { userId: 'local-audit-budget' } };
   const observe = async () => {
@@ -180,8 +229,9 @@ test('supported app security flows on a disposable local MongoDB replica set', {
   } finally {
     savedDelete.mock.restore();
   }
-  assert.equal((await request('/users/me', 'DELETE', { confirmation: 'DELETE', password: updatedPassword }, token)).status, 204);
+  assert.equal((await request('/users/me', 'DELETE', { confirmation: 'DELETE', password: updatedPassword, reason: 'scan-accuracy' }, token)).status, 204);
   assert.equal((await request('/users/me', 'GET', undefined, token)).status, 401);
+  assert.equal((await request('/users/me/deletion-summary', 'GET', undefined, token)).status, 401);
   assert.equal((await request('/users/me', 'GET', undefined, other.json.token)).status, 200);
   for (const name of ['HealthProfile', 'MealPhoto', 'ConsumptionRecord', 'DailyIntake', 'SavedFood', 'Alert']) {
     assert.equal(await mongoose.model(name).countDocuments({ user_id: signup.json.user.user_id }), 0);

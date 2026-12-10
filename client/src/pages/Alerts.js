@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'motion/react';
 import useReducedMotion from '../hooks/useReducedMotion';
-import NumberTicker from '../components/ui/NumberTicker';
+import AlertFilters from '../components/AlertFilters';
 import { Activity, Bell, BellRing, CalendarDays, Check, CheckCheck, CircleAlert, Droplets, Flame, Leaf, ShieldCheck, Wheat } from 'lucide-react';
 import api from '../utils/api';
 import { getAll } from '../utils/paginatedApi';
@@ -125,18 +125,8 @@ export default function Alerts() {
           <div className="health-alerts-layout">
             <section className="health-alerts-inbox" aria-label="Nutrition notifications">
               <div className="health-alerts-toolbar">
-                <div className="health-alerts-filters" role="group" aria-label="Filter alerts">
-                  {[['All', alerts.length, Bell], ['Unread', unread.length, BellRing], ['Read', readCount, CheckCheck]].map(([label, count, Icon]) => (
-                    <button key={label} type="button" aria-pressed={filter === label} className={filter === label ? 'is-active' : ''}
-                      aria-label={`${label === 'All' ? 'All updates' : label}, ${count}`}
-                      onClick={() => setFilter(label)}>
-                      {filter === label && <motion.span className="health-filter-indicator" layoutId="alert-filter-selection" aria-hidden="true"
-                        transition={reduced ? { duration: 0 } : { type: 'spring', stiffness: 430, damping: 34 }} />}
-                      <Icon size={16} aria-hidden="true" />{label === 'All' ? 'All updates' : label}
-                      <span className="health-filter-count" aria-hidden="true"><NumberTicker value={count} /></span>
-                    </button>
-                  ))}
-                </div><span className="health-alerts-sort">Newest first</span>
+                <AlertFilters filter={filter} counts={[alerts.length, unread.length, readCount]} onChange={setFilter} reduced={reduced} />
+                <span className="health-alerts-sort">Newest first</span>
               </div>
               <motion.div key={filter} className="health-alerts-results" aria-live="polite"
                 initial={reduced ? false : { opacity: .65, y: 6 }} animate={{ opacity: 1, y: 0 }}

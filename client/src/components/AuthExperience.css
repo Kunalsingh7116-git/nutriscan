@@ -1,5 +1,25 @@
 /* Keep the original auth card styling from index.css. */
-.auth-experience-content h1:focus:not(:focus-visible) { outline: none; }
 .auth-shell { width: min(100%, 430px); }
+.auth-shell, .auth-card { min-width: 0; }
+.auth-experience .auth-experience-content {
+  padding-inline:max(var(--auth-gutter,20px),env(safe-area-inset-left,0px)) max(var(--auth-gutter,20px),env(safe-area-inset-right,0px));
+  padding-block:max(var(--auth-space,38px),env(safe-area-inset-top,0px)) max(var(--auth-space,38px),env(safe-area-inset-bottom,0px));
+}
+@media(max-width:650px) { .auth-experience .auth-experience-content { --auth-gutter:18px; --auth-space:24px; } }
 .auth-legal-links { display:flex; justify-content:center; flex-wrap:wrap; gap:10px 16px; margin-top:20px; }
 .auth-legal-links a { color:#4b6255; font-size:14px; text-decoration:underline; text-underline-offset:3px; }
+.auth-card .auth-flow-link {
+  min-height: 44px;
+  padding: 6px 0;
+  color: var(--accent);
+  background: transparent;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.auth-card .auth-back { margin: -10px 0 14px; text-decoration: none; }
+.auth-card .auth-back:hover:not(:disabled) { text-decoration: underline; }
+.auth-card .auth-forgot { display: flex; width: fit-content; margin-left: auto; }
+.auth-field-help { margin-top: 6px; color: var(--text-muted); font-size: .85rem; }
+.auth-card .alert-box a { color: inherit; font-weight: 700; text-underline-offset: 3px; }
+.auth-register-prompt { text-align: center; margin-top: 20px; font-size: .85rem; color: var(--text-muted); }

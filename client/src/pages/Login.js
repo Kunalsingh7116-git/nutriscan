@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { ArrowLeft, Check, Eye, EyeOff } from 'lucide-react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import api from '../utils/api';
@@ -6,88 +7,238 @@ import Brand from '../components/Brand';
 import AuthExperience from '../components/AuthExperience';
 import GoogleSignIn from '../components/GoogleSignIn';
 import SmoothButton from '../components/ui/SmoothButton';
+import useReducedMotion from '../hooks/useReducedMotion';
+import { LoginScrollControls, LoginThemeSwitch, useLoginTheme } from '../components/LoginControls';
+import './Login.css';
+
+function fieldError(input) {
+  if (input.id === 'login-email') {
+    if (!input.value.trim()) return 'Enter your email address.';
+    if (input.validity.typeMismatch || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.value.trim()) || input.value.length > 254) {
+      return 'Enter a valid email address.';
+    }
+  }
+  if (input.id === 'login-password') {
+    if (!input.value) return 'Enter your password.';
+    if (input.minLength > 0 && input.value.trim().length < input.minLength) return 'Use at least 12 characters.';
+  }
+  if (input.id === 'reset-code' && !/^\d{8}$/.test(input.value)) return 'Enter the 8-digit verification code.';
+  return '';
+}
+
+function requestError(error, action) {
+  const status = error.response?.status;
+  if (status === 429) return 'Too many attempts. Wait a little, then try again.';
+  if (!status) return 'Couldn’t connect to NutriScan. Check your connection and try again.';
+  if (action === 'login' && [400, 401].includes(status)) return 'That email address or password is incorrect. Try again.';
+  return error.response.data?.message || 'Something went wrong. Try again.';
+}
 
 export default function Login() {
   const [form, setForm] = useState({ email: '', password: '' });
   const [error, setError] = useState('');
-  const [loading, setLoading] = useState(false);
+  const [pending, setPending] = useState('');
+  const [googlePending, setGooglePending] = useState(false);
+  const [success, setSuccess] = useState(null);
+  const [fieldErrors, setFieldErrors] = useState({});
+  const [showPassword, setShowPassword] = useState(false);
   const { login } = useAuth();
+  const reduced = useReducedMotion();
+  const [systemReduced, setSystemReduced] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const reducedMotion = reduced || systemReduced;
+  const theme = useLoginTheme();
   const navigate = useNavigate();
   const { state } = useLocation();
   const [resetStep, setResetStep] = useState(0);
   const [code, setCode] = useState('');
   const [notice, setNotice] = useState('');
+  const [emailUnavailable, setEmailUnavailable] = useState(false);
+  const title = useRef(null);
+  const page = useRef(null);
+  const request = useRef(null);
+  const shouldFocusTitle = useRef(false);
+  const busy = Boolean(pending || success || googlePending);
+
+  useEffect(() => {
+    const query = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const update = () => setSystemReduced(query.matches);
+    query.addEventListener('change', update);
+    update();
+    return () => query.removeEventListener('change', update);
+  }, []);
+  useEffect(() => () => request.current?.abort(), []);
+
+  useEffect(() => {
+    if (!success) return;
+    const timer = setTimeout(() => {
+      login(success.token, success.user);
+      navigate('/dashboard', { replace: true });
+    }, 360);
+    return () => clearTimeout(timer);
+  }, [login, navigate, success]);
+
+  const onGoogleSuccess = useCallback(data => {
+    setError('');
+    setSuccess(data);
+  }, []);
+
   const changeStep = step => {
+    shouldFocusTitle.current = true;
     setResetStep(step);
     setCode('');
     setError('');
+    setEmailUnavailable(false);
     setNotice('');
+    setFieldErrors({});
+    setShowPassword(false);
     setForm(previous => ({ ...previous, password: '' }));
   };
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    setError(''); setNotice(''); setLoading(true);
+  useLayoutEffect(() => {
+    if (shouldFocusTitle.current) title.current.focus({ preventScroll: true });
+    shouldFocusTitle.current = false;
+  }, [resetStep]);
+
+  async function run(action) {
+    if (busy || request.current) return;
+    const controller = new AbortController();
+    request.current = controller;
+    const options = { signal: controller.signal };
+    setError(''); setEmailUnavailable(false); setNotice(''); setPending(action);
+    if (action === 'guest') setFieldErrors({});
     try {
-      if (resetStep === 1) {
-        await api.post('/auth/password-reset/code', { email: form.email });
-        setResetStep(2);
-        return;
-      }
-      if (resetStep === 2) {
-        await api.post('/auth/password-reset', { ...form, code });
+      if (action === 'recovery-code') {
+        await api.post('/auth/password-reset/code', { email: form.email }, options);
+        changeStep(2);
+      } else if (action === 'recovery-password') {
+        await api.post('/auth/password-reset', { ...form, code }, options);
         changeStep(0);
         setNotice('Your password was changed. Sign in with your new password.');
-        return;
+      } else {
+        const endpoint = action === 'guest' ? '/auth/guest' : '/auth/login';
+        const { data } = await api.post(endpoint, action === 'guest' ? null : form, options);
+        setSuccess(data);
       }
-      const r = await api.post('/auth/login', form);
-      login(r.data.token, r.data.user);
-      navigate('/dashboard');
     } catch (err) {
-      setError(err.response?.data?.message || (resetStep ? 'Password recovery couldn’t continue.' : 'Login failed'));
-    } finally { setLoading(false); }
-  };
+      if (controller.signal.aborted) return;
+      const unavailable = action === 'recovery-code' && err.response?.status === 503;
+      setEmailUnavailable(unavailable);
+      setError(unavailable ? 'We couldn’t send a recovery code. Try again later, or go back if you sign in with Google.'
+        : requestError(err, action));
+    } finally {
+      request.current = null;
+      if (!controller.signal.aborted) setPending('');
+    }
+  }
+
+  function handleSubmit(event) {
+    event.preventDefault();
+    if (busy || request.current) return;
+    const inputs = Array.from(event.currentTarget.querySelectorAll('input'));
+    const invalid = inputs.map(input => [input, fieldError(input)]).filter(([, message]) => message);
+    setFieldErrors(Object.fromEntries(invalid.map(([input, message]) => [input.id, message])));
+    if (invalid.length) {
+      setError('');
+      invalid[0][0].focus();
+      return;
+    }
+    run(['login', 'recovery-code', 'recovery-password'][resetStep]);
+  }
+
+  function edit(event, setValue) {
+    const input = event.currentTarget;
+    setValue(input.value);
+    if (fieldErrors[input.id] && !fieldError(input)) {
+      setFieldErrors(previous => ({ ...previous, [input.id]: undefined }));
+    }
+  }
+
+  function validation(id, help) {
+    return {
+      'aria-invalid': fieldErrors[id] ? true : undefined,
+      'aria-describedby': [fieldErrors[id] && `${id}-error`, help].filter(Boolean).join(' ') || undefined,
+    };
+  }
+
+  function message(id) {
+    return fieldErrors[id] && <p id={`${id}-error`} className="login-field-error" role="alert">{fieldErrors[id]}</p>;
+  }
+
+  const formPending = pending && pending !== 'guest';
 
   return (
-    <AuthExperience>
-      <div className="auth-card">
-        <div className="auth-logo">
-          <Brand />
-          <h1 tabIndex={-1}>{resetStep ? "Reset your password" : "Welcome back"}</h1>
-          <p>{resetStep === 2 ? 'If the address is eligible, a code will arrive shortly.' : resetStep ? 'Enter your account email.' : 'Sign in to see your nutrition and log meals.'}</p>
-        </div>
-        {error && <div className="alert-box alert-error" role="alert">{error}</div>}
-        {notice && <p role="status">{notice}</p>}
-        {!notice && state?.logoutFailed && <p role="alert">Signed out on this device. The server could not end this session.</p>}
-        <form onSubmit={handleSubmit}>
-          <div className="form-group">
-            <label className="form-label" htmlFor="login-email">Email</label>
-            <input id="login-email" autoComplete="email" className="form-input" type="email" value={form.email}
-              onChange={e => setForm({ ...form, email: e.target.value })} readOnly={resetStep === 2} placeholder="you@example.com" required />
+    <div ref={page} className="login-experience" data-theme={theme.dark ? 'dark' : 'light'}>
+      <AuthExperience>
+        <div className="auth-card">
+          <LoginThemeSwitch {...theme} />
+          {resetStep > 0 && <button type="button" className="btn auth-flow-link auth-back" disabled={busy} onClick={() => changeStep(0)}>
+            <ArrowLeft size={16} aria-hidden="true" /> Back to sign-in
+          </button>}
+          <div className="auth-logo">
+            <Brand />
+            <h1 ref={title} tabIndex={-1} data-focus-target>{resetStep === 2 ? 'Enter your recovery code' : resetStep === 1 ? 'Reset your password' : 'Welcome back'}</h1>
+            <p>{resetStep === 2 ? 'Check your inbox and spam folder for the 8-digit code.'
+              : resetStep === 1 ? 'Enter the email you use for NutriScan.' : 'Sign in to see your nutrition and log meals.'}</p>
           </div>
-          {resetStep === 2 && <div className="form-group">
-            <label className="form-label" htmlFor="reset-code">Verification code</label>
-            <input id="reset-code" autoComplete="one-time-code" inputMode="numeric" className="form-input"
-              pattern="[0-9]{8}" maxLength={8} value={code} onChange={e => setCode(e.target.value)} required />
+          {error && <div className="alert-box alert-error" role="alert">{error}
+            {emailUnavailable && <> <a href="/about#contact">Contact support</a> if the problem continues.</>}
           </div>}
-          {resetStep !== 1 && <div className="form-group">
-            <label className="form-label" htmlFor="login-password">{resetStep ? 'New password' : 'Password'}</label>
-            <input id="login-password" autoComplete={resetStep ? 'new-password' : 'current-password'} className="form-input"
-              type="password" value={form.password} onChange={e => setForm({ ...form, password: e.target.value })}
-              minLength={resetStep ? 12 : undefined} required />
-          </div>}
-          <SmoothButton type="submit" loading={loading} className="btn btn-primary auth-submit">
-            {['Sign In', 'Send recovery code', 'Change password'][resetStep]}
-          </SmoothButton>
-          <button type="button" className="btn btn-outline" disabled={loading} onClick={() => changeStep(resetStep ? 0 : 1)}>
-            {resetStep ? 'Back to sign in' : 'Forgot password?'}
-          </button>
-        </form>
-        {resetStep === 0 && <GoogleSignIn disabled={loading} />}
-        <p style={{ textAlign: 'center', marginTop: 20, fontSize: '0.85rem', color: 'var(--text-muted)' }}>
-          No account? <Link to="/register" style={{ color: 'var(--accent)', textDecoration: 'none', fontWeight: 700 }}>Register</Link>
-        </p>
-      </div>
-    </AuthExperience>
+          {notice && <p className="alert-box alert-success" role="status">{notice}</p>}
+          {success && <p className="alert-box alert-success login-success" role="status"><Check size={18} aria-hidden="true" />
+            {success.user.isGuest ? 'Guest session ready.' : 'Signed in successfully.'}</p>}
+          {!resetStep && !notice && state?.accountDeleted && <p className="alert-box alert-success" role="status">Your NutriScan account was deleted.</p>}
+          {!resetStep && !notice && state?.logoutFailed && <p className="alert-box alert-error" role="alert">Signed out on this device. The server could not end this session.</p>}
+          <form noValidate onSubmit={handleSubmit}>
+            <div className="form-group">
+              <label className="form-label" htmlFor="login-email">Email</label>
+              <input id="login-email" autoComplete="email" className="form-input" type="email" value={form.email}
+                onChange={e => edit(e, email => setForm(previous => ({ ...previous, email })))}
+                readOnly={busy || resetStep === 2} placeholder="you@example.com" required {...validation('login-email')} />
+              {message('login-email')}
+            </div>
+            {resetStep === 2 && <div className="form-group">
+              <label className="form-label" htmlFor="reset-code">Verification code</label>
+              <input id="reset-code" autoComplete="one-time-code" inputMode="numeric" className="form-input"
+                pattern="[0-9]{8}" maxLength={8} value={code} onChange={e => edit(e, setCode)}
+                readOnly={busy} required {...validation('reset-code')} />
+              {message('reset-code')}
+            </div>}
+            {resetStep !== 1 && <div className="form-group">
+              <label className="form-label" htmlFor="login-password">{resetStep ? 'New password' : 'Password'}</label>
+              <div className="login-password-field">
+                <input id="login-password" autoComplete={resetStep ? 'new-password' : 'current-password'} className="form-input"
+                  type={showPassword ? 'text' : 'password'} value={form.password}
+                  onChange={e => edit(e, password => setForm(previous => ({ ...previous, password })))}
+                  minLength={resetStep ? 12 : undefined} readOnly={busy} required
+                  {...validation('login-password', resetStep ? 'reset-password-help' : undefined)} />
+                <button type="button" className="login-password-toggle" aria-controls="login-password"
+                  aria-label={showPassword ? 'Hide password' : 'Show password'} onClick={() => setShowPassword(!showPassword)}>
+                  {showPassword ? <EyeOff size={19} aria-hidden="true" /> : <Eye size={19} aria-hidden="true" />}
+                </button>
+              </div>
+              {message('login-password')}
+              {resetStep === 2 ? <p id="reset-password-help" className="auth-field-help">Use at least 12 characters.</p>
+                : <button type="button" className="btn auth-flow-link auth-forgot" disabled={busy} onClick={() => changeStep(1)}>Forgot password?</button>}
+            </div>}
+            <SmoothButton type="submit" loading={Boolean(formPending)} disabled={busy} reduceMotion={reducedMotion} className="btn btn-primary auth-submit">
+              {['Sign In', 'Send recovery code', 'Change password'][resetStep]}
+            </SmoothButton>
+            {resetStep === 2 && <button type="button" className="btn auth-flow-link" disabled={busy} onClick={() => changeStep(1)}>
+              Change email or request a new code
+            </button>}
+          </form>
+          {resetStep === 0 && <>
+            <div className="login-divider">or</div>
+            <SmoothButton type="button" className="btn btn-outline login-guest-button" loading={pending === 'guest'}
+              disabled={busy} reduceMotion={reducedMotion} onClick={() => run('guest')}>Continue as Guest</SmoothButton>
+            <GoogleSignIn disabled={Boolean(pending || success)} onAuthenticated={onGoogleSuccess}
+              onPendingChange={setGooglePending} reduceMotion={reducedMotion} />
+            <p className="auth-register-prompt">
+              No account? <Link to="/register">Register</Link>
+            </p></>}
+        </div>
+      </AuthExperience>
+      <LoginScrollControls page={page} title={title} reducedMotion={reducedMotion} />
+    </div>
   );
 }

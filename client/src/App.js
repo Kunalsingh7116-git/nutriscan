@@ -12,6 +12,8 @@ const LogFood = lazy(routeLoaders.manual);
 const PhotoLog = lazy(routeLoaders.photo);
 const Alerts = lazy(routeLoaders.alerts);
 const Profile = lazy(routeLoaders.profile);
+const EditProfile = lazy(routeLoaders.editProfile);
+const AccountSettings = lazy(routeLoaders.accountSettings);
 
 function SessionStatus() {
   const { authError, retryAuth } = useAuth();
@@ -32,6 +34,11 @@ function PublicRoute({ children }) {
   return user ? <Navigate to="/dashboard" /> : children;
 }
 
+function AccountRoute({ children }) {
+  const { user } = useAuth();
+  return user?.isGuest ? <Navigate to="/profile" replace /> : children;
+}
+
 export default function App() {
   return (
     <AuthProvider>
@@ -50,6 +57,8 @@ export default function App() {
             <Route path="log-food/manual" element={<LogFood />} />
             <Route path="alerts" element={<Alerts />} />
             <Route path="profile" element={<Profile />} />
+            <Route path="profile/edit" element={<AccountRoute><EditProfile /></AccountRoute>} />
+            <Route path="profile/account" element={<AccountRoute><AccountSettings /></AccountRoute>} />
           </Route>
         </Routes>
         </Suspense>
