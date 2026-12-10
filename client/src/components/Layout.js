@@ -72,7 +72,9 @@ export default function Layout() {
         </nav>
         <div className="sidebar-note"><span className="sidebar-note-icon"><Leaf size={21} /></span>
           <h2>A little more mindful.</h2><p>One meal at a time. Keep your food story in one place.</p>
-          <Link className="btn btn-primary" to="/log-food"><Plus size={16} aria-hidden="true" />Log a meal</Link>
+          {!/^\/log-food\/?$/i.test(pathname) && (
+            <Link className="btn btn-primary" to="/log-food"><Plus size={16} aria-hidden="true" />Log a meal</Link>
+          )}
         </div>
         <Link className="sidebar-account" to="/profile"><ProfileAvatar user={user} className="account-avatar" fallback="N" />
           <span><strong>{user?.displayName || user?.name?.first || 'My account'}</strong><small>Personal workspace</small></span><ChevronRight size={15} aria-hidden="true" /></Link>

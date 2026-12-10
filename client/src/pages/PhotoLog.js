@@ -335,7 +335,7 @@ export default function PhotoLog() {
               <p>Get the whole plate in good light for a better estimate.</p>
               {error && <p className="alert-box alert-error" role="alert">{error}</p>}
               <div className="scan-actions">{photoActions}</div>
-              <Link className="inline-link" to="/food-products">Choose from Food Library</Link>
+              <Link className="inline-link" to="/food-products">Browse food library</Link>
               <p className="photo-note">Meal photos are sent to the configured AI provider for analysis.</p>
               <button type="button" className="text-button" onClick={showExample}>Try an example scan</button>
             </div>
@@ -456,7 +456,7 @@ export default function PhotoLog() {
               </li>)}
             </ul> : <div className="dashboard-empty"><span className="empty-glyph"><Utensils size={22} /></span><strong>{history ? 'No meals logged yet' : historyError ? 'History unavailable' : 'Loading meals…'}</strong></div>}
           </section>
-          <Link className="inline-link" to="/log-food/manual">Log from food library</Link>
+          <Link className="inline-link" to="/log-food/manual">Log a food product manually</Link>
         </aside>
       </div>
     </div>
