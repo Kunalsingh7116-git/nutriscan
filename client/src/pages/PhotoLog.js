@@ -15,7 +15,8 @@ const portions = [
 ];
 const nutrients = ['calories', 'protein', 'carbs', 'fat', 'fiber', 'sugar', 'sodium'];
 const summary = [['calories', 'Calories', 'kcal'], ['protein', 'Protein', 'g'], ['carbs', 'Carbs', 'g'], ['fat', 'Fat', 'g']];
-const moreNutrition = [['fiber', 'Fiber', 'g'], ['sugar', 'Sugar', 'g'], ['sodium', 'Sodium', 'mg']];
+const moreNutrition = [['fiber', 'Fiber', 'g'], ['sugar', 'Sugar', 'g'], ['sodium', 'Sodium', 'mg'],
+  ['saturatedFat', 'Saturated fat', 'g']];
 const acceptedPhotos = 'image/jpeg,image/png,image/webp,image/heic,image/heif';
 const maxPhotoMb = Number(process.env.REACT_APP_MAX_MEAL_PHOTO_MB) || 10;
 const cameraSpring = { type: 'spring', stiffness: 410, damping: 37 };
@@ -38,6 +39,7 @@ function selectedItems(scan, answers, sizes, excluded) {
     const scale = Math.min(size, 5000 / grams);
     return [{ name, grams: Math.max(1, Math.round(grams * scale)),
       ...Object.fromEntries(nutrients.map(key => [key, Math.round(values[key] * scale * 10) / 10])),
+      saturatedFat: Number.isFinite(values.saturatedFat) ? Math.round(values.saturatedFat * scale * 10) / 10 : null,
     }];
   });
 }
@@ -292,6 +294,9 @@ export default function PhotoLog() {
   const items = hasReview ? selectedItems(scan, answers, sizes, excluded) : [];
   const title = hasReview ? mealTitle(scan, items, answers, excluded) : '';
   const totals = Object.fromEntries(nutrients.map(key => [key, Math.round(items.reduce((sum, item) => sum + item[key], 0))]));
+  if (items.length && items.every(item => Number.isFinite(item.saturatedFat))) {
+    totals.saturatedFat = Math.round(items.reduce((sum, item) => sum + item.saturatedFat, 0) * 10) / 10;
+  }
   const foodQuestion = questionIndex >= 0 ? scan.foods[questionIndex] : null;
   const photoActions = <>
     <button type="button" className="btn btn-primary" aria-expanded={cameraVisible} onClick={startCamera}><Camera size={18} /> Take a photo</button>
@@ -401,7 +406,9 @@ export default function PhotoLog() {
             </div>
             <details className="review-food">
               <summary><span>More nutrition details</span><ChevronDown size={17} /></summary>
-              {moreNutrition.map(([key, label, unit]) => <div className="nutrient-row" key={key}><span>{label}</span><strong>{totals[key]} {unit}</strong></div>)}
+              {moreNutrition.map(([key, label, unit]) => <div className="nutrient-row" key={key}>
+                <span>{label}</span><strong>{totals[key] == null ? 'Unavailable' : `${totals[key]} ${unit}`}</strong>
+              </div>)}
             </details>
             <div className="review-foods">
               {scan.foods.map((food, index) => {

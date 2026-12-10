@@ -9,6 +9,7 @@ export default function LogFood() {
   const now = timeKey();
 
   const [products, setProducts] = useState([]);
+  const [catalogStatus, setCatalogStatus] = useState('loading');
   const [form, setForm] = useState({ product_id: '', quantity: 1, date: today, time: now });
   const [logs, setLogs] = useState([]);
   const [success, setSuccess] = useState('');
@@ -17,7 +18,10 @@ export default function LogFood() {
   const [selected, setSelected] = useState(null);
 
   useEffect(() => {
-    getAll('/food-products').then(r => setProducts(r.data)).catch(() => {});
+    getAll('/food-products').then(({ data }) => {
+      setProducts(data);
+      setCatalogStatus(data.length ? 'ready' : 'empty');
+    }).catch(() => setCatalogStatus('error'));
     fetchLogs(today);
   }, [today]);
 
@@ -69,7 +73,16 @@ export default function LogFood() {
             <h3 style={{ fontSize: '0.9rem', fontWeight: 800, marginBottom: 16, color: 'var(--text-dim)' }}>LOG A PRODUCT</h3>
             {success && <div className="alert-box alert-success">{success}</div>}
             {error && <div className="alert-box alert-error">{error}</div>}
-            <form onSubmit={handleSubmit}>
+            {catalogStatus === 'loading' && <p role="status">Loading food products…</p>}
+            {(catalogStatus === 'empty' || catalogStatus === 'error') && (
+              <div className="empty-state">
+                <p role="status">{catalogStatus === 'empty'
+                  ? 'The shared catalog is empty, so there are no products to log.'
+                  : 'The shared catalog couldn’t load.'}</p>
+                <Link className="inline-link" to="/log-food">Log from a photo</Link>
+              </div>
+            )}
+            {catalogStatus === 'ready' && <form onSubmit={handleSubmit}>
               <div className="form-group">
                 <label className="form-label" htmlFor="manual-product">Food product</label>
                 <select id="manual-product" className="form-input" value={form.product_id} onChange={e => handleProductChange(e.target.value)} required>
@@ -94,7 +107,7 @@ export default function LogFood() {
               <button className="btn btn-primary" style={{ width: '100%', justifyContent: 'center' }} disabled={loading}>
                 {loading ? 'Logging...' : 'Log food'}
               </button>
-            </form>
+            </form>}
           </div>
 
           {/* Selected product nutrition preview */}

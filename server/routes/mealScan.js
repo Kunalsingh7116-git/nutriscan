@@ -17,6 +17,7 @@ const number = { type: 'number' };
 const option = object({
   label: string, name: string, grams: number,
   ...Object.fromEntries(nutrients.map(key => [key, number])),
+  saturatedFat: { type: ['number', 'null'] },
 });
 const schema = object({
   status: { type: 'string', enum: ['ready', 'retake'] },
@@ -68,6 +69,7 @@ router.post('/', auth, scanLimit, express.json({ limit: '3mb' }), async (req, re
           'Return retake with a short reason and no foods for unusable or non-food photos. For a usable photo return ready, a short meal title, and 1 to 12 foods.',
           'For each food give a likely option first plus up to two realistic options that let the user correct food identity or serving size. Ask at most two short questions about the uncertainties that most affect nutrition, with two or three distinct answer options per question. Use an empty question for other foods.',
           'Each option contains a short answer label, food name, estimated edible grams, calories in kcal, sodium in mg, and protein, carbs, fat, fiber and sugar in grams. Give nutrition for that entire option, including typical preparation where supported. Use plausible food composition estimates.',
+          'Include saturatedFat in grams for the entire option when supported by food composition data. Set it to null when unavailable.',
           'Keep the meal title, food names, and answer labels within 100 characters. Grams must be between 1 and 5000. All nutrition values must be finite nonnegative numbers no greater than 50000. Only include a question when there are at least two answer options.',
     ].join(' ');
     const deadline = Date.now() + 75000;

@@ -187,7 +187,7 @@ export default function Login() {
             <Brand />
             <h1 ref={title} tabIndex={-1} data-focus-target>{namingGuest ? 'What should we call you?' : resetStep === 2 ? 'Enter your recovery code' : resetStep === 1 ? 'Reset your password' : 'Welcome back'}</h1>
             <p>{namingGuest ? 'Keep your browser’s site cookies to return to this guest profile.' : resetStep === 2 ? 'Check your inbox and spam folder for the 8-digit code.'
-              : resetStep === 1 ? 'Enter the email you use for NutriScan.' : 'Sign in to see your nutrition and log meals.'}</p>
+              : resetStep === 1 ? 'Enter the email you use for NutriScan.' : 'Log meals and track your nutrition with an account or as a guest.'}</p>
           </div>
           {error && <div className="alert-box alert-error" role="alert">{error}
             {emailUnavailable && <> <a href="/about#contact">Contact support</a> if the problem continues.</>}
@@ -255,7 +255,11 @@ export default function Login() {
           {!namingGuest && resetStep === 0 && <>
             <div className="login-divider">or</div>
             <SmoothButton type="button" className="btn btn-outline login-guest-button" loading={pending === 'guest'}
-              disabled={busy} reduceMotion={reducedMotion} onClick={() => run('guest')}>Continue as Guest</SmoothButton>
+              disabled={busy} reduceMotion={reducedMotion} aria-describedby="login-guest-help"
+              onClick={() => run('guest')}>Continue as Guest</SmoothButton>
+            <p id="login-guest-help" className="auth-field-help">
+              No account needed. New guests enter a display name. Keep this browser’s site cookies to return to your saved meals.
+            </p>
             <GoogleSignIn disabled={Boolean(pending || success)} onAuthenticated={onGoogleSuccess}
               onPendingChange={setGooglePending} reduceMotion={reducedMotion} />
             <p className="auth-register-prompt">
