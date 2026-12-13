@@ -1,0 +1,14 @@
+@supports (background-clip: text) or (-webkit-background-clip: text) {
+  @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+    html[data-motion="full"] .ns-shine {
+      background-image: linear-gradient(110deg, currentColor 41%, #61a576 50%, currentColor 59%);
+      background-size: 270% 100%;
+      background-position: 0% center;
+      -webkit-background-clip: text;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+      animation: ns-shine 1.05s .12s ease-in-out backwards;
+    }
+  }
+}
+@keyframes ns-shine { from { background-position: 100% center; } to { background-position: 0% center; } }

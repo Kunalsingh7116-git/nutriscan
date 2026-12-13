@@ -1,14 +1,19 @@
 import { useEffect, useState } from 'react';
-import { Activity, Check, ChevronDown, ChevronRight, Flame, HeartPulse, Pencil, Ruler, Settings, Shield, Weight, Zap } from 'lucide-react';
+import { Activity, Camera, Check, Cloud, LogOut, Target, UserRound, ChevronDown, ChevronRight, Flame, HeartPulse, Pencil, Ruler, Settings, Shield, Weight, Zap } from 'lucide-react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { accountName, ProfileAvatar, ProfilePageHeader } from '../components/ProfileIdentity';
+import { accountName } from '../components/ProfileIdentity';
 import useReducedMotion from '../hooks/useReducedMotion';
 import api from '../utils/api';
 import { dateKey } from '../utils/mealDate';
 import { healthFields, lifestyles, useHealthProfile } from '../utils/healthProfile';
 import { preloadRoute } from '../utils/routeLoaders';
+import ProfileSky from '../components/ProfileSky';
+import StoredMealPhoto from '../components/StoredMealPhoto';
+import ShinyText from '../components/ui/ShinyText';
+import { motion } from 'motion/react';
 import './Profile.css';
+import './ProfileStory.css';
 
 const references = [
   ['Calories', '2,000 kcal'], ['Protein', '50 g'], ['Carbs', '275 g'],
@@ -23,17 +28,77 @@ const number = new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 });
 const editPath = '/profile/edit';
 const settingsPath = '/profile/account';
 
-export default function Profile() {
-  const { user } = useAuth();
-  return user?.isGuest ? <GuestProfile user={user} /> : <AccountProfile user={user} />;
+function useMealSummary(userId) {
+  const [today, setToday] = useState(() => dateKey());
+  const [result, setResult] = useState(null);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    const next = new Date();
+    next.setHours(24, 0, 0, 0);
+    const refresh = () => setToday(dateKey());
+    const timer = setTimeout(refresh, Math.max(1, next.getTime() - Date.now()));
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, [today]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    api.get('/consumption/profile', { signal: controller.signal, params: { date: today } })
+      .then(({ data }) => {
+        if (!controller.signal.aborted) setResult({ userId, today, data });
+      }).catch(() => {
+        if (!controller.signal.aborted) setResult({ userId, today, error: true });
+      });
+    return () => controller.abort();
+  }, [today, userId, attempt]);
+  const current = result?.userId === userId && result?.today === today ? result : null;
+  return { ...current, retry: () => { setResult(null); setAttempt(value => value + 1); } };
 }
 
-function GuestProfile({ user }) {
+function MealMemories({ summary }) {
+  const reduced = useReducedMotion();
+  const [front, setFront] = useState(null);
+  const photos = summary.data?.photos || [];
+  return <section className="meal-memories" aria-labelledby="memories-title">
+    <div className="memory-title">
+      <h2 id="memories-title"><ShinyText>Today’s Meal Memories</ShinyText></h2>
+      <Link className="icon-button" to="/log-food" aria-label="Log a meal photo"><Camera size={20} /></Link>
+    </div>
+    {summary.error ? <div className="memory-empty" role="alert">
+      <p>Your meals couldn’t load.</p><button type="button" className="btn btn-outline" onClick={summary.retry}>Try again</button>
+    </div> : !summary.data ? <p className="memory-empty" role="status">Loading your meals…</p>
+      : !photos.length ? <Link to="/log-food" className="memory-empty">
+        <Camera size={25} aria-hidden="true" /><strong>Log a meal photo</strong>
+        <span>Today’s photos will appear here.</span>
+      </Link> : <div className="memory-stack" data-count={photos.length}>
+        {photos.map((photo, index) => {
+          const selected = front === photo.record_id;
+          const angle = photos.length === 1 ? -4 : photos.length === 2 ? [-7, 7][index] : [-9, -1, 9][index];
+          return <motion.button key={photo.record_id} className="memory-print" type="button"
+            aria-pressed={selected} onClick={() => setFront(selected ? null : photo.record_id)}
+            style={{ zIndex: selected ? 4 : index === 1 ? 2 : 1 }}
+            initial={false} animate={{ rotate: selected ? 0 : angle, y: selected ? -8 : Math.abs(angle), scale: selected ? 1.1 : 1 }}
+            whileTap={reduced ? undefined : { scale: .96 }}
+            transition={reduced ? { duration: 0 } : { type: 'spring', stiffness: 340, damping: 24 }}>
+            <StoredMealPhoto id={photo.photo_id} />
+            <span className="memory-caption">{photo.meal_name || 'Meal'} · {photo.time}</span>
+          </motion.button>;
+        })}
+      </div>}
+  </section>;
+}
+
+function ProfileStory({ user, summary, activity }) {
   const { logout } = useAuth();
   const navigate = useNavigate();
   const [leaving, setLeaving] = useState(false);
-  const { state: routeState } = useLocation();
+  const { state } = useLocation();
   const reduced = useReducedMotion();
+  const goal = user.calorieGoal || 2000;
+  const { data } = summary;
 
   async function leave() {
     setLeaving(true);
@@ -41,59 +106,62 @@ function GuestProfile({ user }) {
     navigate('/login', { replace: true, state: { logoutFailed: !ended } });
   }
 
-  return <div className="page profile-page account-surface">
-    <ProfilePageHeader title="Your profile" />
-    <section className="account-identity account-identity-centered" aria-label="Guest profile">
-      <ProfileAvatar user={user} shared />
-      <div><h2>{user.displayName || user.name?.first || 'Guest'}</h2><p>Your nutrition journey is saved on this device. Create an account to access your data across devices.</p></div>
-      <Link to={editPath} className="btn btn-outline" viewTransition={!reduced}><Pencil size={15} aria-hidden="true" /> Edit profile</Link>
-      <button type="button" className="btn btn-primary" disabled={leaving} onClick={() => navigate('/register')}>Create an account</button>
-      <button type="button" className="btn btn-outline" disabled={leaving} onClick={leave}>Sign out</button>
+  return <>
+    <ProfileSky user={user} />
+    <section className="story-bio" aria-label={user.isGuest ? 'Guest profile' : 'Your account'}>
+      <h1><ShinyText>{accountName(user)}</ShinyText></h1>
+      {!user.isGuest && user.email && <p className="story-email">{user.email}</p>}
+      <dl className="story-stats">
+        <div><dt>Day streak</dt><dd>{data ? number.format(data.streak) : '—'}</dd></div>
+        <div><dt>Meals logged</dt><dd>{data ? number.format(data.total) : '—'}</dd></div>
+        <div><dt>{user.calorieGoal ? 'Goal progress' : 'Daily reference'}</dt>
+          <dd>{data ? number.format(100 * data.calories / goal) + '%' : '—'}</dd></div>
+      </dl>
+      <div className="story-tags">
+        <span><UserRound size={13} />{user.isGuest ? 'Guest Mode' : 'Member'}</span>
+        <span><Target size={13} />{number.format(goal)} kcal {user.calorieGoal ? 'goal' : 'reference'}</span>
+        {activity && <span><Activity size={13} />{activity.label} activity</span>}
+      </div>
+      <div className="story-actions">
+        <Link to={editPath} className="btn btn-outline" viewTransition={!reduced}><Pencil size={15} />Edit profile</Link>
+        {user.isGuest && <button type="button" className="btn btn-outline" disabled={leaving} onClick={leave}>
+          <LogOut size={15} />{leaving ? 'Signing out…' : 'Sign out'}</button>}
+      </div>
+      {state?.profileSaved && <div className="profile-status" role="status"><p><Check size={17} />Profile saved</p></div>}
     </section>
-    {routeState?.profileSaved && <div className="profile-status" role="status"><p><Check size={17} aria-hidden="true" /> Profile saved</p></div>}
+    {user.isGuest && <Link to="/register" className="story-sync">
+      <Cloud size={23} aria-hidden="true" /><div><strong>Create an account</strong>
+        <p>Sync your meals and progress across devices.</p></div><ChevronRight size={19} aria-hidden="true" />
+    </Link>}
+    <MealMemories summary={summary} />
+  </>;
+}
+
+export default function Profile() {
+  const { user } = useAuth();
+  const summary = useMealSummary(user.user_id);
+  useEffect(() => {
+    preloadRoute(editPath);
+    if (!user.isGuest) preloadRoute(settingsPath);
+  }, [user.isGuest]);
+  return <div className="page profile-page account-surface profile-story">
+    {user.isGuest ? <ProfileStory user={user} summary={summary} />
+      : <AccountProfile user={user} summary={summary} />}
   </div>;
 }
 
-function AccountProfile({ user }) {
-  const { state: routeState } = useLocation();
+function AccountProfile({ user, summary }) {
   const reduced = useReducedMotion();
   const { profile, state, retry } = useHealthProfile();
-  const [intake, setIntake] = useState(null);
-  const today = dateKey();
   const activity = lifestyles.find(item => item.value === profile?.lifestyle_type);
-
-  useEffect(() => { preloadRoute(editPath); preloadRoute(settingsPath); }, []);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    api.get('/daily-intake', { signal: controller.signal, params: { from: today, to: today } })
-      .then(({ data }) => {
-        if (!controller.signal.aborted) {
-          const day = data.find(item => item.date === today);
-          setIntake({ calories: day?.total_calories ?? 0, protein: day?.total_protein ?? 0 });
-        }
-      }).catch(() => {});
-    return () => controller.abort();
-  }, [today]);
-
+  const intake = summary.data;
   return (
-    <div className="page profile-page account-surface">
-      <ProfilePageHeader title="Your profile">
-        <Link to={settingsPath} className="icon-button profile-settings-shortcut" aria-label="Open account settings" viewTransition={!reduced}
-          onPointerEnter={() => preloadRoute(settingsPath)} onFocus={() => preloadRoute(settingsPath)}><Settings size={20} aria-hidden="true" /></Link>
-      </ProfilePageHeader>
-      <section className="account-identity account-identity-centered" aria-label="Your account">
-        <ProfileAvatar user={user} shared />
-        <div><h2>{accountName(user)}</h2>{user?.email && <p>{user.email}</p>}</div>
-        <Link to={editPath} className="btn btn-outline" viewTransition={!reduced}
-          onPointerEnter={() => preloadRoute(editPath)} onFocus={() => preloadRoute(editPath)}><Pencil size={15} aria-hidden="true" /> Edit profile</Link>
-      </section>
-      {routeState?.profileSaved && <div className="profile-status" role="status"><p><Check size={17} aria-hidden="true" /> Profile saved</p></div>}
-
+    <>
+      <ProfileStory user={user} summary={summary} activity={activity} />
       <section className="card profile-card profile-nutrition" aria-labelledby="profile-nutrition-title">
         <div className="profile-card-heading">
           <span className="profile-icon"><Activity size={20} aria-hidden="true" /></span>
-          <div><h2 id="profile-nutrition-title">Today’s nutrition</h2></div>
+          <div><h2 id="profile-nutrition-title"><ShinyText>Today’s nutrition</ShinyText></h2></div>
           <Link to="/dashboard" className="profile-card-link" aria-label="View nutrition overview"><ChevronRight size={20} aria-hidden="true" /></Link>
         </div>
         <dl className="profile-nutrition-stats">
@@ -110,7 +178,7 @@ function AccountProfile({ user }) {
           <section className="card profile-card" aria-labelledby="measurements-title">
             <div className="profile-card-heading">
               <span className="profile-icon"><HeartPulse size={20} aria-hidden="true" /></span>
-              <div><h2 id="measurements-title">Health overview</h2>{activity && <p>{activity.label} activity</p>}</div>
+              <div><h2 id="measurements-title"><ShinyText>Health overview</ShinyText></h2>{activity && <p>{activity.label} activity</p>}</div>
             </div>
             {profile ? <dl className="profile-measurements">
               {measurements.map(({ name, field, unit, Icon }) => <div key={field}>
@@ -125,7 +193,7 @@ function AccountProfile({ user }) {
           <section className="card profile-card" aria-labelledby="health-details-title">
             <div className="profile-card-heading">
               <span className="profile-icon"><Shield size={20} aria-hidden="true" /></span>
-              <div><h2 id="health-details-title">Health details</h2></div>
+              <div><h2 id="health-details-title"><ShinyText>Health details</ShinyText></h2></div>
             </div>
             <dl className="profile-details">
               {healthFields.map(([field, label]) => <div key={field}>
@@ -143,8 +211,8 @@ function AccountProfile({ user }) {
       <Link to={settingsPath} className="card profile-card profile-card-heading profile-account-link" viewTransition={!reduced}
         onFocus={() => preloadRoute(settingsPath)} onPointerEnter={() => preloadRoute(settingsPath)}>
         <span className="profile-icon"><Settings size={20} aria-hidden="true" /></span>
-        <div><h2>Account Settings</h2></div><ChevronRight size={19} aria-hidden="true" />
+        <div><h2><ShinyText>Account Settings</ShinyText></h2></div><ChevronRight size={19} aria-hidden="true" />
       </Link>
-    </div>
+    </>
   );
 }

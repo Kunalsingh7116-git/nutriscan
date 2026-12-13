@@ -8,7 +8,8 @@ import AuthExperience from '../components/AuthExperience';
 import GoogleSignIn from '../components/GoogleSignIn';
 import SmoothButton from '../components/ui/SmoothButton';
 import { useMotionPreference } from '../hooks/useReducedMotion';
-import { LoginScrollControls, LoginThemeSwitch, useLoginTheme } from '../components/LoginControls';
+import { LoginScrollControls } from '../components/LoginControls';
+import ShinyText from '../components/ui/ShinyText';
 import './Login.css';
 
 function fieldError(input) {
@@ -49,7 +50,6 @@ export default function Login() {
   const { reduced, preference } = useMotionPreference();
   const [systemReduced, setSystemReduced] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   const reducedMotion = reduced || systemReduced;
-  const theme = useLoginTheme();
   const navigate = useNavigate();
   const { state } = useLocation();
   const [resetStep, setResetStep] = useState(0);
@@ -117,6 +117,7 @@ export default function Login() {
       if (action === 'recovery-code') {
         await api.post('/auth/password-reset/code', { email: form.email }, options);
         changeStep(2);
+        setNotice(`Code sent to ${form.email.trim()}. It expires in 15 minutes.`);
       } else if (action === 'recovery-password') {
         await api.post('/auth/password-reset', { ...form, code }, options);
         changeStep(0);
@@ -130,10 +131,8 @@ export default function Login() {
       }
     } catch (err) {
       if (controller.signal.aborted) return;
-      const unavailable = action === 'recovery-code' && err.response?.status === 503;
-      setEmailUnavailable(unavailable);
-      setError(unavailable ? 'We couldn’t send a recovery code. Try again later, or go back if you sign in with Google.'
-        : requestError(err, action));
+      setEmailUnavailable(action === 'recovery-code' && err.response?.data?.code === 'ACCOUNT_EMAIL_UNAVAILABLE');
+      setError(requestError(err, action));
     } finally {
       request.current = null;
       if (!controller.signal.aborted) setPending('');
@@ -176,21 +175,20 @@ export default function Login() {
   const formPending = pending && pending !== 'guest';
 
   return (
-    <div ref={page} className="login-experience" data-theme={theme.dark ? 'dark' : 'light'}>
+    <div ref={page} className="login-experience">
       <AuthExperience>
         <div className="auth-card">
-          <LoginThemeSwitch {...theme} />
           {(resetStep > 0 || namingGuest) && <button type="button" className="btn auth-flow-link auth-back" disabled={busy} onClick={() => { if (namingGuest) setGuestName(null); changeStep(0); }}>
             <ArrowLeft size={16} aria-hidden="true" /> Back to sign-in
           </button>}
           <div className="auth-logo">
             <Brand />
-            <h1 ref={title} tabIndex={-1} data-focus-target>{namingGuest ? 'What should we call you?' : resetStep === 2 ? 'Enter your recovery code' : resetStep === 1 ? 'Reset your password' : 'Welcome back'}</h1>
+            <h1 ref={title} tabIndex={-1} data-focus-target><ShinyText key={namingGuest ? 'guest' : resetStep}>{namingGuest ? 'What should we call you?' : resetStep === 2 ? 'Enter your recovery code' : resetStep === 1 ? 'Reset your password' : 'Welcome back'}</ShinyText></h1>
             <p>{namingGuest ? 'Keep your browser’s site cookies to return to this guest profile.' : resetStep === 2 ? 'Check your inbox and spam folder for the 8-digit code.'
               : resetStep === 1 ? 'Enter the email you use for NutriScan.' : 'Log meals and track your nutrition with an account or as a guest.'}</p>
           </div>
           {error && <div className="alert-box alert-error" role="alert">{error}
-            {emailUnavailable && <> <a href="/about#contact">Contact support</a> if the problem continues.</>}
+            {emailUnavailable && <> <a href="/about#contact">Contact support</a></>}
           </div>}
           {notice && <p className="alert-box alert-success" role="status">{notice}</p>}
           {success && <p className="alert-box alert-success login-success" role="status"><Check size={18} aria-hidden="true" />
@@ -217,7 +215,10 @@ export default function Login() {
             <div className="form-group">
               <label className="form-label" htmlFor="login-email">Email</label>
               <input id="login-email" autoComplete="email" className="form-input" type="email" value={form.email}
-                onChange={e => edit(e, email => setForm(previous => ({ ...previous, email })))}
+                onChange={e => {
+                  if (resetStep === 1) { setError(''); setEmailUnavailable(false); }
+                  edit(e, email => setForm(previous => ({ ...previous, email })));
+                }}
                 readOnly={busy || resetStep === 2} placeholder="you@example.com" required {...validation('login-email')} />
               {message('login-email')}
             </div>
@@ -255,11 +256,8 @@ export default function Login() {
           {!namingGuest && resetStep === 0 && <>
             <div className="login-divider">or</div>
             <SmoothButton type="button" className="btn btn-outline login-guest-button" loading={pending === 'guest'}
-              disabled={busy} reduceMotion={reducedMotion} aria-describedby="login-guest-help"
+              disabled={busy} reduceMotion={reducedMotion}
               onClick={() => run('guest')}>Continue as Guest</SmoothButton>
-            <p id="login-guest-help" className="auth-field-help">
-              No account needed. New guests enter a display name. Keep this browser’s site cookies to return to your saved meals.
-            </p>
             <GoogleSignIn disabled={Boolean(pending || success)} onAuthenticated={onGoogleSuccess}
               onPendingChange={setGooglePending} reduceMotion={reducedMotion} />
             <p className="auth-register-prompt">

@@ -1,44 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowUp, Moon, Sun } from 'lucide-react';
-
-const themeKey = 'ns_login_theme';
-const darkQuery = '(prefers-color-scheme: dark)';
-let fallbackTheme = null;
-
-export function useLoginTheme() {
-  const [choice, setChoice] = useState(() => {
-    try {
-      const saved = localStorage.getItem(themeKey);
-      return saved === 'light' || saved === 'dark' ? saved : fallbackTheme;
-    } catch { return fallbackTheme; }
-  });
-  const [systemDark, setSystemDark] = useState(() => window.matchMedia(darkQuery).matches);
-  const dark = choice ? choice === 'dark' : systemDark;
-
-  useEffect(() => {
-    const query = window.matchMedia(darkQuery);
-    const update = () => setSystemDark(query.matches);
-    query.addEventListener('change', update);
-    update();
-    return () => query.removeEventListener('change', update);
-  }, []);
-
-  function toggle() {
-    const next = dark ? 'light' : 'dark';
-    fallbackTheme = next;
-    setChoice(next);
-    try { localStorage.setItem(themeKey, next); } catch { /* Use the in-memory preference. */ }
-  }
-
-  return { dark, toggle };
-}
-
-export function LoginThemeSwitch({ dark, toggle }) {
-  return <button className="login-theme-switch" type="button" role="switch"
-    aria-checked={dark} aria-label="Dark mode" onClick={toggle}>
-    <span className="login-theme-thumb">{dark ? <Moon size={15} aria-hidden="true" /> : <Sun size={15} aria-hidden="true" />}</span>
-  </button>;
-}
+import { ArrowUp } from 'lucide-react';
 
 export function LoginScrollControls({ page, title, reducedMotion }) {
   const bar = useRef(null);

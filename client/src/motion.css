@@ -19,7 +19,7 @@
   .route-scene { animation: page-arrive 240ms var(--motion-ease); }
   .mobile-nav-item { transition: color 180ms ease; }
   .mobile-nav-item svg { transition: transform 220ms var(--motion-spring); }
-  .mobile-nav-item[data-selected] svg { transform: translateY(-1px); }
+  .mobile-nav-item .dock-icon { display: grid; place-items: center; }
   .btn, .icon-button, .scan-cta, .answer-options button, .health-alert-read,
   .health-alerts-filters button { transition: transform 150ms var(--motion-ease), background-color 180ms ease, border-color 180ms ease, box-shadow 180ms ease; }
   .btn:active:not(:disabled), .icon-button:active:not(:disabled), .scan-cta:active,

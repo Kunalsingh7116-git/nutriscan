@@ -1,18 +1,28 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { motion } from 'motion/react';
+import { animate, motion, useMotionValue } from 'motion/react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import useHorizontalScrub from '../hooks/useHorizontalScrub';
 import { preloadRoute } from '../utils/routeLoaders';
 
-const selectionSpring = { type: 'spring', stiffness: 385, damping: 31 };
+const selectionSpring = { type: 'spring', stiffness: 420, damping: 32, mass: .86 };
 const noMotion = { duration: 0 };
 
 export default function MobileNavigation({ items, activeTab, unreadCount, reduced }) {
   const navigate = useNavigate();
   const dock = useRef(null);
-  const [dragPosition, setDragPosition] = useState(null);
-  const scrubbing = dragPosition !== null;
-  const selected = scrubbing ? Math.round(dragPosition) : activeTab;
+  const [preview, setPreview] = useState(null);
+  const scrubbing = preview !== null;
+  const selected = preview ?? activeTab;
+  const x = useMotionValue(activeTab * 100 + '%');
+
+  // Drive the pill directly during a drag. Render labels only when a tab changes.
+  useLayoutEffect(() => {
+    if (scrubbing) return;
+    const position = activeTab * 100 + '%';
+    if (reduced) { x.jump(position); return; }
+    const slide = animate(x, position, selectionSpring);
+    return () => slide.stop();
+  }, [activeTab, reduced, scrubbing, x]);
 
   useLayoutEffect(() => {
     const navigation = dock.current;
@@ -37,9 +47,10 @@ export default function MobileNavigation({ items, activeTab, unreadCount, reduce
     active: activeTab,
     onPreview(position, tab, crossed) {
       if (crossed) preloadRoute(items[tab].to);
-      setDragPosition(position);
+      x.jump(position * 100 + '%');
+      if (crossed || !scrubbing) setPreview(tab);
     },
-    onDragEnd: () => setDragPosition(null),
+    onDragEnd: () => setPreview(null),
     onCommit: tab => navigate(items[tab].to),
     onTouchTap(tab) {
       if (tab !== activeTab) navigator.vibrate?.(8);
@@ -52,8 +63,8 @@ export default function MobileNavigation({ items, activeTab, unreadCount, reduce
       <div className="nav-track" data-scrubbing={scrubbing || undefined}
         {...scrub}>
         <div className="nav-indicator-clip" aria-hidden="true"><motion.span className="nav-active-indicator" initial={false}
-          animate={{ x: `${(dragPosition ?? activeTab) * 100}%`, scale: !reduced && scrubbing ? 1.04 : 1 }}
-          transition={{ x: reduced || scrubbing ? noMotion : selectionSpring, scale: reduced ? noMotion : selectionSpring }} /></div>
+          style={{ x }} animate={{ scaleX: !reduced && scrubbing ? 1.12 : 1 }}
+          transition={reduced ? noMotion : selectionSpring} /></div>
         {items.map(({ to, Icon, label }, index) => (
           <NavLink key={to} to={to} className="mobile-nav-item" draggable={false}
             data-nav-tab={index} data-scrub-item={index} data-selected={index === selected || undefined}
@@ -63,7 +74,11 @@ export default function MobileNavigation({ items, activeTab, unreadCount, reduce
                 navigator.vibrate?.(8);
               }
             }}>
-            <Icon size={19} aria-hidden="true" />
+            <motion.span className="dock-icon" initial={false} aria-hidden="true"
+              animate={{ y: index === selected && !reduced ? -1 : 0, scale: index === selected && !reduced ? 1.09 : 1 }}
+              transition={reduced ? noMotion : selectionSpring}>
+              <Icon size={19} />
+            </motion.span>
             <span>{label}</span>
             {to === '/alerts' && unreadCount > 0 && <span className="nav-count" aria-label={`${unreadCount} unread`}>{unreadCount}</span>}
           </NavLink>

@@ -51,7 +51,20 @@
 .profile-options label { position: relative; }
 .profile-options input { position: absolute; width: 100%; height: 100%; inset: 0; opacity: 0; cursor: pointer; }
 .profile-options label span { display: grid; place-items: center; min-height: 46px; border: 1px solid #cdd9cc; border-radius: 10px; font-size: 12px; }
-.profile-options input:checked + span { background: #e9f3e9; border-color: #4c8a66; color: var(--accent); }
+.profile-options label span { isolation: isolate; position: relative; border-radius: 999px; pointer-events: none; }
+.profile-options input:checked + span { border-color: transparent; color: var(--accent); }
+.activity-fill { position: absolute; z-index: -1; inset: -1px; border-radius: inherit; background: #e9f3e9; border: 1px solid #4c8a66; }
+html[data-motion="full"] :is(.account-surface, .delete-account-dialog) :is(button:not(.memory-print), a, summary, .profile-options label) {
+  transition: scale .36s var(--motion-spring), background-color .18s, border-color .18s, color .18s;
+}
+html[data-motion="full"] :is(.account-surface, .delete-account-dialog) :is(button:not(.memory-print):enabled, a, summary, .profile-options label):active {
+  scale: .96;
+}
+@supports (transition-timing-function: linear(0, 1)) {
+  html[data-motion="full"] :is(.account-surface, .delete-account-dialog) :is(button:not(.memory-print), a, summary, .profile-options label) {
+    transition-timing-function: linear(0, .18 9%, .56 19%, .89 30%, 1.035 43%, 1.055 52%, .99 79%, 1), ease, ease, ease;
+  }
+}
 .profile-options input:focus-visible + span { outline: 2px solid #287a56; outline-offset: 2px; }
 .profile-editor .alert-box { margin-top: 14px; }
 .profile-load-error button { margin-top: 10px; }

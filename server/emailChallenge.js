@@ -10,7 +10,7 @@ const keyFor = (purpose, email) => hash(JSON.stringify(['email', purpose, email]
 const hashCode = (key, code) => hash(JSON.stringify([key, code]));
 
 function available() {
-  return Boolean(process.env.RESEND_API_KEY && process.env.ACCOUNT_EMAIL_FROM);
+  return Boolean(process.env.RESEND_API_KEY?.trim() && process.env.ACCOUNT_EMAIL_FROM?.trim());
 }
 
 async function send(purpose, email) {
@@ -32,14 +32,14 @@ async function send(purpose, email) {
       method: 'POST',
       redirect: 'error',
       headers: {
-        Authorization: 'Bearer ' + process.env.RESEND_API_KEY,
+        Authorization: 'Bearer ' + process.env.RESEND_API_KEY.trim(),
         'Content-Type': 'application/json',
         'Idempotency-Key': randomUUID(),
       },
       body: JSON.stringify({
-        from: process.env.ACCOUNT_EMAIL_FROM,
+        from: process.env.ACCOUNT_EMAIL_FROM.trim(),
         to: [email],
-        subject: 'Your NutriScan verification code',
+        subject: purpose === 'reset' ? 'Reset your NutriScan password' : 'Your NutriScan verification code',
         text: 'Use this code to ' + action + ' in NutriScan: ' + code
           + '. It expires in 15 minutes. If you did not request it, ignore this email.',
       }),

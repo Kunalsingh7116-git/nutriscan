@@ -12,6 +12,7 @@ const { nutrients, validMealItem } = require('../models/mealItem');
 const { resourceId, date: validDate, text, page, pageResponse } = require('../input');
 const { withUserWrite } = require('../transactions');
 const { event } = require('../security');
+const { dayStreak } = require('../profileStats');
 
 const validTime = value => typeof value === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
 const publicFields = 'record_id product_id meal_name meal_items quantity time date photo_id save_to_library createdAt';
@@ -170,6 +171,32 @@ router.post('/', auth, async (req, res) => {
     if (error.status === 404) return res.status(404).json({ message: 'Product not found.' });
     event('meal.write_failed');
     return res.status(500).json({ message: 'Couldn’t save your meal. Try again.' });
+  }
+});
+
+router.get('/profile', auth, async (req, res) => {
+  const { date } = req.query;
+  if (!validDate(date)) return res.status(400).json({ message: 'Choose a valid date.' });
+  const user_id = req.user.userId;
+  const filter = { user_id, date: { $lte: date } };
+  try {
+    const [total, days, intake, recent] = await Promise.all([
+      ConsumptionRecord.countDocuments(filter),
+      ConsumptionRecord.distinct('date', filter),
+      DailyIntake.findOne({ user_id, date }).select('total_calories total_protein').lean(),
+      ConsumptionRecord.find({ user_id, date, photo_id: { $type: 'objectId' } })
+        .select('record_id photo_id meal_name time').sort({ time: -1, createdAt: -1, _id: -1 }).limit(3).lean(),
+    ]);
+    const photos = await publicRecords(recent, user_id);
+    return res.set('Cache-Control', 'no-store').json({
+      total, streak: dayStreak(days, date),
+      calories: intake?.total_calories ?? 0, protein: intake?.total_protein ?? 0,
+      photos: photos.filter(item => item.photo_id).map(({ record_id, photo_id, meal_name, time }) =>
+        ({ record_id, photo_id, meal_name, time })),
+    });
+  } catch {
+    event('profile.meals_failed');
+    return res.status(500).json({ message: 'Couldn’t load your meal history. Try again.' });
   }
 });
 

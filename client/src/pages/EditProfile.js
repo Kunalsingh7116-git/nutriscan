@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
+import { motion } from 'motion/react';
+import useReducedMotion from '../hooks/useReducedMotion';
 import { Camera } from 'lucide-react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
@@ -48,6 +50,7 @@ async function prepareAvatar(file) {
 }
 
 function HealthFields({ profile, edits, onChange }) {
+  const reduced = useReducedMotion();
   const form = { ...healthValues(profile), ...edits };
   return (
     <fieldset className="profile-field-group" id="edit-health">
@@ -65,7 +68,8 @@ function HealthFields({ profile, edits, onChange }) {
         <div className="profile-options">
           {lifestyles.map(({ value, label }) => <label key={value}>
             <input type="radio" name="activity" value={value} checked={form.lifestyle_type === value}
-              onChange={() => onChange('lifestyle_type', value)} /><span>{label}</span>
+              onChange={() => onChange('lifestyle_type', value)} /><span>{form.lifestyle_type === value && <motion.i aria-hidden="true" className="activity-fill"
+                layoutId={reduced ? undefined : 'activity-pill'} transition={{ type: 'spring', stiffness: 410, damping: 30 }} />}{label}</span>
           </label>)}
         </div>
       </fieldset>
