@@ -1,0 +1,15 @@
+.log-tools .category-trigger, .category-options button {
+  display: flex; align-items: center; gap: 10px; background: white; color: #15503d;
+  border: 1px solid #d4e9de; border-radius: 18px; font: 750 15px var(--heading); cursor: pointer;
+}
+.log-tools .category-trigger { padding: 8px 15px; border-radius: 99px; background: #effaf5; min-height: 44px; font-size: 14px; }
+.icon-button.remove-meal { background: #fff3f2; color: #b53143; border: 1px solid #ffe1df; border-radius: 50%; width: 44px; height: 44px; }
+.category-options { display:grid; gap: 8px; margin-top: 16px; }
+.category-options button { width: 100%; padding: 8px 14px 8px 9px; text-align: left; }
+.category-options button[aria-pressed=true] { background: #e0f8ea; border-color: #46aa82; }
+.category-options button > svg { margin-left: auto; }
+.category-options span { display: grid; place-items: center; border-radius: 50%; width: 34px; height: 34px; color: #bb5914; background: #ffe7c9; }
+.category-options button:nth-child(2) span { color: #a9690b; background: #fff3c2; }
+.category-options button:nth-child(3) span { color: #7648b5; background: #efe6ff; }
+.category-options button:nth-child(4) span { color: #bd3e55; background: #ffe2ed; }
+@media (hover:hover) { .category-options button:hover { border-color: #2f986c; } }

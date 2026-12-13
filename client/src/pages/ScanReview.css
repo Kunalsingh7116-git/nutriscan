@@ -1,0 +1,44 @@
+.scan-links {
+  display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; max-width: 740px; margin: 8px auto 12px;
+}
+.scan-links .inline-link {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; text-decoration: none;
+  background: #ffffffcf; border: 1px solid #dcece6; border-radius: 99px; min-height: 42px; padding: 8px 14px;
+  color: #12593f; font: 750 13px var(--heading);
+}
+.log-scanner .photo-review { grid-template-columns: minmax(0,1fr); overflow-wrap: anywhere; }
+.log-scanner :is(.review-food, .review-food label, .review-food .form-input, .review-food summary span) { min-width: 0; }
+.log-scanner .review-food summary small { flex: none; }
+.log-scanner .review-foods { grid-template-columns: minmax(0,1fr); }
+.photo-review .review-food { border-radius: 16px; border-color: #dfece8; background: #fbfefd; }
+.photo-review .review-food[open] { border-color: #a5d8c0; }
+.photo-review .review-food summary { min-height: 48px; }
+.photo-review .review-food label { grid-template-columns: minmax(0,1fr); }
+.photo-review .review-food select { width: 100%; }
+.photo-review .review-actions {
+  position: sticky; bottom: 16px; z-index: 3; display: flex; flex-wrap: nowrap; align-self: end;
+  gap: 8px; padding: 7px; margin: 2px -6px 0; background: #fffffffa;
+  border: 1px solid #ebf4f3; border-radius: 26px; box-shadow: 0 5px 22px #1855501a;
+}
+.photo-review .review-actions .btn { min-height: 48px; padding-inline: 10px; }
+.photo-review .review-actions .btn-primary { flex: 1; }
+.photo-review .review-actions .restart-scan { min-width: 48px; }
+@media (max-width: 860px) {
+  .photo-review .review-actions {
+    bottom: max(calc(var(--workspace-dock-clearance, 100px) - 14px),
+      calc(var(--workspace-dock-height,64px) + var(--workspace-dock-gap,12px) + var(--sky-safe-bottom) + 10px));
+  }
+  html:has(.review-actions) { scroll-padding-bottom: calc(var(--workspace-dock-clearance, 100px) + 80px); }
+}
+@media(max-width: 450px) {
+  .photo-review .review-actions .restart-scan span { display: none; }
+  .photo-review .review-totals { grid-template-columns: repeat(2, minmax(0,1fr)); background: none; }
+  .log-scanner .photo-review .review-totals { padding: 0; gap: 8px; }
+  .log-scanner .review-totals > div { padding: 10px 12px; }
+  .log-scanner .review-totals span, .log-scanner .review-totals small { color: inherit; }
+  .log-scanner .photo-review { padding: 3px; }
+}
+@media(max-width: 360px) {
+  .photo-review .review-actions .btn { font-size: 13px; }
+  .scan-links .inline-link { padding-inline: 11px; }
+}

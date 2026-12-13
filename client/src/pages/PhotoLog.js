@@ -1,9 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
-import { ArrowLeft, Camera, Check, ChevronDown, CircleHelp, ImagePlus, ScanLine } from 'lucide-react';
-import { SkyHeader, Tech, FoodSticker } from '../components/TabKit';
+import { ArrowLeft, Camera, Check, ChevronDown, CircleHelp, ImagePlus, RotateCcw, ScanLine } from 'lucide-react';
+import { SkyHeader, Tech, FoodSticker, spring } from '../components/TabKit';
 import MealTimeline from './MealTimeline';
+import './ScanReview.css';
 import MealCamera, { readMealPhoto } from '../components/MealCamera';
 import StoredMealPhoto from '../components/StoredMealPhoto';
 import examplePhoto from '../assets/meal-bowl.webp';
@@ -126,6 +127,7 @@ function Scanner() {
     const previous = previousFocusScene.current;
     if (previous.stage === stage && previous.questionIndex === questionIndex) return;
     previousFocusScene.current = { stage, questionIndex };
+    if (stage === 'review' && previous.stage !== 'library-choice') window.scrollTo({ top: 0, behavior: 'instant' });
     heading.current?.focus({ preventScroll: true });
   }, [stage, questionIndex]);
   const cameraEntry = params.get('camera') === '1' && location.state?.mealCamera === true;
@@ -316,10 +318,10 @@ function Scanner() {
   return (
     <div className="page photo-page sky-tab">
       <SkyHeader title={hasReview ? 'Your meal' : foodQuestion ? 'Quick check' : 'Scan Meal'} badge={new Date(logDate(params.get('date')) + 'T12:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })} />
-      <div className="tab-head">
+      {displayStage === 'start' && <nav className="scan-links" aria-label="Food logging options">
         <Link className="inline-link" to={'/log-food?date=' + logDate(params.get('date'))}><ArrowLeft size={16} /> Food Log</Link>
         <Link className="inline-link" to={'/log-food/manual?date=' + logDate(params.get('date'))}>Log manually</Link>
-      </div>
+      </nav>}
       <input ref={uploadInput} type="file" accept={acceptedPhotos} onChange={chooseFile} hidden />
       <div className="log-scanner">
         <section className="card photo-card" aria-label="Log a meal">
@@ -427,14 +429,16 @@ function Scanner() {
               })}
             </div>
             {stage === 'review' && error && <p className="alert-box alert-error" role="alert">{error}</p>}
-            <div className="scan-actions">
+            <motion.div className="scan-actions review-actions"
+              initial={reducedMotion ? false : { y: 10, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={spring}>
               {example ? <button type="button" className="btn btn-primary" onClick={reset}><Check size={16} /> Finish example</button> :
                 <button type="button" className="btn btn-primary" disabled={saving || !items.length} onClick={() => {
                   if (savedFood) save(items);
                   else setStage('library-choice');
-                }}><Check size={16} /> {saving ? 'Saving…' : 'Add to dashboard'}</button>}
-              {!example && <button type="button" className="btn btn-outline" disabled={saving} onClick={reset}>Start over</button>}
-            </div>
+                }}><Check size={16} /> {saving ? 'Saving…' : 'Save to Food Log'}</button>}
+              {!example && <button type="button" className="btn btn-outline restart-scan" disabled={saving} onClick={reset}
+                aria-label="Start over" title="Start over"><RotateCcw size={18} /><span>Start over</span></button>}
+            </motion.div>
           </div>}
         </section>
 

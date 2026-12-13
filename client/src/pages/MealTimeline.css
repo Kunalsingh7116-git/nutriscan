@@ -1,5 +1,5 @@
 .app-layout .page.meal-timeline { padding-bottom: calc(var(--workspace-dock-clearance, 32px) + 78px); }
-.log-calendar, .log-list, .meal-timeline > .tab-head, .meal-timeline > .tab-pills, .meal-timeline > .tab-empty, .log-scanner, .photo-page.sky-tab > .tab-head {
+.log-calendar, .log-list, .meal-timeline > .tab-head, .meal-timeline > .tab-pills, .meal-timeline > .tab-empty, .log-scanner {
   max-width: 740px; margin-inline: auto;
 }
 .log-calendar { padding: 10px clamp(8px,2.2vw,18px) 13px; }
@@ -35,8 +35,6 @@
 .log-disclosure > div { margin: 0 16px; padding: 13px 0; display: grid; gap: 10px; border-top: 1px solid var(--border); }
 .log-part, .log-tools { display: flex; gap: 12px; align-items: center; justify-content: space-between; font-size: 13px; overflow-wrap: anywhere; }
 .log-part b { white-space: nowrap; }
-.log-tools select { min-height: 44px; padding: 8px 12px; border-radius: 15px; color: inherit; border: 1px solid var(--border); background: white; }
-.log-tools button { color: var(--danger); }
 .log-floating { position: fixed; bottom: calc(var(--workspace-dock-clearance, 42px) - 6px); right: max(18px, calc((100vw - 720px) / 2)); z-index: 8; }
 .log-floating .btn { box-shadow: 0 7px 19px #163a3040; padding: 13px 21px; min-height: 50px; }
 @media(min-width:861px) { .log-floating { right: max(40px, calc((100vw - 1000px) / 2)); } }

@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
+import MealActions from '../components/MealActions';
 import { BackHeader } from '../components/TabKit';
 import api from '../utils/api';
 import { useAuth } from '../context/AuthContext';
@@ -54,13 +55,6 @@ export default function LogFood() {
       setTimeout(() => setSuccess(''), 3000);
     } catch (err) { setError(err.response?.data?.message || 'Error logging food'); }
     finally { setLoading(false); }
-  };
-
-  const handleDelete = async (recordId, date) => {
-    if (!window.confirm('Remove this log?')) return;
-    await api.delete(`/consumption/${recordId}`);
-    workspaceCache.current.clear();
-    fetchLogs(date);
   };
 
   const f = (k, v) => setForm(p => ({ ...p, [k]: v }));
@@ -154,7 +148,7 @@ export default function LogFood() {
               </thead>
               <tbody>
                 {logs.map(log => (
-                  <tr key={log._id}>
+                  <tr key={log.record_id}>
                     <td style={{ color: 'var(--text)', fontWeight: 600 }}>{log.display_name || log.product_id}</td>
                     <td>{log.product_brand || '—'}</td>
                     <td><span className="tag tag-blue">×{log.quantity}</span></td>
@@ -163,7 +157,7 @@ export default function LogFood() {
                       {log.nutrients ? Math.round(log.nutrients.calories) : '—'}
                     </td>
                     <td>
-                      <button className="btn btn-danger btn-sm" onClick={() => handleDelete(log.record_id, log.date)}>✕</button>
+                      <MealActions item={log} onRemoved={id => setLogs(rows => rows.filter(row => row.record_id !== id))} />
                     </td>
                   </tr>
                 ))}
