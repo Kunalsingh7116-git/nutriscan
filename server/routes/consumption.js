@@ -12,6 +12,8 @@ const { nutrients, validMealItem } = require('../models/mealItem');
 const { resourceId, date: validDate, text, page, pageResponse } = require('../input');
 const { withUserWrite } = require('../transactions');
 const { event } = require('../security');
+const User = require('../models/User');
+const macroGoals = require('../../client/src/utils/macroGoals');
 const { dayStreak } = require('../profileStats');
 
 const validTime = value => typeof value === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
@@ -69,10 +71,13 @@ async function recalculate(userId, date, session) {
     { upsert: true, session }
   );
 
-  if (totals.protein >= 50) {
+  const account = await User.findOne({ user_id: userId }, 'macroPlan calorieGoal', { session }).lean();
+  const plan = account?.macroPlan && account.calorieGoal >= 100 ? macroGoals(account.calorieGoal) : null;
+  const proteinGoal = plan?.protein ?? 50;
+  if (totals.protein >= proteinGoal) {
     await Alert.updateOne({ user_id: userId, date, alert_type: 'Protein goal' },
       { $setOnInsert: { alert_id: randomUUID(), status: 'Unread',
-        message: 'Your meals reached the daily protein reference of 50 g.' } }, { upsert: true, session });
+        message: plan ? `You reached your daily protein goal of ${proteinGoal} g.` : 'Your meals reached the daily protein reference of 50 g.' } }, { upsert: true, session });
   }
   if (records.length === 1) {
     const days = await ConsumptionRecord.aggregate([
@@ -85,14 +90,15 @@ async function recalculate(userId, date, session) {
           message: 'You logged meals for ' + streak + ' days in a row.' } }, { upsert: true, session });
     }
   }
-  for (const { key, label, value, unit } of limits) {
+  for (const { key, label, value: reference, unit } of limits) {
+    const value = key === 'calories' ? account?.calorieGoal || reference : plan?.[key] || reference;
     if (totals[key] <= value) continue;
     const alert_type = 'High ' + label;
     await Alert.updateOne(
       { user_id: userId, date, alert_type },
       { $setOnInsert: {
         alert_id: randomUUID(), status: 'Unread',
-        message: `${label} reached ${Math.round(totals[key])} ${unit} (daily reference ${value} ${unit}).`,
+        message: `${label} reached ${Math.round(totals[key])} ${unit} (daily ${value === reference ? 'reference' : 'goal'} ${value} ${unit}).`,
       } },
       { upsert: true, session }
     );

@@ -1,6 +1,9 @@
+const macroGoals = require('../client/src/utils/macroGoals');
+
 function profileFields(user) {
   return {
     user_id: user.user_id, name: user.name, displayName: user.displayName,
+    macroGoals: user.macroPlan && user.calorieGoal >= 100 ? macroGoals(user.calorieGoal) : null,
     age: user.profileAge === undefined ? user.age : user.profileAge,
     mealReminder: user.mealReminder, calorieGoal: user.calorieGoal, motionPreference: user.motionPreference, avatar: user.avatar,
     ...(user.isGuest ? { isGuest: true } : {

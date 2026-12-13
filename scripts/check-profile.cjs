@@ -11,7 +11,7 @@ async function check() {
   const root = path.join(__dirname, '../client/build');
   app.get('/_vercel/insights/script.js', (_, res) => res.type('js').send(''));
   app.use(express.static(root));
-  app.get(['/login', '/profile', '/profile/*', '/dashboard', '/log-food', '/log-food/*', '/food-products', '/alerts'], (_, res) => res.sendFile(path.join(root, 'index.html')));
+  app.get(['/login', '/register', '/profile', '/profile/*', '/dashboard', '/log-food', '/log-food/*', '/food-products', '/alerts'], (_, res) => res.sendFile(path.join(root, 'index.html')));
   const server = app.listen(0, '127.0.0.1');
   await new Promise(resolve => server.once('listening', resolve));
   const origin = 'http://127.0.0.1:' + server.address().port;
@@ -60,6 +60,11 @@ async function check() {
     await page.locator('.auth-submit').click();
     await page.getByText(/password was changed/).waitFor();
     console.log('PASS sign-in cleanup, sending spinner, code form and password confirmation');
+    await page.goto(origin + '/register');
+    await page.waitForSelector('#register-first');
+    assert.equal(await page.locator('.cloud-auth .tab-intro h1').textContent(), 'Create your account');
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
+    console.log('PASS registration header and phone layout');
     await page.evaluate(() => localStorage.setItem('ns_token', 'fixture'));
     for (const width of [320, 390, 768, 1280]) {
       guest = width === 320 || width === 768;
@@ -112,14 +117,17 @@ async function check() {
         await page.getByRole('switch', { name: 'Reduce motion' }).click();
         await page.waitForSelector('html[data-motion=reduced]');
         await page.getByRole('link', { name: 'Personal information' }).click();
-        await page.locator('.profile-options label').first().click();
-        assert.equal(await page.locator('.profile-options input').first().isChecked(), true);
+        await page.waitForSelector('.profile-editor');
+        await page.getByRole('link', { name: /Health profile/ }).click();
+        await page.getByRole('button', { name: /Muscle Gain/ }).click();
+        assert.equal(await page.getByRole('button', { name: /Muscle Gain/ }).getAttribute('aria-pressed'), 'true');
         await page.locator('.mobile-nav-item[href="/profile"]').tap();
         await page.waitForSelector('.story-bio');
         console.log('PASS badge setting, reduced motion, activity pills and dock');
       }
     }
     await require('./check-tabs.cjs')(page, origin);
+    await require('./check-setup.cjs')(page, origin);
     assert.deepEqual(errors, []);
     console.log('PASS guest and member profiles and all tabs, 4 viewports, no page errors');
   } finally {

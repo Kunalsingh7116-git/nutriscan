@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import api from '../utils/api';
 import { useAuth } from '../context/AuthContext';
 import { getAll } from '../utils/paginatedApi';
-import { PillRow, SkyHeader, Tech, useToday } from '../components/TabKit';
+import { FoodSticker, PillRow, SkyHeader, Tech, useToday } from '../components/TabKit';
 import { libraryFoods, filterFoods } from '../utils/libraryFoods';
 import SavedFoods from '../components/SavedFoods';
 import { PackageOpen, Plus, Search, X, BookOpen } from 'lucide-react';
@@ -77,7 +77,7 @@ function LogCustomFoodModal({ onClose }) {
       onCancel={event => { event.preventDefault(); close(); }} onClick={event => { if (event.target === event.currentTarget) close(); }}>
       <section className="modal">
         <div className="modal-header">
-          <h2 id="custom-food-title" className="modal-title">Log a custom food</h2>
+          <h2 id="custom-food-title" className="modal-title"><span className="sheet-sticker"><FoodSticker name="avocado" /></span><Tech>Log a custom food</Tech></h2>
           <button className="modal-close" type="button" aria-label="Close custom food form" disabled={loading} onClick={close}><X size={18} /></button>
         </div>
         <p>Enter nutrition for the amount you ate. This entry goes only to your food log.</p>
@@ -130,7 +130,7 @@ function AddProductModal({ onClose, onAdded }) {
     <dialog ref={dialog} className="modal-overlay product-dialog" onCancel={onClose} onClick={e => e.target === e.currentTarget && onClose()}>
       <section className="modal" role="dialog" aria-modal="true" aria-labelledby="product-modal-title">
         <div className="modal-header">
-          <h2 id="product-modal-title" className="modal-title">Add a food product</h2>
+          <h2 id="product-modal-title" className="modal-title"><span className="sheet-sticker"><FoodSticker name="berry" /></span><Tech>Add a food product</Tech></h2>
           <button className="modal-close" type="button" aria-label="Close add product" onClick={onClose}><X size={18} /></button>
         </div>
         {error && <div className="alert-box alert-error">{error}</div>}

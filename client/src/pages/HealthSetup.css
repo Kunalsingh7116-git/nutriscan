@@ -1,0 +1,88 @@
+.app-layout .page.setup-page { max-width: 650px; }
+.setup-page .setup-panel { padding: clamp(15px,4vw,26px); position: relative; border-radius: 28px; }
+.setup-panel fieldset { padding: 0; border: 0; min-width: 0; margin: 0; }
+.setup-panel h2 { font-size: clamp(18px,4.9vw,23px); letter-spacing: -.035em; }
+.setup-progress { background: #e4f2f8; border-radius: 99px; height: 8px; overflow: hidden; margin: 0 0 20px; }
+.setup-progress > div { background: linear-gradient(95deg,#39beef,#20b481); height: 100%; border-radius: 99px; transform-origin: left; }
+.setup-tip { color: #526c67; font-size: 13px; line-height: 1.5; margin-top: 6px; }
+.setup-tip a { color: #105e45; font-weight: 700; }
+.choice-matrix { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; margin: 15px 0; }
+.health-choice {
+  --wash: #e5f8ef; --tint: #9adbb9;
+  position: relative; min-width: 0; min-height: 62px; padding: 10px 12px 10px 9px; background: var(--wash);
+  border: 2px solid transparent; border-radius: 20px; color: #173f3b; cursor: pointer;
+  display: flex; gap: 9px; text-align: left; align-items: center; font: 750 14px/1.3 var(--heading); overflow-wrap:anywhere;
+}
+.health-choice:nth-child(4n+1) { --wash: #fff0f5; --tint: #f798b8; }
+.health-choice:nth-child(4n+2) { --wash: #e9f5ff; --tint: #68c4ef; }
+.health-choice:nth-child(4n+3) { --wash: #efeaff; --tint: #b69aef; }
+.health-choice:nth-child(5n) { --wash: #fff3d9; --tint: #f2bf4e; }
+@media (hover:hover) { .health-choice:hover { border-color: var(--tint); } }
+.choice-art { color: #118067; }
+.health-choice:nth-child(4n+1) .choice-art { color: #d44877; }
+.health-choice:nth-child(4n+2) .choice-art { color: #1486c6; }
+.health-choice:nth-child(4n+3) .choice-art { color: #8055c6; }
+.health-choice:nth-child(5n) .choice-art { color: #b9710b; }
+.health-choice[aria-pressed=true] { border-color: #148567; box-shadow: 0 3px 8px #19876919; }
+.health-choice i { position: absolute; top: -5px; right: -4px; width: 22px; height: 22px; display: grid; place-items: center; color: white; border: 2px solid white; border-radius: 50%; background: #117c60; }
+.choice-art { font-size: 22px; border-radius: 48%; background: #ffffffcc; flex: none; width: 37px; height: 37px; display: grid; place-items: center; box-shadow: 0 3px 5px #263c5510; }
+.activity-matrix { grid-template-columns: repeat(3,minmax(0,1fr)); margin-bottom: 23px; }
+.activity-matrix .health-choice { flex-direction: column; gap: 6px; padding: 14px 5px; text-align: center; }
+.health-choice small { display: block; font: 500 12px/1.2 var(--body, sans-serif); color: #546765; margin-top: 5px; }
+.allergy-details { margin-top: 6px; font-size: 14px; }
+.allergy-details summary { cursor: pointer; padding-block: 10px; font-weight: 700; }
+.allergy-details form, .allergy-pills { display: flex; gap: 7px; margin: 8px 0 12px; min-width: 0; }
+.allergy-details input { min-width: 0; }
+.allergy-pills { flex-wrap: wrap; }
+.allergy-pills button { cursor: pointer; padding: 9px 12px; background: #eff5fa; color: #24453d; border-radius: 99px; border: 0; font-size: 13px; font-weight: 650; overflow-wrap: anywhere; }
+.allergy-pills [aria-pressed=true] { color: white; background: #156d56; }
+.health-ruler { margin-top: 14px; border-radius: 18px; padding: 8px 13px; background:#f0f8fc; }
+.health-ruler:nth-of-type(even) { background: #edf9f2; }
+.ruler-label, .ruler-track, .ruler-label span, .setup-actions { display:flex; align-items:center; gap: 8px; justify-content:space-between; }
+.ruler-label { font-size: 14px; min-height: 28px; }
+.ruler-label span { color: #11614b; font: 800 18px var(--heading); font-variant-numeric:tabular-nums; gap: 4px; }
+.ruler-label small { font-size: 12px; }
+.health-ruler button { background: none; display: grid; place-items:center; color:#11614b; border:none; cursor:pointer; padding: 4px; }
+.health-ruler .ruler-suggestion { font-size: 13px; font-weight: 750; text-decoration: underline; text-underline-offset: 3px; }
+.ruler-track button { border-radius: 50%; background: white; width: 36px; height: 36px; flex: none; box-shadow: 0 2px 7px #12573d14; }
+.ruler-track input {
+  min-width: 0; width:100%; height: 44px; border-radius: 10px; cursor:pointer; accent-color: #137861; appearance: none;
+  background: linear-gradient(to right,#27b596 var(--position),#c9dfe2 var(--position)) center/100% 5px no-repeat,
+    repeating-linear-gradient(90deg,#94babd 0 1px, transparent 1px 10px) center/100% 15px no-repeat;
+}
+.ruler-track input::-webkit-slider-thumb { appearance:none; width: 25px; height: 25px; border: 4px solid white; border-radius:50%; background:#139f80; box-shadow:0 2px 8px #16796f52; }
+.ruler-track input::-moz-range-thumb { width: 18px; height: 18px; border: 4px solid white; border-radius:50%; background:#139f80; box-shadow:0 2px 8px #16796f52; }
+.health-summary { padding: 15px; background: linear-gradient(125deg,#def6ff,#deffec); border-radius: 21px; text-align: center; }
+.health-summary h2 { font-size: 16px; position:relative; }
+.health-summary > strong { display:block; font: 800 36px/1.4 var(--heading); letter-spacing:-.04em; margin: 6px auto; }
+.health-summary small { font-size: 15px; }
+.setup-bowl { display: block; margin: 0 auto 4px; width: 54px; rotate: -8deg; filter: drop-shadow(0 4px 4px #18525726); }
+.setup-bowl svg { width: 100%; overflow: visible; }
+.health-summary > div { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 6px; }
+.health-summary > div > span { border-radius: 17px; background: #fff; font-size:12px; font-weight:650; padding: 11px 2px; text-transform: capitalize; }
+.health-summary b { display:block; text-transform:none; margin-bottom: 2px; font: 800 clamp(15px,4vw,20px) var(--heading); }
+.plan-protein { color:#13735a; }
+.plan-carbs { color:#6d45a5; }
+.plan-fat { color:#975514; }
+.estimate-choice { margin-top: 20px; border-top: 1px solid #e1ece9; padding-top: 15px; }
+.summary-details { text-align:center; margin-block:12px 18px; }
+.setup-page .tab-pills button { flex: 1; padding-inline: 7px; }
+.setup-actions { margin-top: 16px; }
+.setup-actions .btn { min-height:48px; padding-inline:14px; }
+.setup-actions .btn-primary { flex:1; }
+.setup-panel .alert-error { margin-top: 12px; }
+@media(max-width:480px) {
+  .health-choice { gap: 7px; padding: 9px 8px; font-size: 12px; border-radius: 17px; }
+  .choice-matrix { gap: 8px; }
+  .choice-art { width: 30px; height:30px; font-size:18px; }
+  .activity-matrix .health-choice { font-size:12px; }
+  .health-choice small { font-size:11px; }
+  .setup-actions .btn { font-size: 13px; }
+}
+@media(max-width:360px) {
+  .setup-page .tab-pills button { font-size: 12px; }
+  .setup-page .health-choice { padding-inline: 5px; }
+  .health-ruler { padding-inline: 9px; }
+  .setup-page .health-choice { font-size:11.5px; }
+  .setup-actions .btn { padding-inline:10px; }
+}

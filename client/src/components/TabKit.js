@@ -1,4 +1,6 @@
-import { memo, useEffect, useId, useState } from 'react';
+import { memo, useEffect, useId, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { ArrowLeft } from 'lucide-react';
 import { motion } from 'motion/react';
 import { Sky, FoodSticker } from './ProfileSky';
 import StoredMealPhoto from './StoredMealPhoto';
@@ -7,6 +9,7 @@ import useReducedMotion from '../hooks/useReducedMotion';
 import { dateKey } from '../utils/mealDate';
 import './TabKit.css';
 
+export { FoodSticker };
 export const spring = { type: 'spring', stiffness: 390, damping: 28, mass: .8 };
 export const number = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 });
 export const whole = new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 });
@@ -35,21 +38,36 @@ export const Tech = memo(function Tech({ children, counter = false }) {
   if (!canDraw) return <span>{text}</span>;
   return <span className="tab-tech">
     <span className="tech-label">{text}</span>
-    <TechText text={text} fontWeight={800} fontSize={64} letterSpacing={-.04} selection={false} labels={false}
+    <TechText key={text} text={text} fontWeight={800} fontSize={64} letterSpacing={-.04} selection={false} labels={false}
       specks={0} reach={counter ? 24 : 48} strokeWidth={1} dashLength={3} dashGap={1.5} draggable={false}
       intro={counter ? 'assemble' : 'type'} introDuration={counter ? .42 : .58} sweep={false} bounce={.18} />
   </span>;
 });
 
-export function SkyHeader({ title, eyebrow, badge, children }) {
+function SkyTitle({ title }) {
+  // Let long titles wrap at a phrase boundary instead of shrinking an entire canvas to phone width.
+  const split = typeof title === 'string' && title.length > 16 ? title.indexOf(' ', Math.floor(title.length / 2) - 2) : -1;
+  if (split < 0) return <Tech>{title}</Tech>;
+  return <><Tech>{title.slice(0, split)}</Tech>{' '}<Tech>{title.slice(split + 1)}</Tech></>;
+}
+
+export function SkyHeader({ title, eyebrow, badge, children, headingRef }) {
   return <Sky className="tab-sky">
     <div className="tab-intro">
       {eyebrow && <p><Tech>{eyebrow}</Tech></p>}
-      <h1><Tech>{title}</Tech></h1>
+      <h1 ref={headingRef} tabIndex={headingRef ? -1 : undefined} data-focus-target={headingRef ? true : undefined}><SkyTitle title={title} /></h1>
       {badge && <div className="sky-badge">{badge}</div>}
     </div>
     {children}
   </Sky>;
+}
+
+export function BackHeader({ title, back, backLabel }) {
+  const ref = useRef(null);
+  useEffect(() => { ref.current?.focus({ preventScroll: true }); }, []);
+  return <SkyHeader title={title} headingRef={ref} badge={
+    <Link className="cloud-back" to={back} aria-label={backLabel}><ArrowLeft size={14} />Back</Link>
+  } />;
 }
 
 export function PillRow({ label, options, value, onChange, className = '' }) {

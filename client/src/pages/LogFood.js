@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
+import { BackHeader } from '../components/TabKit';
 import api from '../utils/api';
 import { useAuth } from '../context/AuthContext';
 import { getAll } from '../utils/paginatedApi';
@@ -65,18 +66,13 @@ export default function LogFood() {
   const f = (k, v) => setForm(p => ({ ...p, [k]: v }));
 
   return (
-    <div className="page manual-page">
-      <Link className="inline-link back-link" to={`/log-food?date=${form.date}`}>Back to Food Log</Link>
-      <div className="page-header">
-        <span className="page-eyebrow">THE EVERYDAY ESSENTIALS</span><h1>Log from food library</h1>
-        <p>Choose a product and the number of servings.</p>
-      </div>
-
+    <div className="page manual-page sky-tab">
+      <BackHeader title="Log a product" back={`/log-food?date=${form.date}`} backLabel="Back to Food Log" />
       <div className="manual-log-grid">
         {/* Log form */}
         <div>
           <div className="card" style={{ marginBottom: 16 }}>
-            <h3 style={{ fontSize: '0.9rem', fontWeight: 800, marginBottom: 16, color: 'var(--text-dim)' }}>LOG A PRODUCT</h3>
+            <h3 style={{ fontSize: '0.9rem', fontWeight: 800, marginBottom: 16, color: 'var(--text-dim)' }}>Choose a product</h3>
             {success && <div className="alert-box alert-success">{success}</div>}
             {error && <div className="alert-box alert-error">{error}</div>}
             {catalogStatus === 'loading' && <p role="status">Loading food products…</p>}

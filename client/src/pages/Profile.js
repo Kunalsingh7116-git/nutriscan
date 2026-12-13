@@ -8,6 +8,7 @@ import api from '../utils/api';
 import { dateKey } from '../utils/mealDate';
 import { healthFields, lifestyles, useHealthProfile } from '../utils/healthProfile';
 import { preloadRoute } from '../utils/routeLoaders';
+import { Tech } from '../components/TabKit';
 import ProfileSky from '../components/ProfileSky';
 import StoredMealPhoto from '../components/StoredMealPhoto';
 import ShinyText from '../components/ui/ShinyText';
@@ -15,10 +16,13 @@ import { motion } from 'motion/react';
 import './Profile.css';
 import './ProfileStory.css';
 
-const references = [
-  ['Calories', '2,000 kcal'], ['Protein', '50 g'], ['Carbs', '275 g'],
-  ['Fat', '65 g'], ['Sugar', '50 g'], ['Sodium', '2,300 mg'],
-];
+function dailyTargets(user) {
+  const macros = user.macroGoals || { protein: 50, carbs: 275, fat: 65 };
+  return [
+    ['Calories', number.format(user.calorieGoal || 2000) + ' kcal'], ['Protein', macros.protein + ' g'],
+    ['Carbs', macros.carbs + ' g'], ['Fat', macros.fat + ' g'], ['Sugar', '50 g'], ['Sodium', '2,300 mg'],
+  ];
+}
 const measurements = [
   { name: 'Weight', field: 'weight', unit: 'kg', Icon: Weight },
   { name: 'Height', field: 'height', unit: 'cm', Icon: Ruler },
@@ -91,7 +95,7 @@ function MealMemories({ summary }) {
   </section>;
 }
 
-function ProfileStory({ user, summary, activity }) {
+function ProfileStory({ user, summary, activity, diet }) {
   const { logout } = useAuth();
   const navigate = useNavigate();
   const [leaving, setLeaving] = useState(false);
@@ -109,7 +113,7 @@ function ProfileStory({ user, summary, activity }) {
   return <>
     <ProfileSky user={user} />
     <section className="story-bio" aria-label={user.isGuest ? 'Guest profile' : 'Your account'}>
-      <h1><ShinyText>{accountName(user)}</ShinyText></h1>
+      <h1><Tech>{accountName(user)}</Tech></h1>
       {!user.isGuest && user.email && <p className="story-email">{user.email}</p>}
       <dl className="story-stats">
         <div><dt>Day streak</dt><dd>{data ? number.format(data.streak) : '—'}</dd></div>
@@ -120,6 +124,7 @@ function ProfileStory({ user, summary, activity }) {
       <div className="story-tags">
         <span><UserRound size={13} />{user.isGuest ? 'Guest Mode' : 'Member'}</span>
         <span><Target size={13} />{number.format(goal)} kcal {user.calorieGoal ? 'goal' : 'reference'}</span>
+        {diet && <span>{diet}</span>}
         {activity && <span><Activity size={13} />{activity.label} activity</span>}
       </div>
       <div className="story-actions">
@@ -142,11 +147,11 @@ export default function Profile() {
   const summary = useMealSummary(user.user_id);
   useEffect(() => {
     preloadRoute(editPath);
+    preloadRoute('/profile/health');
     if (!user.isGuest) preloadRoute(settingsPath);
   }, [user.isGuest]);
   return <div className="page profile-page account-surface profile-story">
-    {user.isGuest ? <ProfileStory user={user} summary={summary} />
-      : <AccountProfile user={user} summary={summary} />}
+    <AccountProfile user={user} summary={summary} />
   </div>;
 }
 
@@ -157,7 +162,7 @@ function AccountProfile({ user, summary }) {
   const intake = summary.data;
   return (
     <>
-      <ProfileStory user={user} summary={summary} activity={activity} />
+      <ProfileStory user={user} summary={summary} activity={activity} diet={profile?.diet_preference} />
       <section className="card profile-card profile-nutrition" aria-labelledby="profile-nutrition-title">
         <div className="profile-card-heading">
           <span className="profile-icon"><Activity size={20} aria-hidden="true" /></span>
@@ -179,6 +184,7 @@ function AccountProfile({ user, summary }) {
             <div className="profile-card-heading">
               <span className="profile-icon"><HeartPulse size={20} aria-hidden="true" /></span>
               <div><h2 id="measurements-title"><ShinyText>Health overview</ShinyText></h2>{activity && <p>{activity.label} activity</p>}</div>
+              {profile && <Link className="profile-card-link" to="/profile/health" aria-label="Edit health profile"><Pencil size={18} /></Link>}
             </div>
             {profile ? <dl className="profile-measurements">
               {measurements.map(({ name, field, unit, Icon }) => <div key={field}>
@@ -187,7 +193,7 @@ function AccountProfile({ user, summary }) {
               </div>)}
             </dl> : <div className="profile-empty">
               <p>Add your height, weight, and activity level to see them here.</p>
-              <Link to={editPath} state={{ section: 'health' }} className="btn btn-primary" viewTransition={!reduced}>Set up health profile</Link>
+              <Link to="/profile/health" className="btn btn-primary" viewTransition={!reduced}>Set up health profile</Link>
             </div>}
           </section>
           <section className="card profile-card" aria-labelledby="health-details-title">
@@ -196,6 +202,8 @@ function AccountProfile({ user, summary }) {
               <div><h2 id="health-details-title"><ShinyText>Health details</ShinyText></h2></div>
             </div>
             <dl className="profile-details">
+              {profile?.target_weight != null && <div><dt>Target weight</dt><dd>{profile.target_weight} kg</dd></div>}
+              {!!profile?.wellness_goals?.length && <div><dt>Goals</dt><dd>{profile.wellness_goals.join(', ')}</dd></div>}
               {healthFields.map(([field, label]) => <div key={field}>
                 <dt>{label}</dt>
                 <dd>{profile?.[field]?.length ? <ul>{profile[field].map((entry, index) => <li key={index}>{entry}</li>)}</ul> : 'None added'}</dd>
@@ -205,14 +213,14 @@ function AccountProfile({ user, summary }) {
         </div>}
 
       <details className="card profile-references">
-        <summary>Daily nutrition reference values <ChevronDown size={19} aria-hidden="true" /></summary>
-        <dl>{references.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+        <summary>{user.calorieGoal ? 'Daily targets and references' : 'Daily nutrition reference values'} <ChevronDown size={19} aria-hidden="true" /></summary>
+        <dl>{dailyTargets(user).map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
       </details>
-      <Link to={settingsPath} className="card profile-card profile-card-heading profile-account-link" viewTransition={!reduced}
+      {!user.isGuest && <Link to={settingsPath} className="card profile-card profile-card-heading profile-account-link" viewTransition={!reduced}
         onFocus={() => preloadRoute(settingsPath)} onPointerEnter={() => preloadRoute(settingsPath)}>
         <span className="profile-icon"><Settings size={20} aria-hidden="true" /></span>
         <div><h2><ShinyText>Account Settings</ShinyText></h2></div><ChevronRight size={19} aria-hidden="true" />
-      </Link>
+      </Link>}
     </>
   );
 }

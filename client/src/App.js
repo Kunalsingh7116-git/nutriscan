@@ -14,6 +14,7 @@ const LogFood = lazy(routeLoaders.manual);
 const PhotoLog = lazy(routeLoaders.photo);
 const Alerts = lazy(routeLoaders.alerts);
 const Profile = lazy(routeLoaders.profile);
+const HealthSetup = lazy(routeLoaders.health);
 const EditProfile = lazy(routeLoaders.editProfile);
 const AccountSettings = lazy(routeLoaders.accountSettings);
 
@@ -74,6 +75,7 @@ export default function App() {
             <Route path="log-food/manual" element={<LogFood />} />
             <Route path="alerts" element={<Alerts />} />
             <Route path="profile" element={<Profile />} />
+            <Route path="profile/health" element={<HealthSetup />} />
             <Route path="profile/edit" element={<EditProfile />} />
             <Route path="profile/account" element={<AccountRoute><AccountSettings /></AccountRoute>} />
           </Route>

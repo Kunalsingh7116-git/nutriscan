@@ -2,12 +2,13 @@ import { useEffect, useState } from 'react';
 import { Activity, Bell, ChevronRight, HeartPulse, LogOut, Shield, UserRound } from 'lucide-react';
 import { Link, useNavigate, useOutletContext } from 'react-router-dom';
 import DeleteAccountAction from '../components/DeleteAccountAction';
-import { accountName, ProfileAvatar, ProfilePageHeader } from '../components/ProfileIdentity';
+import { accountName, ProfileAvatar } from '../components/ProfileIdentity';
 import { useAuth } from '../context/AuthContext';
 import { useMotionPreference } from '../hooks/useReducedMotion';
 import { preloadRoute } from '../utils/routeLoaders';
 import api from '../utils/api';
 import { motion } from 'motion/react';
+import { BackHeader } from '../components/TabKit';
 import ShinyText from '../components/ui/ShinyText';
 import './Profile.css';
 import './AccountSettings.css';
@@ -59,8 +60,8 @@ export default function AccountSettings() {
   }
 
   return (
-    <div className="page account-settings account-surface">
-      <ProfilePageHeader title="Account Settings" back="/profile" backLabel="Back to Profile" />
+    <div className="page account-settings account-surface sky-tab sky-subpage">
+      <BackHeader title="Account Settings" back="/profile" backLabel="Back to Profile" />
       <section className="account-identity account-identity-compact" aria-label="Your account">
         <ProfileAvatar user={user} shared />
         <div><h2><ShinyText>{accountName(user)}</ShinyText></h2>{user?.email && <p>{user.email}</p>}</div>
@@ -70,7 +71,7 @@ export default function AccountSettings() {
         <h2 id="settings-profile"><ShinyText>Profile &amp; nutrition</ShinyText></h2>
         <div className="account-settings-list">
           <SettingLink Icon={UserRound} title="Personal information" to="/profile/edit" state={{ from: 'settings' }} shared />
-          <SettingLink Icon={HeartPulse} title="Health details" to="/profile/edit" state={{ from: 'settings', section: 'health' }} shared />
+          <SettingLink Icon={HeartPulse} title="Health details" to="/profile/health" state={{ from: 'settings' }} shared />
           <SettingLink Icon={Activity} title="Nutrition overview" to="/dashboard" />
           <SettingLink Icon={Bell} title="Nutrition alerts" to="/alerts" />
         </div>

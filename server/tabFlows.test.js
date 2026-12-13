@@ -2,6 +2,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { randomBytes, randomUUID } = require('node:crypto');
 const User = require('./models/User');
+const HealthProfile = require('./models/HealthProfile');
 const Consumption = require('./models/ConsumptionRecord');
 const Product = require('./models/FoodProduct');
 const Details = require('./models/NutritionDetails');
@@ -28,6 +29,44 @@ test('food log, hydration and reminder endpoints use the authenticated workspace
   const base = 'http://127.0.0.1:' + server.address().port + '/api';
   const headers = { Authorization: 'Bearer ' + sessionFor(owner), 'Content-Type': 'application/json' };
   const api = (method, path, body) => fetch(base + path, { method, headers, body: JSON.stringify(body) });
+
+  await t.test('guided setup validates the plan and writes only to the current user', async child => {
+    const profile = { height: 170, weight: 65, target_weight: 66, lifestyle_type: 'Moderate',
+      diet_preference: 'Jain', allergies: ['Milk'], medical_conditions: ['Thyroid'], wellness_goals: ['Muscle Gain'] };
+    const url = '/health-profiles/setup';
+    const payload = { profile, age: 25, calories: 2310 };
+    assert.equal((await fetch(base + url, { method: 'PUT' })).status, 401);
+    for (const invalid of [{ age: -1 }, { calories: '2100' }, { calories: -1 }, { profile: {} },
+      { profile: { ...profile, diet_preference: 'bogus' } }, { profile: { ...profile, target_weight: -2 } },
+      { profile: { ...profile, wellness_goals: ['Just Staying Fit', 'Muscle Gain'] } }]) {
+      assert.equal((await api('PUT', url, { ...payload, ...invalid })).status, 400);
+    }
+    let written;
+    child.mock.method(HealthProfile, 'findOneAndUpdate', async (filter, update, options) => {
+      assert.deepEqual(filter, { user_id });
+      assert.equal(options.upsert, true);
+      assert.equal(options.runValidators, true);
+      assert.deepEqual(update.$set, profile);
+      return new HealthProfile({ ...update.$set, user_id });
+    });
+    child.mock.method(User, 'findOneAndUpdate', (filter, update) => {
+      assert.deepEqual(filter, { user_id, deletingAt: null });
+      written = update.$set;
+      return { select: () => ({ ...owner, ...written, password: 'redacted' }) };
+    });
+    const response = await api('PUT', url, { ...payload, user_id: 'other', profile: { ...profile, user_id: 'other' } });
+    assert.equal(response.status, 200);
+    const result = await response.json();
+    assert.equal(result.profile.target_weight, 66);
+    assert.deepEqual(result.profile.allergies, ['Milk']);
+    assert.equal(result.user.password, undefined);
+    assert.equal(result.user.age, 25);
+    assert.deepEqual(result.user.macroGoals, { protein: 116, carbs: 289, fat: 77 });
+    assert.deepEqual(written, { profileAge: 25, calorieGoal: 2310, macroPlan: true });
+    const cleared = await api('PUT', url, { profile, calories: null });
+    assert.equal((await cleared.json()).user.macroGoals, null);
+    assert.deepEqual(written, { calorieGoal: null, macroPlan: false });
+  });
 
   await t.test('water changes preserve nutrients and reject invalid writes', async () => {
     assert.equal((await fetch(base + '/daily-intake/water', { method: 'PUT' })).status, 401);

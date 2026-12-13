@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import api from '../utils/api';
-import Brand from '../components/Brand';
 import AuthExperience from '../components/AuthExperience';
 import GoogleSignIn from '../components/GoogleSignIn';
 import SmoothButton from '../components/ui/SmoothButton';
@@ -44,12 +43,9 @@ export default function Register() {
   const f = (field, val) => setForm(p => ({ ...p, [field]: val }));
 
   return (
-    <AuthExperience>
+    <AuthExperience title={codeSent ? 'Check your email' : 'Create your account'}
+      action={<Link className="cloud-back" to={upgrade ? '/profile' : '/login'}>Back</Link>}>
       <div className="auth-card">
-        <div className="auth-logo">
-          <Brand />
-          <h1>Create your account</h1>
-        </div>
         {error && <div className="alert-box alert-error" role="alert">{error}
           {emailUnavailable && <> <a href="/about#contact">Contact support</a> if the problem continues.</>}
         </div>}

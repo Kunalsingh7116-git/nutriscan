@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import { ArrowLeft, Camera, Check, ChevronDown, CircleHelp, ImagePlus, ScanLine } from 'lucide-react';
-import { SkyHeader } from '../components/TabKit';
+import { SkyHeader, Tech, FoodSticker } from '../components/TabKit';
 import MealTimeline from './MealTimeline';
 import MealCamera, { readMealPhoto } from '../components/MealCamera';
 import StoredMealPhoto from '../components/StoredMealPhoto';
@@ -315,7 +315,7 @@ function Scanner() {
 
   return (
     <div className="page photo-page sky-tab">
-      <SkyHeader title="Log Food" badge={logDate(params.get('date'))} />
+      <SkyHeader title={hasReview ? 'Your meal' : foodQuestion ? 'Quick check' : 'Scan Meal'} badge={new Date(logDate(params.get('date')) + 'T12:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })} />
       <div className="tab-head">
         <Link className="inline-link" to={'/log-food?date=' + logDate(params.get('date'))}><ArrowLeft size={16} /> Food Log</Link>
         <Link className="inline-link" to={'/log-food/manual?date=' + logDate(params.get('date'))}>Log manually</Link>
@@ -346,7 +346,7 @@ function Scanner() {
               event.preventDefault();
               if (!saving && saveChoice === null) { setError(''); setStage('review'); }
             }}>
-            <h2 tabIndex={-1} data-focus-target id="library-sheet-title">Save this food to your library?</h2>
+            <h2 tabIndex={-1} data-focus-target id="library-sheet-title"><span className="sheet-sticker"><FoodSticker name="bowl" /></span><Tech>Save this food to your library?</Tech></h2>
             <p id="library-sheet-description">Keep the photo and these nutrition estimates so you can log it again.</p>
             {error && <p className="alert-box alert-error" role="alert">{error}</p>}
             <div className="scan-actions">
@@ -394,10 +394,10 @@ function Scanner() {
             {savedFood ? <StoredMealPhoto id={savedFood.photo_id} className="meal-photo" alt={savedFood.title} />
               : <img className="meal-photo" src={photo} alt={example ? 'Example chicken and quinoa bowl' : 'Your selected meal'} />}
             <div className="review-label">{example ? 'Example scan' : savedFood ? 'From your Food Library' : 'Review your scan'}</div>
-            <h2 tabIndex={-1} data-focus-target ref={stage === 'review' ? heading : null}>{title}</h2>
+            <h2 tabIndex={-1} data-focus-target ref={stage === 'review' ? heading : null}><Tech>{title}</Tech></h2>
             <p>Estimated nutrition. Tap a food to change its portion or remove it.</p>
             <div className="review-totals">
-              {summary.map(([key, label, unit]) => <div key={key}><span>{label}</span><strong>{totals[key]}<small> {unit}</small></strong></div>)}
+              {summary.map(([key, label, unit]) => <div key={key}><span>{label}</span><strong><Tech counter>{totals[key]}</Tech><small> {unit}</small></strong></div>)}
             </div>
             <details className="review-food">
               <summary><span>More nutrition details</span><ChevronDown size={17} /></summary>

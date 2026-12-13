@@ -126,8 +126,7 @@ export default function Layout() {
         <header className="workspace-header">
           <div className="app-bar">
             <Link className="brand-link" to="/dashboard"><Brand /></Link>
-            <div className="workspace-breadcrumb"><span>My workspace</span><ChevronRight size={14} aria-hidden="true" /><strong>{pathname === '/profile/account' ? 'Account Settings' : pathname === '/profile/edit' ? 'Edit profile' : navItems[activeTab].label}</strong></div>
-            <div className="workspace-actions">{user?.isGuest && <Link className="tag tag-green" to="/profile">Guest</Link>}<Link className="icon-button" to="/alerts" aria-label={unreadCount ? `Alerts, ${unreadCount} unread` : 'Alerts'}><Bell size={19} aria-hidden="true" /></Link></div>
+            <div className="workspace-actions">{user?.isGuest && <Link className="tag tag-green" to="/profile">Guest</Link>}<Link className="icon-button" to="/alerts" aria-label={unreadCount ? `Alerts, ${unreadCount} unread` : 'Alerts'}><Bell size={19} aria-hidden="true" />{unreadCount > 0 && <span className="cloud-unread" aria-hidden="true" />}</Link></div>
           </div>
         </header>
         <main id="page-content" tabIndex={-1} data-focus-target key={pathname} className="route-scene"><Suspense fallback={<RouteLoading />}><Outlet context={{ showBadges, toggleBadges }} /></Suspense></main>

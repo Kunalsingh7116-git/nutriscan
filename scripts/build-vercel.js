@@ -13,7 +13,7 @@ execSync('npm run build', {
 if (process.env.VERCEL_ENV === 'preview' && process.env.VERCEL_GIT_COMMIT_MESSAGE?.includes('[check-ui]')) {
   execSync('npm install --prefix /tmp/ns-ui --no-audit --no-fund --ignore-scripts @sparticuz/chromium@133.0.0 playwright-core@1.50.1', { stdio: 'inherit' });
   execSync('node scripts/check-profile.cjs', { stdio: 'inherit', env: { ...process.env, NODE_PATH: '/tmp/ns-ui/node_modules' } });
-  execSync('npm --prefix client test -- --watchAll=false --runInBand Alerts.test.js libraryFoods.test.js Layout.test.js useReducedMotion.test.js', {
+  execSync('npm --prefix client test -- --watchAll=false --runInBand', {
     stdio: 'inherit', env: { ...process.env, CI: 'true' },
   });
 }
