@@ -31,9 +31,32 @@ function requestCode(purpose) {
     const email = emailIdentity(req);
     if (!email) return res.status(400).json({ message: 'Enter a valid email address.' });
     res.set('Cache-Control', 'no-store');
+    if (purpose === 'reset') {
+      // Keep this lookup behind sendLimit. A password takes precedence for linked accounts.
+      let account;
+      try {
+        account = await User.findOne({ email, isGuest: { $ne: true }, deletingAt: null })
+          .select('password google_sub -_id').lean();
+      } catch {
+        event('password_reset.lookup_failed');
+        return res.status(503).json({ message: 'We couldn’t check your account. Please try again shortly.' });
+      }
+      if (!account?.password) {
+        if (account?.google_sub) return res.status(400).json({
+          code: 'GOOGLE_SIGN_IN',
+          message: 'This account uses Google Sign-In. Go back to sign-in and choose “Continue with Google”.',
+        });
+        return res.status(400).json({
+          code: 'ACCOUNT_NOT_FOUND',
+          message: 'No NutriScan account was found for this email. Check the address or register.',
+        });
+      }
+    }
     if (!challenge.available()) {
       event('account_email.unconfigured');
-      return res.status(503).json(emailUnavailable);
+      return res.status(503).json({
+        ...emailUnavailable, message: 'Email delivery isn’t set up yet.',
+      });
     }
     try {
       await challenge.send(purpose, email);
@@ -41,7 +64,7 @@ function requestCode(purpose) {
       event('account_email.failed');
       return res.status(503).json(emailUnavailable);
     }
-    return res.status(202).json({ message: codeMessage });
+    return res.status(202).json({ message: purpose === 'reset' ? 'Recovery code sent.' : codeMessage });
   };
 }
 

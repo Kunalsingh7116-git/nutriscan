@@ -17,7 +17,8 @@
   color: var(--text);
 }
 
-.login-experience[data-theme="dark"] {
+@media (prefers-color-scheme: dark) {
+  .login-experience {
   color-scheme: dark;
   --login-bg: #121d17;
   --login-glow: #22392a;
@@ -40,6 +41,7 @@
   --login-error-bg: #42282d;
   --login-error-border: #925b64;
   --login-success-bg: #233d2c;
+  }
 }
 
 /* Keep the existing light gradient while allowing its fill to transition. */
@@ -94,45 +96,13 @@
 .login-experience .auth-card, .login-experience .form-input,
 .login-experience .btn, .login-experience a, .login-experience .brand,
 .login-experience .auth-logo p, .login-experience .form-label,
-.login-experience .form-input::placeholder, .login-theme-switch,
+.login-experience .form-input::placeholder,
 .login-experience .auth-register-prompt, .login-experience .auth-field-help {
   transition: color 180ms ease, background-color 180ms ease, border-color 180ms ease;
 }
 .login-experience, .login-experience .auth-experience-content::before,
 .login-experience .auth-card, .login-experience .form-input,
-.login-experience .btn, .login-theme-switch { transition-duration: 180ms, 300ms, 180ms; }
-
-.login-theme-switch {
-  position: absolute;
-  inset: 8px 10px auto auto;
-  display: flex;
-  align-items: center;
-  padding: 3px;
-  width: 52px;
-  height: 32px;
-  border: 1px solid var(--login-input-border);
-  border-radius: 999px;
-  color: var(--accent);
-  background-color: var(--surface2);
-  cursor: pointer;
-}
-.login-theme-switch:hover { border-color: var(--accent); }
-.login-theme-thumb {
-  display: grid;
-  place-items: center;
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  background-color: var(--surface);
-  transition: background-color 300ms ease;
-}
-.login-theme-switch[aria-checked="true"] .login-theme-thumb { transform: translateX(20px); }
-
-@media (max-width: 420px) {
-  .login-theme-switch { inset-block-start: 2px; inset-inline-end: 14px; height: 25px; }
-  .login-theme-thumb { width: 19px; height: 19px; }
-  .login-theme-switch[aria-checked="true"] .login-theme-thumb { transform: translateX(25px); }
-}
+.login-experience .btn { transition-duration: 180ms, 300ms, 180ms; }
 
 .login-password-field { position: relative; }
 .login-password-field .form-input { padding-inline-end: 46px; }
@@ -160,7 +130,9 @@
   font-size: .85rem;
 }
 .login-divider::before, .login-divider::after { content: ""; flex: 1; height: 1px; background-color: var(--border); }
-.login-guest-button { width: 100%; min-height: 47px; }
+.login-experience .login-guest-button { width: 100%; min-height: 47px; }
+.login-experience .login-guest-button + .google-sign-in { margin-top: 12px; }
+.login-experience .alert-box { overflow-wrap: anywhere; }
 .login-google-spinner { display: inline-block; width: 16px; height: 16px; margin-inline-end: 8px; vertical-align: middle; }
 .login-experience .smooth-button[aria-busy="true"] { opacity: 1; }
 .login-experience .smooth-button .spinner { border-color: currentColor; border-inline-end-color: transparent; }

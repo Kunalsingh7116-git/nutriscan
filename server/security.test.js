@@ -87,17 +87,21 @@ test('supported app security flows on a disposable local MongoDB replica set', {
   const missingCode = await request('/auth/register', 'POST', details);
   assert.equal(missingCode.status, 400);
   assert.equal(await User.countDocuments(), 0);
+  const missing = await request('/auth/password-reset/code', 'POST', { email });
+  assert.equal(missing.status, 400);
+  assert.equal(missing.json.code, 'ACCOUNT_NOT_FOUND');
+  assert.equal(codes.has(email), false);
+  assert.equal((await request('/auth/register/code', 'POST', { email })).status, 202);
+  const signup = await request('/auth/register', 'POST', { ...details, code: codes.get(email) });
+  assert.equal(signup.status, 201);
   delete process.env.ACCOUNT_EMAIL_FROM;
   const unconfigured = await request('/auth/password-reset/code', 'POST', { email });
   process.env.ACCOUNT_EMAIL_FROM = 'security@example.test';
   assert.equal(unconfigured.status, 503);
   assert.equal(unconfigured.json.code, 'ACCOUNT_EMAIL_UNAVAILABLE');
-  const providerFailure = await request('/auth/password-reset/code', 'POST', { email: 'delivery-error@example.test' });
+  const providerFailure = await request('/auth/register/code', 'POST', { email: 'delivery-error@example.test' });
   assert.equal(providerFailure.status, 503);
-  assert.deepEqual(providerFailure.json, unconfigured.json);
-  assert.equal((await request('/auth/register/code', 'POST', { email })).status, 202);
-  const signup = await request('/auth/register', 'POST', { ...details, code: codes.get(email) });
-  assert.equal(signup.status, 201);
+  assert.equal(providerFailure.json.code, 'ACCOUNT_EMAIL_UNAVAILABLE');
   assert.equal((await request('/auth/register', 'POST', { ...details, code: codes.get(email) })).status, 400);
   assert.equal((await request('/users/me', 'GET', undefined, signup.json.token)).json.requires_password, true);
   assert.equal((await request('/users/me', 'GET', undefined, signup.json.token)).json.password, undefined);
@@ -192,6 +196,9 @@ test('supported app security flows on a disposable local MongoDB replica set', {
   assert.equal(googleClaim.json.user.user_id, secondGuest.json.user.user_id);
   assert.equal(googleClaim.json.user.displayName, 'Separate Device');
   assert.equal(googleClaim.json.user.isGuest, undefined);
+  const social = await request('/auth/password-reset/code', 'POST', { email: googleClaim.json.user.email });
+  assert.equal(social.json.code, 'GOOGLE_SIGN_IN');
+  assert.equal(codes.has(googleClaim.json.user.email), false);
 
   const guestPhoto = await request('/meal-photos', 'POST', photo, guestToken);
   assert.equal(guestPhoto.status, 201);
