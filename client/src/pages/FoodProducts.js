@@ -225,7 +225,7 @@ export default function FoodProducts() {
       {filter !== 'Saved' && categories.length > 0 && <select aria-label="Product category" value={category} onChange={event => setCategory(event.target.value)}>
         <option value="">All categories</option>{categories.map(c => <option key={c}>{c}</option>)}
       </select>}
-      <button className="btn btn-outline" onClick={() => setShowCustomFood(true)}>Log a custom food</button>
+      <button className="btn btn-outline" aria-label="Log a custom food" onClick={() => setShowCustomFood(true)}>Custom food</button>
       {!user?.isGuest && <button className="btn btn-primary" onClick={() => setShowModal(true)}><Plus size={15} />Add product</button>}
     </div>
     <div className="tab-head">

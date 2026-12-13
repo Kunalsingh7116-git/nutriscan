@@ -96,6 +96,7 @@ export default function Dashboard() {
 
   const water = intake?.water_ml ?? 0;
   const calories = intake?.total_calories ?? 0;
+  const incompleteCarbs = meals.some(meal => meal.carbs_unknown);
   const selectedMetric = metrics.find(metric => metric.key === detail);
   const logLink = '/log-food?date=' + date;
   const scanLink = '/log-food?scan=1&date=' + date;
@@ -149,7 +150,7 @@ export default function Dashboard() {
             return <button type="button" key={key} className={'fuel-tile tap-card fuel-' + key}
               aria-expanded={detail === key} onClick={() => setDetail(detail === key ? null : key)}>
               <span className="fuel-label"><Icon size={16} />{name}{key === 'water' && <Plus size={15} />}</span>
-              <span className="fuel-total"><strong>{activeData ? <Tech counter key={value}>{number.format(value)}</Tech> : '—'}</strong> / {whole.format(goal)} {unit}</span>
+              <span className="fuel-total"><strong>{activeData ? <Tech counter key={value}>{key === 'carbs' && incompleteCarbs ? '≥' + number.format(value) : number.format(value)}</Tech> : '—'}</strong> / {whole.format(goal)} {unit}</span>
               <span className="fuel-rail"><motion.span initial={false} animate={{ scaleX: progress }}
                 transition={reduced ? { duration: 0 } : spring} /></span>
             </button>;
@@ -167,6 +168,7 @@ export default function Dashboard() {
           {waterError && <p role="alert">{waterError}</p>}
         </> : <>
           <strong>{selectedMetric.name} by meal</strong>
+          {detail === 'carbs' && incompleteCarbs && <p>Only recorded carbs are included in the total.</p>}
           {meals.length ? meals.map(meal => <div key={meal.record_id}><span>{meal.display_name}</span>
             <b>{detail === 'carbs' && meal.carbs_unknown ? 'Unknown' : number.format(meal.nutrients[detail]) + ' g'}</b></div>)
             : <p>No meals logged for this day.</p>}
@@ -190,7 +192,7 @@ export default function Dashboard() {
       <section className="card insights-card">
           <div className="section-heading"><div><h2>Calorie trend</h2><p>Daily intake over 7 days</p></div></div>
           <div className="weekly-chart" role="img" aria-label={activeData ? week.map(day => `${day.label} ${day.calories} kcal`).join(', ') : 'Calorie trend unavailable'}>
-<Suspense fallback={<ShimmerSkeleton className="weekly-chart" label="Loading calorie chart" />}><WeeklyChart week={week} date={date} /></Suspense>
+            <Suspense fallback={<ShimmerSkeleton className="weekly-chart" label="Loading calorie chart" />}><WeeklyChart week={week} date={date} /></Suspense>
           </div>
         </section>
     </div>

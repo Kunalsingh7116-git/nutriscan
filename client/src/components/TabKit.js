@@ -91,12 +91,12 @@ export function FoodArt({ id, name, category = '' }) {
   return <span className={'tab-art art-' + art}><FoodSticker name={art} /></span>;
 }
 
-export function NutrientPills({ values = {}, unknownCarbs, expanded = false }) {
-  const items = expanded
-    ? [['protein', 'Protein'], ['carbs', 'Carbs'], ['fat', 'Fat'], ['fiber', 'Fiber'], ['sugar', 'Sugar'], ['sodium', 'Sodium'], ['saturatedFat', 'Sat. fat']]
-    : [['protein', 'Protein'], ['carbs', 'Carbs'], ['fat', 'Fat']];
+const macros = [['protein', 'Protein'], ['carbs', 'Carbs'], ['fat', 'Fat']];
+const extras = [['fiber', 'Fiber'], ['sugar', 'Sugar'], ['sodium', 'Sodium'], ['saturatedFat', 'Sat. fat']];
+
+export function NutrientPills({ values = {}, unknownCarbs, extrasOnly = false }) {
   return <span className="food-pills">
-    {items.map(([key, label]) => Number.isFinite(values[key]) && !(key === 'carbs' && unknownCarbs) &&
+    {(extrasOnly ? extras : macros).map(([key, label]) => Number.isFinite(values[key]) && !(key === 'carbs' && unknownCarbs) &&
       <span key={key} className={'pill-' + key}>{label} {number.format(values[key])}{key === 'sodium' ? 'mg' : 'g'}</span>)}
   </span>;
 }

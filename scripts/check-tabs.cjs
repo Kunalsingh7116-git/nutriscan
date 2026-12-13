@@ -58,18 +58,18 @@ module.exports = async function checkTabs(page, origin) {
       await page.waitForTimeout(width === 390 ? 1050 : 90);
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
       console.log('Layout', name, width, 'overflow', overflow);
-      if (width === 390 && process.env.VERCEL_GIT_COMMIT_MESSAGE?.includes('[visual-check]')) {
-        const data = (await page.screenshot({ type: 'jpeg', quality: 62 })).toString('base64');
-        for (let i = 0; i < data.length; i += 1800) console.log('SAMPLE-' + name + '-' + i + ' ' + data.slice(i, i + 1800));
-      }
       assert.equal(overflow, 0, name + ' overflow at ' + width);
+      if (width === 390) {
+        const hidden = await page.locator('.tab-pills').evaluateAll(rows =>
+          rows.filter(row => row.scrollWidth > row.clientWidth + 1).map(row => row.getAttribute('aria-label')));
+        assert.deepEqual(hidden, [], 'All phone filters should fit');
+      }
     }
     await page.setViewportSize({ width, height: 840 });
     await page.emulateMedia({ reducedMotion: width === 390 ? 'no-preference' : 'reduce' });
     await page.goto(origin + '/dashboard');
     await page.waitForSelector('.reel-item');
     await page.waitForSelector('.session-pages[inert]', { state: 'detached' });
-    if (width === 390) await page.waitForTimeout(1400);
     await check('overview');
     if (width === 390) {
       await page.waitForSelector('.fuel-ring canvas');
@@ -98,6 +98,9 @@ module.exports = async function checkTabs(page, origin) {
       await page.locator('.log-summary').first().tap();
       await page.waitForSelector('.log-disclosure .pill-sodium');
       console.log('390px headless frame callback rate during filtering and expansion', await frames);
+      await page.locator('.log-summary').first().tap();
+      await page.waitForSelector('.log-disclosure', { state: 'detached' });
+      await page.locator('.log-summary').first().tap();
       await page.locator('.log-tools select').selectOption('Snacks');
       await page.waitForFunction(() => document.querySelectorAll('.log-summary').length === 1);
       await pill('Meal filters', 'All');
@@ -153,7 +156,7 @@ module.exports = async function checkTabs(page, origin) {
       await page.getByRole('heading', { name: 'High Sodium' }).waitFor();
       await page.getByRole('button', { name: 'Mark all as read' }).tap();
       await page.waitForSelector('.alert-action', { state: 'detached' });
-      console.log('PASS counter, water, scanner, dates, filters, macros, meal type, search, Quick Add, reminders and read actions');
+      console.log('PASS counter, water, scanner, dates, filters, macros, meal type, search, Quick Add, reminders, swipe and read actions');
     }
   }
 };

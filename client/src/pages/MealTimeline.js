@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, LayoutGroup, motion } from 'motion/react';
 import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Plus, Trash2, Utensils } from 'lucide-react';
 import api from '../utils/api';
 import { dateKey, logDate, mealTime } from '../utils/mealDate';
@@ -76,22 +76,25 @@ function MealCard({ item, active, onChange, onRemove }) {
     } catch { setError('Couldn’t update this meal. Try again.'); }
     finally { setBusy(false); }
   }
-  return <li className="tab-card tap-card log-entry" ref={card}>
+  return <motion.li className="tab-card tap-card log-entry" ref={card}
+    layout={reduced ? false : 'position'} transition={spring}>
     <button type="button" className="log-summary" aria-expanded={open} onClick={() => setOpen(!open)}>
       <span className="log-thumb"><FoodArt id={item.photo_id} name={item.display_name} /></span>
       <span className="log-copy">
         <span className="log-stamp">{mealType(item)} · <time dateTime={item.date + 'T' + item.time}>{mealTime(item.date, item.time)}</time></span>
         <strong>{item.display_name}</strong>
         <span className="log-energy">{whole.format(n.calories)} kcal {n.protein >= 15 && <span className="tab-chip chip-green">High Protein</span>}</span>
-        {!open && <NutrientPills values={n} unknownCarbs={item.carbs_unknown} />}
+        <NutrientPills values={n} unknownCarbs={item.carbs_unknown} />
       </span>
       <motion.span animate={{ rotate: open ? 180 : 0 }} transition={reduced ? { duration: 0 } : spring}><ChevronDown size={18} /></motion.span>
     </button>
-    <AnimatePresence initial={false}>
-      {open && <motion.div className="log-disclosure" initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }}
-        exit={{ height: 0, opacity: 0 }} transition={reduced ? { duration: 0 } : { ...spring, damping: 34 }}>
+    <AnimatePresence initial={false} mode="popLayout">
+      {open && <motion.div className="log-disclosure" key="details"
+        initial={reduced ? false : { y: -8, scaleY: .92, opacity: 0 }}
+        animate={{ y: 0, scaleY: 1, opacity: 1 }} exit={{ y: -6, scaleY: .93, opacity: 0 }}
+        transition={reduced ? { duration: 0 } : { ...spring, opacity: { duration: .12 } }}>
         <div>
-          <NutrientPills expanded values={n} unknownCarbs={item.carbs_unknown} />
+          <NutrientPills extrasOnly values={n} />
           {item.carbs_unknown && <p className="tab-note">Carbs weren’t recorded for this product.</p>}
           {item.meal_items?.map((part, index) => <p className="log-part" key={index}>{part.name} · {part.grams} g <b>{whole.format(part.calories)} kcal</b></p>)}
           {item.product_id && <p className="tab-note">{item.quantity} serving{item.quantity === 1 ? '' : 's'}</p>}
@@ -105,7 +108,7 @@ function MealCard({ item, active, onChange, onRemove }) {
         </div>
       </motion.div>}
     </AnimatePresence>
-  </li>;
+  </motion.li>;
 }
 
 export default function MealTimeline() {
@@ -151,9 +154,9 @@ export default function MealTimeline() {
       </div> : !shown.length ? <div className="tab-card tab-empty">
         <Utensils size={26} /><strong>{filter === 'All' ? 'No meals logged yet' : 'No entries for ' + filter.toLowerCase()}</strong>
         <Link to={scan} className="inline-link">Take or upload a photo</Link>
-      </div> : <ul className="log-list">
+      </div> : <LayoutGroup><ul className="log-list">
         {shown.map(item => <MealCard key={item.record_id} item={item} active={item.record_id === params.get('entry')} onChange={change} onRemove={change} />)}
-      </ul>}
+      </ul></LayoutGroup>}
     <motion.div className="log-floating" initial={reduced ? false : { scale: .85, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}
       transition={spring} whileTap={reduced ? undefined : { scale: .93 }}>
       <Link className="btn btn-primary" to={scan}><Plus size={21} />Log Food</Link>

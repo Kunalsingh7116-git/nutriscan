@@ -71,7 +71,7 @@ export default function SavedFoods({ foods, onAdded }) {
             <strong className="pantry-kcal">{whole.format(n.calories)} kcal</strong>
             <NutrientPills values={n} />
             <details><summary>Nutrition details</summary>
-              <NutrientPills expanded values={n} />
+              <NutrientPills extrasOnly values={n} />
               {n.carbs == null && <p>Carbs not recorded</p>}
             </details>
           </>}
