@@ -3,10 +3,10 @@
 .fuel-day { background: #f0f6f2; border-radius: 99px; font-size: 13px; font-weight: 700; gap: 0; }
 .fuel-day button, .water-controls button { color: inherit; cursor: pointer; border: 0; border-radius: 99px; min-height: 40px; min-width: 36px; background: none; display: inline-flex; align-items: center; justify-content: center; }
 .fuel-grid { display: grid; align-items: center; grid-template-columns: minmax(185px, .82fr) 2fr; gap: 16px; }
-.fuel-ring { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; width: min(100%,216px); margin: auto; aspect-ratio: 1; }
+.fuel-ring { isolation: isolate; position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; width: min(100%,216px); margin: auto; aspect-ratio: 1; }
 .fuel-ring > svg:first-child { width: 100%; position: absolute; inset: 0; stroke-width: 12; fill: none; }
 .fuel-ring strong { font: 800 clamp(30px, 6vw, 40px)/1.1 var(--heading); letter-spacing: -.05em; max-width: 78%; }
-.fuel-ring > span { font-size: 13px; margin-top: 1px; font-weight: 650; }
+.fuel-ring > span:not(.ring-flame) { font-size: 13px; margin-top: 1px; font-weight: 650; }
 .fuel-ring small { color: #60776a; font-size: 11px; }
 .fuel-metrics { display: grid; gap: 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .fuel-protein { --wash: #e3f7ed; --tone: #185e4b; --bar: #28a475; }
@@ -47,7 +47,7 @@ html[data-motion=full] .sky-tab .reel-item { transition: rotate .35s var(--motio
 @media(max-width: 730px) {
   .overview-pair { grid-template-columns: 100%; }
   .fuel-grid { grid-template-columns: 1fr; gap: 14px; }
-  .fuel-ring { width: 164px; }
+  .fuel-ring { width: clamp(160px,44vw,188px); }
   .fuel-metrics { gap: 8px; }
   .fuel-tile { padding: 12px; gap: 6px; border-radius: 18px; }
   .fuel-total strong { font-size: 20px; }
@@ -57,8 +57,57 @@ html[data-motion=full] .sky-tab .reel-item { transition: rotate .35s var(--motio
   .fuel-card .tab-head { gap: 4px; }
   .fuel-card .tab-head h2 { font-size: 16px; }
   .fuel-day { font-size: 12px; }
-  .fuel-day span svg,.fuel-label svg:last-child:not(:first-child) { display: none; }
+  .fuel-day .fuel-today svg,.fuel-label svg:last-child:not(:first-child) { display: none; }
   .fuel-tile { padding: 10px 8px; }
   .fuel-total { font-size: 11px; }
   .fuel-total strong { font-size: 17px; }
+}
+
+.sky-overview .tab-sky { margin-bottom: -5px; }
+.main-content .sky-overview .tab-card.fuel-card {
+  position: relative;
+  background: radial-gradient(ellipse at 5% 0, #dcf4ff9c, transparent 40%),
+    radial-gradient(ellipse at 100% 10%, #defff0a1, transparent 31%), #ffffffed;
+  border-radius: 30px;
+  border: 1.5px solid white;
+  box-shadow: 0 12px 30px #15617f12, inset 0 1px 4px #ffffff, 0 1px 5px #1259710d;
+}
+.fuel-card .tab-head { margin-bottom: 7px; }
+.fuel-card h2 { display:flex; gap:6px; align-items:center; }
+.fuel-sprout, .ring-flame { display: block; width: 27px; rotate: -14deg; filter: drop-shadow(0 3px 3px #1a537627); }
+.fuel-sprout svg, .ring-flame svg { width: 100%; display: block; overflow: visible; }
+.ring-flame { width: 31px; rotate: 8deg; margin-bottom: 3px; }
+.fuel-card .fuel-day { background: #fff9; box-shadow: inset 0 0 0 1px #d7e9e8; }
+.fuel-day button:disabled:not(.fuel-today) { opacity: .4; cursor: default; }
+.fuel-day .fuel-today { font: inherit; gap: 5px; padding: 0 2px; opacity: 1; }
+.fuel-day .fuel-today:disabled { cursor: default; }
+.fuel-ring > svg:first-child { z-index: -1; stroke-width: 13; overflow: visible; }
+.fuel-ring > svg g:last-child { filter: drop-shadow(0 1px 4px #49aec56e); }
+.fuel-ring strong { overflow-wrap: anywhere; }
+.fuel-cell { position: relative; display: grid; min-width: 0; }
+.fuel-cell .fuel-tile { width: 100%; min-width:0; background: linear-gradient(125deg, var(--wash) 42%, #ffffff61), var(--wash); }
+.fuel-cell .fuel-rail span { background: linear-gradient(90deg,var(--bar),color-mix(in srgb,var(--bar),white 19%)); }
+.fuel-cell .fuel-label { line-height: 20px; }
+.fuel-water .fuel-label { padding-right: 19px; }
+.water-quick {
+  position: absolute; top: 0; right: 0; width: 44px; height: 44px; display: grid; place-items: center;
+  border: 0; color: #0e729d; border-radius: 50%; cursor:pointer; background:none;
+}
+.water-quick svg { background: white; border-radius: 50%; width: 25px; height: 25px; padding: 4px; box-shadow: 0 3px 9px #389ad136; }
+.water-splash { position: absolute; right: 1px; top: 0; pointer-events:none; padding: 5px 9px; background: #076395; color: white; border-radius: 100px; font: 800 12px var(--heading); }
+.fuel-card .fuel-scan { min-height: 51px; border-radius: 19px; box-shadow: 0 6px 14px #23856128; font: 800 16px var(--heading); }
+.sky-overview .save-notice { position: relative; margin: 10px auto; }
+@media(max-width: 390px) {
+  .fuel-card h2 { font-size: 16px; }
+  .fuel-sprout { width: 22px; }
+  .fuel-day .fuel-today svg { display: none; }
+  .fuel-card .tab-head { gap: 3px; }
+  .fuel-day button { min-width: 31px; }
+  .water-quick { right: -1px; }
+}
+@media(max-width: 360px) {
+  .fuel-sprout,.fuel-water .fuel-label svg { display: none; }
+  .fuel-water .fuel-label { font-size: 11px; }
+  .water-quick { top: -2px; }
+  .water-quick svg { width: 22px; height: 22px; }
 }

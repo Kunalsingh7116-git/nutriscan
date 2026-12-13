@@ -17,48 +17,6 @@
   color: var(--text);
 }
 
-@media (prefers-color-scheme: dark) {
-  .login-experience {
-    color-scheme: dark;
-    --login-bg: #121d17;
-    --login-glow: #22392a;
-    --surface: #1a2a21;
-    --surface2: #23382b;
-    --border: #415a4a;
-    --accent: #a1dcb8;
-    --danger: #ffb5bd;
-    --text: #ebf3ed;
-    --text-muted: #b3c8ba;
-    --text-dim: #d0e0d4;
-    --login-card-border: var(--border);
-    --login-input-border: #657f6e;
-    --login-label: var(--text-dim);
-    --login-outline-text: var(--text);
-    --login-outline-hover: var(--surface2);
-    --login-legal: var(--text-muted);
-    --login-primary-hover: #b8edcc;
-    --login-primary-text: #14291c;
-    --login-error-bg: #42282d;
-    --login-error-border: #925b64;
-    --login-success-bg: #233d2c;
-  }
-}
-
-/* Keep the existing light gradient while allowing its fill to transition. */
-.login-experience .auth-experience-content {
-  position: relative;
-  isolation: isolate;
-  background: none;
-}
-.login-experience .auth-experience-content::before {
-  position: absolute;
-  z-index: -1;
-  inset: 0;
-  background-color: var(--login-glow);
-  mask-image: radial-gradient(ellipse at 50% 25%, #000, transparent 65%);
-  pointer-events: none;
-  content: "";
-}
 .login-experience .auth-card {
   position: relative;
   border-color: var(--login-card-border);

@@ -3,13 +3,11 @@ import { ArrowLeft, Check, Eye, EyeOff } from 'lucide-react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import api from '../utils/api';
-import Brand from '../components/Brand';
 import AuthExperience from '../components/AuthExperience';
 import GoogleSignIn from '../components/GoogleSignIn';
 import SmoothButton from '../components/ui/SmoothButton';
 import { useMotionPreference } from '../hooks/useReducedMotion';
 import { LoginScrollControls } from '../components/LoginControls';
-import ShinyText from '../components/ui/ShinyText';
 import './Login.css';
 
 function fieldError(input) {
@@ -176,14 +174,14 @@ export default function Login() {
 
   return (
     <div ref={page} className="login-experience">
-      <AuthExperience>
+      <AuthExperience headingRef={title}
+        title={namingGuest ? 'What should we call you?' : resetStep === 2 ? 'Enter your recovery code' : resetStep === 1 ? 'Reset your password' : 'Welcome back'}
+        action={(resetStep > 0 || namingGuest) && <button type="button" className="cloud-back" aria-label="Back to sign-in" disabled={busy}
+          onClick={() => { if (namingGuest) setGuestName(null); changeStep(0); }}>
+          <ArrowLeft size={16} aria-hidden="true" />Back
+        </button>}>
         <div className="auth-card">
-          {(resetStep > 0 || namingGuest) && <button type="button" className="btn auth-flow-link auth-back" disabled={busy} onClick={() => { if (namingGuest) setGuestName(null); changeStep(0); }}>
-            <ArrowLeft size={16} aria-hidden="true" /> Back to sign-in
-          </button>}
           <div className="auth-logo">
-            <Brand />
-            <h1 ref={title} tabIndex={-1} data-focus-target><ShinyText key={namingGuest ? 'guest' : resetStep}>{namingGuest ? 'What should we call you?' : resetStep === 2 ? 'Enter your recovery code' : resetStep === 1 ? 'Reset your password' : 'Welcome back'}</ShinyText></h1>
             <p>{namingGuest ? 'Keep your browser’s site cookies to return to this guest profile.' : resetStep === 2 ? 'Check your inbox and spam folder for the 8-digit code.'
               : resetStep === 1 ? 'Enter the email you use for NutriScan.' : 'Log meals and track your nutrition with an account or as a guest.'}</p>
           </div>

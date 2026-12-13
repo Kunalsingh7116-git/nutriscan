@@ -11,7 +11,7 @@ async function check() {
   const root = path.join(__dirname, '../client/build');
   app.get('/_vercel/insights/script.js', (_, res) => res.type('js').send(''));
   app.use(express.static(root));
-  app.get(['/login', '/profile', '/profile/*', '/dashboard', '/log-food', '/log-food/*', '/food-products', '/alerts'], (_, res) => res.sendFile(path.join(root, 'index.html')));
+  app.get(['/login', '/register', '/profile', '/profile/*', '/dashboard', '/log-food', '/log-food/*', '/food-products', '/alerts'], (_, res) => res.sendFile(path.join(root, 'index.html')));
   const server = app.listen(0, '127.0.0.1');
   await new Promise(resolve => server.once('listening', resolve));
   const origin = 'http://127.0.0.1:' + server.address().port;
@@ -51,6 +51,10 @@ async function check() {
     await page.goto(origin + '/login');
     await page.waitForSelector('.login-guest-button');
     assert.equal(await page.locator('.login-theme-switch, #login-guest-help').count(), 0);
+    if (process.env.VERCEL_GIT_COMMIT_MESSAGE?.includes('[visual-check]')) {
+      const data = (await page.screenshot({ type: 'jpeg', quality: 60 })).toString('base64');
+      for (let i = 0; i < data.length; i += 1800) console.log('SAMPLE-auth-' + i + ' ' + data.slice(i, i + 1800));
+    }
     await page.locator('.auth-forgot').click();
     await page.fill('#login-email', 'sam@example.test');
     await page.locator('.auth-submit').click();
@@ -112,14 +116,17 @@ async function check() {
         await page.getByRole('switch', { name: 'Reduce motion' }).click();
         await page.waitForSelector('html[data-motion=reduced]');
         await page.getByRole('link', { name: 'Personal information' }).click();
-        await page.locator('.profile-options label').first().click();
-        assert.equal(await page.locator('.profile-options input').first().isChecked(), true);
+        await page.waitForSelector('.profile-editor');
+        await page.getByRole('link', { name: /Health profile/ }).click();
+        await page.getByRole('button', { name: /Muscle Gain/ }).click();
+        assert.equal(await page.getByRole('button', { name: /Muscle Gain/ }).getAttribute('aria-pressed'), 'true');
         await page.locator('.mobile-nav-item[href="/profile"]').tap();
         await page.waitForSelector('.story-bio');
         console.log('PASS badge setting, reduced motion, activity pills and dock');
       }
     }
     await require('./check-tabs.cjs')(page, origin);
+    await require('./check-setup.cjs')(page, origin);
     assert.deepEqual(errors, []);
     console.log('PASS guest and member profiles and all tabs, 4 viewports, no page errors');
   } finally {

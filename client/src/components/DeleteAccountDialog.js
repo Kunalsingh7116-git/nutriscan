@@ -6,6 +6,7 @@ import { useAuth } from '../context/AuthContext';
 import useReducedMotion from '../hooks/useReducedMotion';
 import api from '../utils/api';
 import { accountDate, accountName, ProfileAvatar } from './ProfileIdentity';
+import { Tech } from './TabKit';
 import './DeleteAccountDialog.css';
 
 const reasons = [
@@ -227,7 +228,7 @@ export default function DeleteAccountDialog({ onExited, origin }) {
               {confirming
                 ? <button className="icon-button" type="button" onClick={back} aria-label="Back to reason for leaving" disabled={deleting || !present}><ArrowLeft size={20} aria-hidden="true" /></button>
                 : <span className="delete-account-symbol"><Trash2 size={20} aria-hidden="true" /></span>}
-              <h2 id="delete-account-title" ref={title} tabIndex={-1} data-focus-target>{confirming ? summaryHeading : 'Why are you leaving?'}</h2>
+              <h2 id="delete-account-title" ref={title} tabIndex={-1} data-focus-target><Tech>{confirming ? summaryHeading : 'Why are you leaving?'}</Tech></h2>
             </header>
             {!confirming ? <fieldset className="delete-reason-fieldset" disabled={!present}>
               <legend>Reason for leaving <span>(optional)</span></legend>

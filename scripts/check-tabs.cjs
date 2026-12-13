@@ -56,6 +56,10 @@ module.exports = async function checkTabs(page, origin) {
     const pill = (label, name) => page.getByRole('group', { name: label }).getByRole('button', { name, exact: true }).tap();
     async function check(name) {
       await page.waitForTimeout(width === 390 ? 1050 : 90);
+      if (name === 'overview' && width === 390 && process.env.VERCEL_GIT_COMMIT_MESSAGE?.includes('[visual-check]')) {
+        const data = (await page.screenshot({ type: 'jpeg', quality: 60 })).toString('base64');
+        for (let i = 0; i < data.length; i += 1800) console.log('SAMPLE-overview-' + i + ' ' + data.slice(i, i + 1800));
+      }
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
       console.log('Layout', name, width, 'overflow', overflow);
       assert.equal(overflow, 0, name + ' overflow at ' + width);
@@ -74,9 +78,12 @@ module.exports = async function checkTabs(page, origin) {
     if (width === 390) {
       await page.waitForSelector('.fuel-ring canvas');
       await page.locator('.fuel-water').tap();
-      await page.getByRole('button', { name: 'Add 250 ml' }).tap();
+      await page.getByRole('button', { name: 'Add 250 ml', exact: true }).tap();
       await page.getByText('1,000 ml logged').waitFor();
       assert.equal(water, 1000);
+      await page.locator('.water-quick').tap();
+      await page.getByText('1,250 ml logged').waitFor();
+      assert.equal(water, 1250);
       await page.locator('.fuel-scan').tap();
       await page.waitForSelector('.log-scanner');
     }

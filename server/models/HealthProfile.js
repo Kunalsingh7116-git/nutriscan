@@ -7,6 +7,9 @@ const HealthProfileSchema = new mongoose.Schema({
   weight: { type: Number, min: 0.1 },
   height: { type: Number, min: 0.1 },
   lifestyle_type: { type: String, enum: ['Active', 'Sedentary', 'Moderate'] },
+  target_weight: { type: Number, min: 0.1, max: 700 },
+  diet_preference: { type: String, enum: ['Veg', 'Non-Veg', 'Eggetarian', 'Vegan', 'Jain'] },
+  wellness_goals: [{ type: String, enum: ['Weight Loss', 'Muscle Gain', 'Just Staying Fit'] }],
   medical_conditions: [String],
   allergies: [String],
 }, { timestamps: true });
