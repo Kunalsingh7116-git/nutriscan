@@ -111,3 +111,7 @@ html[data-motion=full] .sky-tab .reel-item { transition: rotate .35s var(--motio
   .water-quick { top: -2px; }
   .water-quick svg { width: 22px; height: 22px; }
 }
+
+button.fuel-ring { background: none; border: 0; color: inherit; border-radius: 50%; cursor: pointer; padding: 0; font: inherit; }
+.fuel-ring[aria-expanded=true] { background: #e9fbf580; }
+.metric-detail .inline-link { display:inline-flex; padding-block: 10px 2px; }

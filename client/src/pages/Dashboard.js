@@ -29,7 +29,7 @@ function daysEnding(date) {
 
 const MotionLink = motion.create(Link);
 
-function EnergyRing({ calories, goal, ready, personal }) {
+function EnergyRing({ calories, goal, ready, personal, expanded, onToggle }) {
   const reduced = useReducedMotion();
   const fraction = Math.min(1, calories / goal);
   const target = useMotionValue(reduced ? fraction : 0);
@@ -40,7 +40,9 @@ function EnergyRing({ calories, goal, ready, personal }) {
     target.set(fraction);
   }, [fraction, target, animated, reduced]);
   const over = calories > goal;
-  return <div className="fuel-ring" aria-label="Daily calories">
+  return <motion.button type="button" className="fuel-ring" aria-expanded={expanded} onClick={onToggle}
+    aria-label={ready ? whole.format(calories) + ' of ' + whole.format(goal) + ' daily calories, show breakdown' : 'Daily calories'}
+    whileTap={reduced ? undefined : { scale: .97 }} transition={spring}>
     <svg viewBox="0 0 180 180" aria-hidden="true">
       <defs>
         <linearGradient id="fuel-energy" x1="0" y1="0" x2="1" y2="1">
@@ -64,7 +66,7 @@ function EnergyRing({ calories, goal, ready, personal }) {
     <strong>{ready ? <Tech counter>{whole.format(calories)}</Tech> : '—'}</strong>
     <span>of {whole.format(goal)} kcal</span>
     <small>{ready && over ? whole.format(calories - goal) + ' kcal over' : personal ? 'Daily goal' : 'Daily reference'}</small>
-  </div>;
+  </motion.button>;
 }
 
 export default function Dashboard() {
@@ -127,7 +129,7 @@ export default function Dashboard() {
   const firstName = (user?.displayName || user?.name?.first || '').trim().split(/\s+/)[0];
   const calorieGoal = user?.calorieGoal ?? 2000;
 
-  function moveDate(step) { 
+  function moveDate(step) {
     setSplash(0);
     const next = new Date(selected);
     next.setDate(next.getDate() + step);
@@ -139,7 +141,7 @@ export default function Dashboard() {
   const water = intake?.water_ml ?? 0;
   const calories = intake?.total_calories ?? 0;
   const incompleteCarbs = meals.some(meal => meal.carbs_unknown);
-  const selectedMetric = metrics.find(metric => metric.key === detail);
+  const selectedMetric = detail === 'calories' ? { name: 'Calories', unit: 'kcal' } : metrics.find(metric => metric.key === detail);
   const logLink = '/log-food?date=' + date;
   const scanLink = '/log-food?scan=1&date=' + date;
 
@@ -179,7 +181,8 @@ export default function Dashboard() {
       </div>
       {error && <div className="alert-box alert-error" role="alert">Nutrition data couldn’t load. <button className="text-button" onClick={() => setAttempt(attempt + 1)}>Try again</button></div>}
       <div className="fuel-grid" aria-busy={refreshing}>
-        <EnergyRing calories={calories} goal={calorieGoal} ready={!!activeData} personal={!!user?.calorieGoal} />
+        <EnergyRing calories={calories} goal={calorieGoal} ready={!!activeData} personal={!!user?.calorieGoal}
+          expanded={detail === 'calories'} onToggle={() => setDetail(detail === 'calories' ? null : 'calories')} />
         <div className="fuel-metrics">
           {metrics.map(({ key, name, unit, goal: reference, Icon }) => {
             const goal = user?.macroGoals?.[key] ?? reference;
@@ -220,8 +223,9 @@ export default function Dashboard() {
           <strong>{selectedMetric.name} by meal</strong>
           {detail === 'carbs' && incompleteCarbs && <p>Only recorded carbs are included in the total.</p>}
           {meals.length ? meals.map(meal => <div key={meal.record_id}><span>{meal.display_name}</span>
-            <b>{detail === 'carbs' && meal.carbs_unknown ? 'Unknown' : number.format(meal.nutrients[detail]) + ' g'}</b></div>)
+            <b>{detail === 'carbs' && meal.carbs_unknown ? 'Unknown' : number.format(meal.nutrients[detail]) + ' ' + selectedMetric.unit}</b></div>)
             : <p>No meals logged for this day.</p>}
+          <Link className="inline-link" to="/profile/health" state={{ from: 'overview' }}>Edit daily targets</Link>
         </>}
       </motion.div>}
       <MotionLink className="btn btn-primary fuel-scan" to={scanLink} transition={spring}

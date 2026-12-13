@@ -16,10 +16,13 @@ import { motion } from 'motion/react';
 import './Profile.css';
 import './ProfileStory.css';
 
-const references = [
-  ['Calories', '2,000 kcal'], ['Protein', '50 g'], ['Carbs', '275 g'],
-  ['Fat', '65 g'], ['Sugar', '50 g'], ['Sodium', '2,300 mg'],
-];
+function dailyTargets(user) {
+  const macros = user.macroGoals || { protein: 50, carbs: 275, fat: 65 };
+  return [
+    ['Calories', number.format(user.calorieGoal || 2000) + ' kcal'], ['Protein', macros.protein + ' g'],
+    ['Carbs', macros.carbs + ' g'], ['Fat', macros.fat + ' g'], ['Sugar', '50 g'], ['Sodium', '2,300 mg'],
+  ];
+}
 const measurements = [
   { name: 'Weight', field: 'weight', unit: 'kg', Icon: Weight },
   { name: 'Height', field: 'height', unit: 'cm', Icon: Ruler },
@@ -210,8 +213,8 @@ function AccountProfile({ user, summary }) {
         </div>}
 
       <details className="card profile-references">
-        <summary>Daily nutrition reference values <ChevronDown size={19} aria-hidden="true" /></summary>
-        <dl>{references.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+        <summary>{user.calorieGoal ? 'Daily targets and references' : 'Daily nutrition reference values'} <ChevronDown size={19} aria-hidden="true" /></summary>
+        <dl>{dailyTargets(user).map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
       </details>
       {!user.isGuest && <Link to={settingsPath} className="card profile-card profile-card-heading profile-account-link" viewTransition={!reduced}
         onFocus={() => preloadRoute(settingsPath)} onPointerEnter={() => preloadRoute(settingsPath)}>

@@ -17,7 +17,12 @@
 .health-choice:nth-child(4n+2) { --wash: #e9f5ff; --tint: #68c4ef; }
 .health-choice:nth-child(4n+3) { --wash: #efeaff; --tint: #b69aef; }
 .health-choice:nth-child(5n) { --wash: #fff3d9; --tint: #f2bf4e; }
-.health-choice:hover { border-color: var(--tint); }
+@media (hover:hover) { .health-choice:hover { border-color: var(--tint); } }
+.choice-art { color: #118067; }
+.health-choice:nth-child(4n+1) .choice-art { color: #d44877; }
+.health-choice:nth-child(4n+2) .choice-art { color: #1486c6; }
+.health-choice:nth-child(4n+3) .choice-art { color: #8055c6; }
+.health-choice:nth-child(5n) .choice-art { color: #b9710b; }
 .health-choice[aria-pressed=true] { border-color: #148567; box-shadow: 0 3px 8px #19876919; }
 .health-choice i { position: absolute; top: -5px; right: -4px; width: 22px; height: 22px; display: grid; place-items: center; color: white; border: 2px solid white; border-radius: 50%; background: #117c60; }
 .choice-art { font-size: 22px; border-radius: 48%; background: #ffffffcc; flex: none; width: 37px; height: 37px; display: grid; place-items: center; box-shadow: 0 3px 5px #263c5510; }
@@ -55,7 +60,7 @@
 .setup-bowl svg { width: 100%; overflow: visible; }
 .health-summary > div { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 6px; }
 .health-summary > div > span { border-radius: 17px; background: #fff; font-size:12px; font-weight:650; padding: 11px 2px; text-transform: capitalize; }
-.health-summary b { display:block; margin-bottom: 2px; font: 800 clamp(15px,4vw,20px) var(--heading); }
+.health-summary b { display:block; text-transform:none; margin-bottom: 2px; font: 800 clamp(15px,4vw,20px) var(--heading); }
 .plan-protein { color:#13735a; }
 .plan-carbs { color:#6d45a5; }
 .plan-fat { color:#975514; }

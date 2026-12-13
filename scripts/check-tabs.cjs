@@ -56,10 +56,6 @@ module.exports = async function checkTabs(page, origin) {
     const pill = (label, name) => page.getByRole('group', { name: label }).getByRole('button', { name, exact: true }).tap();
     async function check(name) {
       await page.waitForTimeout(width === 390 ? 1050 : 90);
-      if (name === 'overview' && width === 390 && process.env.VERCEL_GIT_COMMIT_MESSAGE?.includes('[visual-check]')) {
-        const data = (await page.screenshot({ type: 'jpeg', quality: 60 })).toString('base64');
-        for (let i = 0; i < data.length; i += 1800) console.log('SAMPLE-overview-' + i + ' ' + data.slice(i, i + 1800));
-      }
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
       console.log('Layout', name, width, 'overflow', overflow);
       assert.equal(overflow, 0, name + ' overflow at ' + width);
@@ -77,6 +73,8 @@ module.exports = async function checkTabs(page, origin) {
     await check('overview');
     if (width === 390) {
       await page.waitForSelector('.fuel-ring canvas');
+      await page.locator('.fuel-ring').tap();
+      await page.getByText('Calories by meal').waitFor();
       await page.locator('.fuel-water').tap();
       await page.getByRole('button', { name: 'Add 250 ml', exact: true }).tap();
       await page.getByText('1,000 ml logged').waitFor();
@@ -86,6 +84,14 @@ module.exports = async function checkTabs(page, origin) {
       assert.equal(water, 1250);
       await page.locator('.fuel-scan').tap();
       await page.waitForSelector('.log-scanner');
+      await page.getByRole('button', { name: 'Try an example scan' }).tap();
+      await page.locator('.photo-review').waitFor();
+      for (let i = 0; i < 12 && await page.locator('.answer-options').count(); i++) {
+        await page.getByRole('button', { name: 'Use the estimate' }).tap();
+      }
+      await page.locator('.review-totals').waitFor();
+      await check('scan result');
+      await page.getByRole('button', { name: 'Finish example' }).tap();
     }
     await navigate('/log-food');
     await page.waitForSelector('.log-summary');
@@ -122,6 +128,11 @@ module.exports = async function checkTabs(page, origin) {
     await page.waitForSelector('.pantry-add');
     await check('library');
     if (width === 390) {
+      await page.getByRole('button', { name: 'Log a custom food' }).tap();
+      await page.locator('.product-dialog[open]').waitFor();
+      await page.getByRole('button', { name: 'Close custom food form' }).tap();
+      await page.getByRole('button', { name: 'Add product', exact: true }).tap();
+      await page.getByRole('button', { name: 'Close add product' }).tap();
       await page.locator('.pantry-search input').fill('yogurt');
       assert.equal(await page.locator('.pantry-card').count(), 1);
       await page.locator('.pantry-search input').fill('');

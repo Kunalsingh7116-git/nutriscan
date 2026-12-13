@@ -30,6 +30,9 @@ function requestError(error, action) {
   if (status === 429) return 'Too many attempts. Wait a little, then try again.';
   if (!status) return 'Couldn’t connect to NutriScan. Check your connection and try again.';
   if (action === 'login' && [400, 401].includes(status)) return 'That email address or password is incorrect. Try again.';
+  if (action === 'recovery-code' && status === 503 && !error.response.data?.message) {
+    return 'We couldn’t send a recovery code. Please try again later.';
+  }
   return error.response.data?.message || 'Something went wrong. Try again.';
 }
 

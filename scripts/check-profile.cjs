@@ -51,10 +51,6 @@ async function check() {
     await page.goto(origin + '/login');
     await page.waitForSelector('.login-guest-button');
     assert.equal(await page.locator('.login-theme-switch, #login-guest-help').count(), 0);
-    if (process.env.VERCEL_GIT_COMMIT_MESSAGE?.includes('[visual-check]')) {
-      const data = (await page.screenshot({ type: 'jpeg', quality: 60 })).toString('base64');
-      for (let i = 0; i < data.length; i += 1800) console.log('SAMPLE-auth-' + i + ' ' + data.slice(i, i + 1800));
-    }
     await page.locator('.auth-forgot').click();
     await page.fill('#login-email', 'sam@example.test');
     await page.locator('.auth-submit').click();
@@ -64,6 +60,11 @@ async function check() {
     await page.locator('.auth-submit').click();
     await page.getByText(/password was changed/).waitFor();
     console.log('PASS sign-in cleanup, sending spinner, code form and password confirmation');
+    await page.goto(origin + '/register');
+    await page.waitForSelector('#register-first');
+    assert.equal(await page.locator('.cloud-auth .tab-intro h1').textContent(), 'Create your account');
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
+    console.log('PASS registration header and phone layout');
     await page.evaluate(() => localStorage.setItem('ns_token', 'fixture'));
     for (const width of [320, 390, 768, 1280]) {
       guest = width === 320 || width === 768;

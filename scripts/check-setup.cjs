@@ -20,10 +20,6 @@ module.exports = async function checkSetup(page, origin) {
   const tap = name => page.getByRole('button', { name, exact: typeof name === 'string' }).tap();
   async function check(name) {
     await page.waitForTimeout(420);
-    if (process.env.VERCEL_GIT_COMMIT_MESSAGE?.includes('[visual-check]')) {
-      const data = (await page.screenshot({ type: 'jpeg', quality: 60 })).toString('base64');
-      for (let i = 0; i < data.length; i += 1800) console.log('SAMPLE-' + name.replaceAll(' ', '') + '-' + i + ' ' + data.slice(i, i + 1800));
-    }
     const result = await page.evaluate(() => ({
       overflow: document.documentElement.scrollWidth - innerWidth,
       header: document.querySelector('.workspace-header') && getComputedStyle(document.querySelector('.workspace-header')).backgroundColor,
@@ -40,6 +36,7 @@ module.exports = async function checkSetup(page, origin) {
   await page.getByRole('link', { name: 'Set up health profile' }).tap();
   await page.waitForSelector('.setup-panel');
   await check('preferences');
+  assert.equal(await page.locator('.health-choice .choice-art svg').count(), 8);
   await tap(/Thyroid/);
   await tap(/Just Staying Fit/);
   assert.equal(await page.getByRole('button', { name: /Thyroid/ }).getAttribute('aria-pressed'), 'false');

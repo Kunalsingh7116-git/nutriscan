@@ -124,6 +124,10 @@ html[data-motion=full] .product-dialog[open] .modal, html[data-motion=full] .lib
   }
   .main-content .nav-active-indicator, .mobile-bottom-nav .nav-active-indicator { background: linear-gradient(150deg,#dcf5ff,#caf2dc); border-color: #c4e5e6; }
 }
+@media (max-width:420px) {
+  .manual-page .manual-log-grid .manual-fields { display: grid; grid-template-columns: minmax(0,1fr); }
+  .manual-page .manual-log-grid .manual-fields .form-group { grid-column:1; }
+}
 @media (max-width:360px) {
   .workspace-header .workspace-actions { gap: 5px; }
   .workspace-actions .tag { padding: 6px 9px; }

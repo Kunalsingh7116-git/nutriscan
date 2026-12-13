@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { motion } from 'motion/react';
-import { ArrowLeft, ArrowRight, Check, Minus, Plus, X } from 'lucide-react';
+import {
+  ArrowLeft, ArrowRight, Check, Minus, Plus, X, Flower2, Droplet, Activity, HeartPulse,
+  Leaf, Target, Dumbbell, Footprints, Carrot, Drumstick, Egg, Sprout, Salad, Armchair, Bike, Stethoscope,
+} from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { FoodSticker, PillRow, SkyHeader, spring, Tech, whole } from '../components/TabKit';
 import useReducedMotion from '../hooks/useReducedMotion';
@@ -13,22 +16,22 @@ import './HealthSetup.css';
 
 const titles = ['Your goals', 'Your numbers', 'Your routine', 'Daily targets'];
 const concerns = [
-  ['PCOS / PCOD', '🌸'], ['Diabetes / Sugar Control', '🩸'], ['Thyroid', '🦋'],
-  ['High BP', '💓'], ['Acidity / Gut Health', '🌿'],
+  ['PCOS / PCOD', Flower2], ['Diabetes / Sugar Control', Droplet], ['Thyroid', Activity],
+  ['High BP', HeartPulse], ['Acidity / Gut Health', Leaf],
 ];
-const goals = [['Weight Loss', '🎯'], ['Muscle Gain', '💪'], ['Just Staying Fit', '🏃']];
-const diets = [['Veg', '🥦'], ['Non-Veg', '🍗'], ['Eggetarian', '🍳'], ['Vegan', '🌱'], ['Jain', '🥗']];
-const activities = [['🪑', 'Mostly seated'], ['🚶', 'Regular walks'], ['🚴', 'Frequent exercise']];
+const goals = [['Weight Loss', Target], ['Muscle Gain', Dumbbell], ['Just Staying Fit', Footprints]];
+const diets = [['Veg', Carrot], ['Non-Veg', Drumstick], ['Eggetarian', Egg], ['Vegan', Sprout], ['Jain', Salad]];
+const activities = [[Armchair, 'Mostly seated'], [Footprints, 'Regular walks'], [Bike, 'Frequent exercise']];
 const allergies = ['Milk', 'Peanuts', 'Wheat', 'Soy', 'Eggs', 'Fish', 'Tree nuts', 'Sesame'];
 const stayFit = 'Just Staying Fit';
 
-function Choice({ icon, label, active, note, onClick }) {
+function Choice({ icon: Icon, label, active, note, onClick }) {
   const reduced = useReducedMotion();
   return <motion.button type="button" className="health-choice" aria-pressed={active} onClick={onClick}
     whileTap={reduced ? undefined : { scale: .93 }} transition={spring}>
     <motion.span className="choice-art" aria-hidden="true" initial={false}
       animate={{ scale: active && !reduced ? 1.15 : 1, rotate: active && !reduced ? -9 : 0 }} transition={spring}>
-      {icon}
+      <Icon size="1em" strokeWidth={2.4} fill="var(--wash)" />
     </motion.span>
     <span>{label}{note && <small>{note}</small>}</span>
     {active && <motion.i initial={reduced ? false : { scale: 0 }} animate={{ scale: 1 }} transition={spring}><Check size={12} strokeWidth={3} /></motion.i>}
@@ -77,7 +80,7 @@ function Preferences({ form, patch }) {
     <h2>What matters to you?</h2>
     <p className="setup-tip">Pick any that apply, or skip this step.</p>
     <div className="choice-matrix" role="group" aria-label="Health concerns and goals">
-      {[...concerns, ...extras.map(label => [label, '🩺'])].map(([name, icon]) =>
+      {[...concerns, ...extras.map(label => [label, Stethoscope])].map(([name, icon]) =>
         <Choice key={name} icon={icon} label={name} active={conditions.includes(name)} onClick={() => setCondition(name)} />)}
       {goals.map(([name, icon]) => <Choice key={name} icon={icon} label={name === stayFit ? 'None / Just Staying Fit' : name}
         active={selected.includes(name)} onClick={() => setGoal(name)} />)}
@@ -184,7 +187,7 @@ function Wizard({ profile }) {
   const [mode, setMode] = useState(user.calorieGoal ? 'My own' : 'Reference');
   const targetMode = form.age < 19 && !['My own', 'Reference'].includes(mode) ? 'Reference' : mode;
   const calories = targetMode === 'My own' ? custom : maintenance(form, targetMode);
-  const back = state?.from === 'settings' ? '/profile/account' : state?.from === 'edit' ? '/profile/edit' : '/profile';
+  const back = state?.from === 'overview' ? '/dashboard' : state?.from === 'settings' ? '/profile/account' : state?.from === 'edit' ? '/profile/edit' : '/profile';
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'instant' });
     heading.current?.focus({ preventScroll: true });
@@ -219,7 +222,7 @@ function Wizard({ profile }) {
         profile: fields, ...(user.age !== age ? { age } : {}), calories,
       });
       setUser(previous => previous?.user_id === data.user.user_id ? { ...previous, ...data.user } : previous);
-      navigate('/profile', { replace: true, state: { profileSaved: true } });
+      navigate(state?.from === 'overview' ? '/dashboard' : '/profile', { replace: true, state: { profileSaved: true } });
     } catch (failure) {
       setError(failure.response?.data?.message || 'Couldn’t save your profile. Try again.');
       setBusy(false);
