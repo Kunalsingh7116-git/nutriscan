@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import Alerts from './Alerts';
 import api from '../utils/api';
 
+jest.mock('../context/AuthContext', () => ({ useAuth: () => ({ user: { user_id: 'demo' }, setUser: jest.fn() }) }));
 jest.mock('../utils/api', () => ({ get: jest.fn(), patch: jest.fn() }));
 jest.mock('../hooks/useReducedMotion', () => () => true);
 jest.mock('../components/ui/NumberTicker', () => ({ value }) => <span>{value}</span>);

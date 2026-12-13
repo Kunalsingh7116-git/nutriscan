@@ -32,6 +32,16 @@ html[data-motion=full] .pantry-search:focus-within { transform: translateY(-3px)
 .pantry-body .pantry-add[data-added=true] { background: #d9f4df; color: #155139; opacity: 1; }
 .pantry-notice { font-size: 14px; background: #dbf4e2; padding: 12px; margin: 10px 0; border-radius: 14px; overflow-wrap: anywhere; }
 .pantry-notice a { font-weight: 700; }
+@media(max-width: 660px) {
+  .pantry-page > .tab-pills { width: 100%; display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 6px; }
+  .pantry-page > .tab-pills button { font-size: 12px; padding-inline: 4px; white-space: normal; }
+  .pantry-tools { gap: 6px; }
+  .pantry-tools select, .pantry-tools .btn { padding-inline: 8px; font-size: 12px; gap: 4px; }
+}
+@media(max-width: 360px) {
+  .pantry-tools select, .pantry-tools .btn { padding-inline: 5px; font-size: 11px; }
+  .pantry-tools .btn svg { display: none; }
+}
 @media(max-width: 560px) {
   .pantry-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
   .pantry-card { padding: 6px; border-radius: 19px; }

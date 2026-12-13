@@ -15,7 +15,12 @@
 .day-strip button { padding: 10px 0; border-radius: 16px; font-size: 17px; }
 .day-strip small { display: block; font: 550 11px/1.5 var(--heading); margin-bottom: 2px; overflow: hidden; }
 .log-list { list-style: none; display: grid; gap: 14px; }
-.log-entry { padding: 0; min-width: 0; }
+.log-entry { padding: 0; min-width: 0; position: relative; }
+.log-copy .food-pills { gap: 4px; }
+.log-copy .food-pills > span { padding-inline: 6px; }
+@media (max-width: 420px) {
+  .log-copy .food-pills > span { font-size: 10.5px; }
+}
 .log-summary {
   display: grid; width: 100%; border: 0; background: none; text-align: left; cursor: pointer;
   padding: clamp(12px, 3vw, 20px); grid-template-columns: clamp(72px, 21vw, 115px) minmax(0,1fr) 18px;
@@ -26,7 +31,7 @@
 .log-copy > strong { font: 800 clamp(16px,4.4vw,20px)/1.1 var(--heading); letter-spacing: -.035em; }
 .log-stamp { font-size: 12px; color: #5e776a; font-weight: 650; }
 .log-energy { color: #2e724f; font-size: 14px; font-weight: 750; display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
-.log-disclosure { overflow: hidden; }
+.log-disclosure { transform-origin: top; background: white; border-radius: 0 0 22px 22px; }
 .log-disclosure > div { margin: 0 16px; padding: 13px 0; display: grid; gap: 10px; border-top: 1px solid var(--border); }
 .log-part, .log-tools { display: flex; gap: 12px; align-items: center; justify-content: space-between; font-size: 13px; overflow-wrap: anywhere; }
 .log-part b { white-space: nowrap; }

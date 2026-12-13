@@ -8,6 +8,7 @@ import { dateKey, timeKey } from '../utils/mealDate';
 import api from '../utils/api';
 import { FoodArt, NutrientPills, whole, spring } from './TabKit';
 import './SavedFoods.css';
+import './SavedFoods.css';
 
 function QuickAdd({ food, onAdded }) {
   const { workspaceCache } = useAuth();
@@ -70,7 +71,7 @@ export default function SavedFoods({ foods, onAdded }) {
             <strong className="pantry-kcal">{whole.format(n.calories)} kcal</strong>
             <NutrientPills values={n} />
             <details><summary>Nutrition details</summary>
-              <NutrientPills expanded values={n} />
+              <NutrientPills extrasOnly values={n} />
               {n.carbs == null && <p>Carbs not recorded</p>}
             </details>
           </>}

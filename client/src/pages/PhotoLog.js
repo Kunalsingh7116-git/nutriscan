@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import { ArrowLeft, Camera, Check, ChevronDown, CircleHelp, ImagePlus, ScanLine } from 'lucide-react';
@@ -8,6 +8,7 @@ import MealCamera, { readMealPhoto } from '../components/MealCamera';
 import StoredMealPhoto from '../components/StoredMealPhoto';
 import examplePhoto from '../assets/meal-bowl.webp';
 import api from '../utils/api';
+import { useAuth } from '../context/AuthContext';
 import { exampleMeal } from '../utils/exampleMeal';
 import { logDate, timeKey } from '../utils/mealDate';
 import useReducedMotion from '../hooks/useReducedMotion';
@@ -56,11 +57,15 @@ function mealTitle(scan, items, answers, excluded) {
 
 export default function PhotoLog() {
   const [params] = useSearchParams();
-  return params.has('saved') || params.has('scan') || params.has('camera')
-    ? <Scanner /> : <MealTimeline />;
+  const scanning = params.has('saved') || params.has('scan') || params.has('camera');
+  useLayoutEffect(() => {
+    if (scanning) window.scrollTo({ top: 0, behavior: 'instant' });
+  }, [scanning]);
+  return scanning ? <Scanner /> : <MealTimeline />;
 }
 
 function Scanner() {
+  const { workspaceCache } = useAuth();
   const navigate = useNavigate();
   const reducedMotion = useReducedMotion();
   const location = useLocation();
@@ -269,6 +274,8 @@ function Scanner() {
         ...saveIdentity.current, title, items, saveToLibrary,
         ...(savedFood ? { savedFoodId: savedFood._id } : { photoId: uploadedPhoto.current }),
       });
+      workspaceCache.current.clear();
+      window.dispatchEvent(new Event('nutriscan:alerts-updated'));
       navigate('/dashboard', { state: { loggedDate: saveIdentity.current.date, savedToLibrary: saveToLibrary } });
     } catch (err) {
       setError(err.response?.data?.message || 'Your meal couldn’t be saved. Try again.');

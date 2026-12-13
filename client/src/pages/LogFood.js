@@ -1,10 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import api from '../utils/api';
+import { useAuth } from '../context/AuthContext';
 import { getAll } from '../utils/paginatedApi';
 import { logDate, timeKey } from '../utils/mealDate';
 
 export default function LogFood() {
+  const { workspaceCache } = useAuth();
   const [params] = useSearchParams();
   const today = logDate(params.get('date'));
   const now = timeKey();
@@ -42,6 +44,8 @@ export default function LogFood() {
     setError(''); setSuccess(''); setLoading(true);
     try {
       await api.post('/consumption', form);
+      workspaceCache.current.clear();
+      window.dispatchEvent(new Event('nutriscan:alerts-updated'));
       setSuccess('Food logged successfully!');
       fetchLogs(form.date);
       setForm(f => ({ ...f, product_id: '', quantity: 1 }));
@@ -54,6 +58,7 @@ export default function LogFood() {
   const handleDelete = async (recordId, date) => {
     if (!window.confirm('Remove this log?')) return;
     await api.delete(`/consumption/${recordId}`);
+    workspaceCache.current.clear();
     fetchLogs(date);
   };
 

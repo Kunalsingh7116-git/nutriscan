@@ -85,7 +85,13 @@ html[data-motion=full] .sky-tab :is(button:enabled, a, summary):active { scale: 
 @media (max-width: 860px) {
   .app-layout:has(.sky-tab) .mobile-bottom-nav { background: #fcfffaf7; backdrop-filter: none; -webkit-backdrop-filter: none; }
 }
+@media (max-width: 480px) {
+  .meal-timeline > .tab-pills, .alerts-wrap > .tab-pills { gap: 5px; }
+  .meal-timeline > .tab-pills button, .alerts-wrap > .tab-pills button {
+    padding-inline: clamp(6px, calc(8vw - 20px), 14px); font-size: 12px; flex: 1 0 auto;
+  }
+  .alerts-wrap > .tab-pills { width: 100%; }
+}
 @media (max-width: 360px) {
-  .tab-pills button { padding-inline: 11px; font-size: 12px; }
   .tab-intro h1 { font-size: 23px; }
 }

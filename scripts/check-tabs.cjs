@@ -1,0 +1,162 @@
+const assert = require('node:assert/strict');
+
+module.exports = async function checkTabs(page, origin) {
+  const today = await page.evaluate(() => {
+    localStorage.removeItem('ns_motion');
+    return new Date().toLocaleDateString('sv-SE');
+  });
+  const values = { calories: 420, protein: 24, carbs: 35, fat: 19, fiber: 5, sugar: 5, sodium: 300 };
+  const meals = ['Paneer tikka', 'Avocado toast', 'Berry yogurt'].map((display_name, i) => ({
+    record_id: String(i), display_name, date: today, nutrients: values,
+    time: ['13:00', '09:40', '08:00'][i], photo_id: i === 0 ? '1' : undefined,
+  }));
+  const additions = [];
+  const alerts = ['Logging streak', 'Meal reminder', 'High Sodium'].map((alert_type, i) => ({
+    alert_id: String(i), alert_type, date: today, status: 'Unread', createdAt: new Date().toISOString(),
+    message: ['You logged meals on 3 consecutive days.', 'Time to check your food log.', 'Sodium reference exceeded.'][i],
+  }));
+  let water = 750;
+  await page.route('**/api/**', async route => {
+    const request = route.request();
+    const url = new URL(request.url());
+    if (url.origin !== origin) return route.abort();
+    const send = json => route.fulfill({ json });
+    const method = request.method();
+    const body = request.postDataJSON();
+    if (url.pathname === '/api/users/me' && method === 'PUT') return send({ user_id: 'fixture', ...body });
+    if (url.pathname === '/api/daily-intake/water') {
+      water = body.water_ml;
+      return send(body);
+    }
+    if (url.pathname === '/api/daily-intake') return send([{ date: today, water_ml: water,
+      total_calories: 1260, total_fat: 57, total_carbs: 105, total_protein: 72 }]);
+    if (url.pathname === '/api/consumption' && method === 'GET') {
+      return send(url.searchParams.get('date') === today ? meals : []);
+    }
+    if (['/api/consumption', '/api/consumption/meal'].includes(url.pathname) && method === 'POST') {
+      additions.push(body);
+      return send({});
+    }
+    if (url.pathname.endsWith('/type')) return send(body);
+    if (url.pathname === '/api/consumption/trending') return send([{ product: 'p1', count: 2 }]);
+    if (url.pathname === '/api/food-products') return send([
+      { product_id: 'p1', product_name: 'Paneer tikka', category: 'Indian', serving_size: '180g', nutrition: values },
+      { product_id: 'p2', product_name: 'Greek yogurt', category: 'Dairy', serving_size: '100g',
+        nutrition: { calories: 90, protein: 10, fat: 2, carbs: 6 } },
+    ]);
+    if (url.pathname === '/api/saved-foods') return send([{ _id: 's1', title: 'Rice bowl', photo_id: '1',
+      items: [{ ...values, name: 'Rice', grams: 180 }] }]);
+    if (url.pathname === '/api/alerts') return send(alerts);
+    if (url.pathname === '/api/alerts/reminder') return send({ created: false });
+    if (url.pathname.startsWith('/api/alerts/') && method === 'PATCH') return send({});
+    return route.fallback();
+  });
+  for (const width of [390, 320, 768, 1280]) {
+    const navigate = path => page.locator((width < 861 ? '.mobile-nav-item' : '.sidebar-nav a') + '[href="' + path + '"]').tap();
+    const pill = (label, name) => page.getByRole('group', { name: label }).getByRole('button', { name, exact: true }).tap();
+    async function check(name) {
+      await page.waitForTimeout(width === 390 ? 1050 : 90);
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+      console.log('Layout', name, width, 'overflow', overflow);
+      assert.equal(overflow, 0, name + ' overflow at ' + width);
+      if (width === 390) {
+        const hidden = await page.locator('.tab-pills').evaluateAll(rows =>
+          rows.filter(row => row.scrollWidth > row.clientWidth + 1).map(row => row.getAttribute('aria-label')));
+        assert.deepEqual(hidden, [], 'All phone filters should fit');
+      }
+    }
+    await page.setViewportSize({ width, height: 840 });
+    await page.emulateMedia({ reducedMotion: width === 390 ? 'no-preference' : 'reduce' });
+    await page.goto(origin + '/dashboard');
+    await page.waitForSelector('.reel-item');
+    await page.waitForSelector('.session-pages[inert]', { state: 'detached' });
+    await check('overview');
+    if (width === 390) {
+      await page.waitForSelector('.fuel-ring canvas');
+      await page.locator('.fuel-water').tap();
+      await page.getByRole('button', { name: 'Add 250 ml' }).tap();
+      await page.getByText('1,000 ml logged').waitFor();
+      assert.equal(water, 1000);
+      await page.locator('.fuel-scan').tap();
+      await page.waitForSelector('.log-scanner');
+    }
+    await navigate('/log-food');
+    await page.waitForSelector('.log-summary');
+    await check('log');
+    if (width === 390) {
+      assert.equal(await page.locator('.log-summary').count(), 3);
+      const frames = page.evaluate(() => new Promise(resolve => {
+        const start = performance.now();
+        let count = 0;
+        requestAnimationFrame(function tick(stamp) {
+          if (stamp - start < 800) { count++; requestAnimationFrame(tick); }
+          else resolve(Math.round(1000 * count / (stamp - start)));
+        });
+      }));
+      await pill('Meal filters', 'Breakfast');
+      assert.equal(await page.locator('.log-summary').count(), 2);
+      await page.locator('.log-summary').first().tap();
+      await page.waitForSelector('.log-disclosure .pill-sodium');
+      console.log('390px headless frame callback rate during filtering and expansion', await frames);
+      await page.locator('.log-summary').first().tap();
+      await page.waitForSelector('.log-disclosure', { state: 'detached' });
+      await page.locator('.log-summary').first().tap();
+      await page.locator('.log-tools select').selectOption('Snacks');
+      await page.waitForFunction(() => document.querySelectorAll('.log-summary').length === 1);
+      await pill('Meal filters', 'All');
+      await page.locator('.day-strip button').nth(5).tap();
+      await page.getByText('No meals logged yet').waitFor();
+      await page.getByRole('button', { name: 'Today', exact: true }).tap();
+      await page.waitForSelector('.log-summary');
+      await page.locator('.log-floating a').tap();
+      await page.waitForSelector('.log-scanner');
+    }
+    await navigate('/food-products');
+    await page.waitForSelector('.pantry-add');
+    await check('library');
+    if (width === 390) {
+      await page.locator('.pantry-search input').fill('yogurt');
+      assert.equal(await page.locator('.pantry-card').count(), 1);
+      await page.locator('.pantry-search input').fill('');
+      await pill('Food categories', 'Trending');
+      assert.equal(await page.locator('.pantry-card').count(), 1);
+      await page.locator('.pantry-add').tap();
+      await page.waitForSelector('.pantry-add[data-added=true]');
+      await pill('Food categories', 'Saved');
+      await page.locator('.pantry-add').tap();
+      await page.waitForSelector('.pantry-add[data-added=true]');
+      assert.equal(additions.length, 2);
+      assert.equal(additions[0].product_id, 'p1');
+      assert.equal(additions[1].savedFoodId, 's1');
+      assert.ok(additions.every(item => item.date === today && item.id));
+    }
+    await navigate('/alerts');
+    await page.waitForSelector('.notification');
+    await check('alerts');
+    if (width === 390) {
+      await page.locator('.reminder-switch').tap();
+      await page.waitForSelector('.reminder-switch[aria-checked=true]');
+      await pill('Alert categories', 'Goals & Streaks');
+      assert.equal(await page.locator('.notification').count(), 1);
+      await page.locator('.alert-action').tap();
+      await page.waitForSelector('.notification:not(.fresh)');
+      await pill('Alert categories', 'Meal Reminders');
+      await page.getByRole('heading', { name: 'Meal reminder', exact: true }).waitFor();
+      const card = page.locator('.notification');
+      await card.scrollIntoViewIfNeeded();
+      const box = await card.boundingBox();
+      const x = box.x + box.width - 32;
+      const y = box.y + 28;
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x - 132, y, { steps: 12 });
+      await page.mouse.up();
+      await page.waitForSelector('.notification:not(.fresh)');
+      await pill('Alert categories', 'Tips');
+      await page.getByRole('heading', { name: 'High Sodium' }).waitFor();
+      await page.getByRole('button', { name: 'Mark all as read' }).tap();
+      await page.waitForSelector('.alert-action', { state: 'detached' });
+      console.log('PASS counter, water, scanner, dates, filters, macros, meal type, search, Quick Add, reminders, swipe and read actions');
+    }
+  }
+};
