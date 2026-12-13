@@ -44,11 +44,18 @@ export const Tech = memo(function Tech({ children, counter = false }) {
   </span>;
 });
 
+function SkyTitle({ title }) {
+  // Let long titles wrap at a phrase boundary instead of shrinking an entire canvas to phone width.
+  const split = typeof title === 'string' && title.length > 16 ? title.indexOf(' ', Math.floor(title.length / 2) - 2) : -1;
+  if (split < 0) return <Tech>{title}</Tech>;
+  return <><Tech>{title.slice(0, split)}</Tech>{' '}<Tech>{title.slice(split + 1)}</Tech></>;
+}
+
 export function SkyHeader({ title, eyebrow, badge, children, headingRef }) {
   return <Sky className="tab-sky">
     <div className="tab-intro">
       {eyebrow && <p><Tech>{eyebrow}</Tech></p>}
-      <h1 ref={headingRef} tabIndex={headingRef ? -1 : undefined} data-focus-target={headingRef ? true : undefined}><Tech>{title}</Tech></h1>
+      <h1 ref={headingRef} tabIndex={headingRef ? -1 : undefined} data-focus-target={headingRef ? true : undefined}><SkyTitle title={title} /></h1>
       {badge && <div className="sky-badge">{badge}</div>}
     </div>
     {children}

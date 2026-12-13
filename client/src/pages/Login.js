@@ -132,7 +132,8 @@ export default function Login() {
       }
     } catch (err) {
       if (controller.signal.aborted) return;
-      setEmailUnavailable(action === 'recovery-code' && err.response?.data?.code === 'ACCOUNT_EMAIL_UNAVAILABLE');
+      setEmailUnavailable(action === 'recovery-code' &&
+        (err.response?.status === 503 || err.response?.data?.code === 'ACCOUNT_EMAIL_UNAVAILABLE'));
       setError(requestError(err, action));
     } finally {
       request.current = null;

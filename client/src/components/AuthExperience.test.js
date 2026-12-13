@@ -150,6 +150,21 @@ test('password recovery sends a code before accepting a new password', async () 
   expect(api.post).toHaveBeenNthCalledWith(2, '/auth/password-reset', { email, password: 'synthetic-new-password', code: '12345678' }, expect.objectContaining({ signal: expect.anything() }));
 });
 
+test.each([
+  [400, 'GOOGLE_SIGN_IN', 'This account uses Google Sign-In.'],
+  [400, 'ACCOUNT_NOT_FOUND', 'No NutriScan account was found for this email.'],
+  [503, 'ACCOUNT_EMAIL_UNAVAILABLE', 'Email delivery isn’t set up yet.'],
+])('recovery preserves the %s %s message without advancing', async (status, code, message) => {
+  api.post.mockRejectedValueOnce({ response: { status, data: { code, message } } });
+  render(<MotionProvider><MemoryRouter><Login /></MemoryRouter></MotionProvider>);
+  fireEvent.click(screen.getByRole('button', { name: 'Forgot password?' }));
+  fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'fixture@example.test' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Send recovery code' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent(message);
+  expect(screen.queryByLabelText('Verification code')).not.toBeInTheDocument();
+  expect(Boolean(screen.queryByRole('link', { name: 'Contact support' }))).toBe(status === 503);
+});
+
 test('email outages keep recovery on the email step and allow returning to sign-in', async () => {
   api.post.mockRejectedValueOnce({ response: { status: 503 } });
   render(<MotionProvider><MemoryRouter><Login /></MemoryRouter></MotionProvider>);
