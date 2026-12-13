@@ -55,9 +55,9 @@ module.exports = async function checkSetup(page, origin) {
   await check('routine');
   await tap(/Moderate/);
   await tap('Jain');
-  await tap('Continue');
-  await tap('Estimate');
   await tap('Female');
+  await tap('Continue');
+  assert.equal(await page.locator('.health-summary > strong').textContent(), '2,310 kcal');
   await check('targets');
   await tap('Save health profile');
   await page.getByText('Profile saved', { exact: true }).waitFor();

@@ -59,6 +59,7 @@
 .plan-protein { color:#13735a; }
 .plan-carbs { color:#6d45a5; }
 .plan-fat { color:#975514; }
+.estimate-choice { margin-top: 20px; border-top: 1px solid #e1ece9; padding-top: 15px; }
 .summary-details { text-align:center; margin-block:12px 18px; }
 .setup-page .tab-pills button { flex: 1; padding-inline: 7px; }
 .setup-actions { margin-top: 16px; }

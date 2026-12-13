@@ -9,6 +9,7 @@ import useReducedMotion from '../hooks/useReducedMotion';
 import { dateKey } from '../utils/mealDate';
 import './TabKit.css';
 
+export { FoodSticker };
 export const spring = { type: 'spring', stiffness: 390, damping: 28, mass: .8 };
 export const number = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 });
 export const whole = new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 });

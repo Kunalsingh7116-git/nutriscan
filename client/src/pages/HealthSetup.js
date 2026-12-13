@@ -106,7 +106,7 @@ function Numbers({ form, patch }) {
   return <>
     <h2>Measurements</h2>
     <p className="setup-tip">Slide to adjust, or tap + and − for small changes.</p>
-    <Ruler label="Age" unit="yr" value={form.age} min={1} max={110} start={25} change={age => patch({ age })} />
+    <Ruler label="Age" unit="yr" value={form.age} min={1} max={130} start={25} change={age => patch({ age })} />
     <Ruler label="Height" unit="cm" value={form.height} min={50} max={240} start={170} change={height => patch({ height })} />
     <Ruler label="Weight" unit="kg" value={form.weight} min={10} max={250} step={.5} start={65} change={weight => patch({ weight })} />
     <Ruler label="Target weight" unit="kg" value={form.target_weight} min={10} max={250} step={.5}
@@ -115,7 +115,7 @@ function Numbers({ form, patch }) {
   </>;
 }
 
-function Routine({ form, patch }) {
+function Routine({ form, patch, mode, setMode }) {
   return <>
     <h2>Activity level</h2>
     <div className="choice-matrix activity-matrix" role="group" aria-label="Activity level">
@@ -128,6 +128,12 @@ function Routine({ form, patch }) {
         active={form.diet_preference === label} onClick={() => patch({ diet_preference: form.diet_preference === label ? null : label })} />)}
     </div>
     <p className="setup-tip">Leave diet unselected if you have no preference.</p>
+    {form.age >= 19 && <div className="estimate-choice">
+      <h2>Estimate daily calories?</h2>
+      <p className="setup-tip">Choose an adult maintenance equation for your summary. Skip during pregnancy, breastfeeding or a medical nutrition plan.</p>
+      <PillRow label="Choose an equation" options={['Skip', 'Female', 'Male']}
+        value={['Female', 'Male'].includes(mode) ? mode : 'Skip'} onChange={setMode} />
+    </div>}
   </>;
 }
 
@@ -150,7 +156,7 @@ function Targets({ form, mode, setMode, custom, setCustom, calories }) {
     {mode === 'My own' && <Ruler label="Daily calories" unit="kcal" value={custom} min={1000} max={5000}
       step={10} start={2000} change={setCustom} />}
     {adult && !['Reference', 'My own'].includes(mode) && <>
-      <p className="setup-tip">Choose the adult equation to estimate maintenance. This choice stays on this screen.</p>
+      <p className="setup-tip">Adult maintenance equation. We don’t save your equation choice.</p>
       <PillRow label="Maintenance equation" options={['Female', 'Male']} value={mode} onChange={setMode} />
       <p className="setup-tip">Uses current measurements and activity. Skip this estimate during pregnancy or breastfeeding, or if you follow a medical nutrition plan. <a href="https://www.canada.ca/en/health-canada/services/food-nutrition/healthy-eating/dietary-reference-intakes/tables/equations-estimate-energy-requirement.html" target="_blank" rel="noreferrer">How it’s calculated</a></p>
     </>}
@@ -230,7 +236,8 @@ function Wizard({ profile }) {
         <motion.div key={step} initial={reduced ? false : { y: 10, opacity: .5 }} animate={{ y: 0, opacity: 1 }} transition={spring}>
           {step === 0 && <Preferences form={form} patch={patch} />}
           {step === 1 && <Numbers form={form} patch={patch} />}
-          {step === 2 && <Routine form={form} patch={patch} />}
+          {step === 2 && <Routine form={form} patch={patch} mode={targetMode}
+            setMode={value => setMode(value === 'Skip' ? user.calorieGoal ? 'My own' : 'Reference' : value)} />}
           {step === 3 && <Targets form={form} calories={calories} mode={targetMode} custom={custom}
             setMode={value => { setError(''); setMode(value); }} setCustom={setCustom} />}
         </motion.div>
