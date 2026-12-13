@@ -62,12 +62,12 @@ export function SkyHeader({ title, eyebrow, badge, children, headingRef }) {
   </Sky>;
 }
 
-export function BackHeader({ title, back, backLabel }) {
+export function BackHeader({ title, back, backLabel, children }) {
   const ref = useRef(null);
   useEffect(() => { ref.current?.focus({ preventScroll: true }); }, []);
   return <SkyHeader title={title} headingRef={ref} badge={
     <Link className="cloud-back" to={back} aria-label={backLabel}><ArrowLeft size={14} />Back</Link>
-  } />;
+  }>{children}</SkyHeader>;
 }
 
 export function PillRow({ label, options, value, onChange, className = '' }) {

@@ -1,0 +1,32 @@
+html:has(.action-dialog[open]) { overflow: hidden; }
+.action-dialog {
+  position: fixed; inset: 0; width: 100%; max-width: none; height: 100vh; height: 100dvh; max-height: none;
+  border: none; margin: 0; color: #153f31; background: none; overflow: hidden;
+  padding: max(14px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));
+}
+.action-dialog[open] { display: grid; place-items: center; grid-template: minmax(0,1fr) / minmax(0,1fr); }
+.action-dialog::backdrop { background: #0c302e6b; backdrop-filter: blur(5px); }
+.action-panel {
+  width: min(100%, 380px); padding: 22px; border: 1px solid white; border-radius: 30px;
+  background: radial-gradient(ellipse at top,#dff7ff,transparent 45%),#fff;
+  box-shadow: 0 14px 50px #002e392b; text-align: center; max-height: 100%; overflow: auto; overscroll-behavior: contain;
+}
+.action-illustration { width: 66px; margin: 0 auto 10px; position: relative; }
+.action-illustration > svg:first-child { width: 100%; display: block; rotate: -8deg; filter: drop-shadow(0 5px 5px #05466425); }
+.action-illustration > svg:nth-child(2) { position: absolute; right: -6px; bottom: -2px; padding: 6px; width: 31px; height: 31px; border-radius: 50%; background: #fff0ee; color: #c84349; border: 2px solid #fff; }
+.action-panel h2 { font: 800 23px/1.25 var(--heading); letter-spacing: -.04em; color: #124435; }
+.action-panel p { margin-top: 8px; color: #526e63; font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
+.action-panel p[role=alert] { color: #a62436; }
+.action-panel .action-buttons { display: flex; gap: 10px; margin-top: 21px; }
+.action-panel .btn { flex: 1; min-height: 46px; padding-inline: 10px; border-radius: 99px; font-size: 15px; }
+.action-panel .action-danger { background: #bf3745; border: 0; color: white; }
+.action-sheet .action-panel { background: linear-gradient(180deg, #e0f9ef, white 130px); }
+.action-sheet .action-illustration { width: 49px; }
+.action-sheet .btn { width: 100%; margin-top: 14px; }
+.action-dialog button:focus-visible { outline: 3px solid #167f62; outline-offset: 2px; }
+html[data-motion=full] .action-panel button { transition: scale .32s cubic-bezier(.2,1.6,.4,1), background-color .16s; }
+html[data-motion=full] .action-panel button:enabled:active { scale: .96; }
+@media (max-width: 620px) {
+  .action-dialog.action-sheet[open] { align-items: end; }
+  .action-sheet .action-panel::before { content: ''; display: block; margin: -9px auto 12px; width: 40px; height: 4px; background: #99c8b7; border-radius: 9px; }
+}

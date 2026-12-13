@@ -1,16 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { AnimatePresence, LayoutGroup, motion } from 'motion/react';
-import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Plus, Trash2, Utensils } from 'lucide-react';
+import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Plus, Utensils } from 'lucide-react';
 import api from '../utils/api';
 import { dateKey, logDate, mealTime } from '../utils/mealDate';
 import { getAll } from '../utils/paginatedApi';
-import { useAuth } from '../context/AuthContext';
+import MealActions, { types } from '../components/MealActions';
 import useReducedMotion from '../hooks/useReducedMotion';
 import { FoodArt, NutrientPills, PillRow, SkyHeader, spring, Tech, useToday, whole } from '../components/TabKit';
 import './MealTimeline.css';
 
-const types = ['Breakfast', 'Lunch', 'Dinner', 'Snacks'];
 function mealType(item) {
   if (item.meal_type) return item.meal_type;
   const hour = Number(item.time?.split(':')[0]);
@@ -53,29 +52,11 @@ function DayStrip({ date, today, select }) {
 function MealCard({ item, active, onChange, onRemove }) {
   const reduced = useReducedMotion();
   const [open, setOpen] = useState(active);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
   const card = useRef(null);
   const n = item.nutrients;
   useEffect(() => {
     if (active) card.current?.scrollIntoView({ block: 'center' });
   }, [active]);
-  async function update(type) {
-    if (busy || (!type && !window.confirm('Remove this meal from your food log?'))) return;
-    setBusy(true);
-    setError('');
-    const url = '/consumption/' + encodeURIComponent(item.record_id);
-    try {
-      if (type) {
-        await api.patch(url + '/type', { meal_type: type });
-        onChange(item.record_id, type);
-      } else {
-        await api.delete(url);
-        onRemove(item.record_id);
-      }
-    } catch { setError('Couldn’t update this meal. Try again.'); }
-    finally { setBusy(false); }
-  }
   return <motion.li className="tab-card tap-card log-entry" ref={card}
     layout={reduced ? false : 'position'} transition={spring}>
     <button type="button" className="log-summary" aria-expanded={open} onClick={() => setOpen(!open)}>
@@ -99,12 +80,8 @@ function MealCard({ item, active, onChange, onRemove }) {
           {item.meal_items?.map((part, index) => <p className="log-part" key={index}>{part.name} · {part.grams} g <b>{whole.format(part.calories)} kcal</b></p>)}
           {item.product_id && <p className="tab-note">{item.quantity} serving{item.quantity === 1 ? '' : 's'}</p>}
           <div className="log-tools">
-            <select aria-label={'Meal type for ' + item.display_name} value={mealType(item)} disabled={busy} onChange={event => update(event.target.value)}>
-              {types.map(type => <option key={type}>{type}</option>)}
-            </select>
-            <button className="icon-button" aria-label={'Remove ' + item.display_name} disabled={busy} onClick={() => update(null)}><Trash2 size={16} /></button>
+            <MealActions item={item} category={mealType(item)} onChanged={onChange} onRemoved={onRemove} />
           </div>
-          {error && <p role="alert">{error}</p>}
         </div>
       </motion.div>}
     </AnimatePresence>
@@ -118,7 +95,6 @@ export default function MealTimeline() {
   const [filter, setFilter] = useState('All');
   const [data, setData] = useState(null);
   const [attempt, setAttempt] = useState(0);
-  const { workspaceCache } = useAuth();
   const reduced = useReducedMotion();
   useEffect(() => {
     const controller = new AbortController();
@@ -134,7 +110,6 @@ export default function MealTimeline() {
   const total = meals.reduce((sum, item) => sum + item.nutrients.calories, 0);
   const scan = '/log-food?scan=1&date=' + date;
   function change(id, type) {
-    workspaceCache.current.clear();
     setData(prev => prev?.date !== date ? prev : { date, meals: type
       ? prev.meals.map(meal => meal.record_id === id ? { ...meal, meal_type: type } : meal)
       : prev.meals.filter(meal => meal.record_id !== id) });

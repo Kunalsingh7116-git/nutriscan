@@ -9,6 +9,7 @@ import { getAll } from '../utils/paginatedApi';
 import useReducedMotion from '../hooks/useReducedMotion';
 import { FoodArt, FoodSticker, number, whole, SkyHeader, spring, Tech, useToday } from '../components/TabKit';
 import ShimmerSkeleton from '../components/ui/ShimmerSkeleton';
+import LiquidWater, { useWaterMotion } from '../components/LiquidWater';
 import './Overview.css';
 
 const WeeklyChart = lazy(() => import('../components/WeeklyChart'));
@@ -80,6 +81,7 @@ export default function Dashboard() {
   const [saving, setSaving] = useState(false);
   const [splash, setSplash] = useState(0);
   const [waterError, setWaterError] = useState('');
+  const waterMotion = useWaterMotion();
   const reduced = useReducedMotion();
   useEffect(() => {
     const controller = new AbortController();
@@ -192,6 +194,7 @@ export default function Dashboard() {
               <motion.button type="button" className={'fuel-tile tap-card fuel-' + key}
               whileTap={reduced ? undefined : { scale: .95 }} transition={spring}
               aria-expanded={detail === key} onClick={() => setDetail(detail === key ? null : key)}>
+              {key === 'water' && <LiquidWater progress={progress} granted={waterMotion.granted} />}
               <span className="fuel-label"><Icon size={16} />{name}</span>
               <span className="fuel-total"><strong>{activeData ? <Tech counter key={value}>{key === 'carbs' && incompleteCarbs ? '≥' + number.format(value) : number.format(value)}</Tech> : '—'}</strong> / {whole.format(goal)} {unit}</span>
               <span className="fuel-rail"><motion.span initial={reduced ? false : { scaleX: 0 }} animate={{ scaleX: progress }}
@@ -218,6 +221,7 @@ export default function Dashboard() {
             <span aria-live="polite">{saving ? 'Saving…' : whole.format(water) + ' ml logged'}</span>
             <button aria-label="Add 250 ml" disabled={saving || !activeData || refreshing} onClick={() => changeWater(250)}><Plus size={16} />250 ml</button>
           </div>
+          {waterMotion.prompt}
           {waterError && <p role="alert">{waterError}</p>}
         </> : <>
           <strong>{selectedMetric.name} by meal</strong>

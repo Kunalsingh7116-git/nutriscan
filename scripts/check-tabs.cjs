@@ -1,6 +1,14 @@
 const assert = require('node:assert/strict');
 
+const { waterEffects, review, sample } = require('./check-mobile.cjs');
+
 module.exports = async function checkTabs(page, origin) {
+  await page.addInitScript(() => {
+    window.permissionCount = 0;
+    Object.defineProperty(window, 'DeviceMotionEvent', { configurable: true, value: {
+      requestPermission: async () => { window.permissionCount++; return 'granted'; },
+    } });
+  });
   const today = await page.evaluate(() => {
     localStorage.removeItem('ns_motion');
     return new Date().toLocaleDateString('sv-SE');
@@ -11,6 +19,8 @@ module.exports = async function checkTabs(page, origin) {
     time: ['13:00', '09:40', '08:00'][i], photo_id: i === 0 ? '1' : undefined,
   }));
   const additions = [];
+  const deletes = [];
+  const changes = [];
   const alerts = ['Logging streak', 'Meal reminder', 'High Sodium'].map((alert_type, i) => ({
     alert_id: String(i), alert_type, date: today, status: 'Unread', createdAt: new Date().toISOString(),
     message: ['You logged meals on 3 consecutive days.', 'Time to check your food log.', 'Sodium reference exceeded.'][i],
@@ -37,7 +47,17 @@ module.exports = async function checkTabs(page, origin) {
       additions.push(body);
       return send({});
     }
-    if (url.pathname.endsWith('/type')) return send(body);
+    if (url.pathname.endsWith('/type') && method === 'PATCH') {
+      changes.push([url.pathname, body.meal_type]);
+      return send(body);
+    }
+    if (url.pathname.startsWith('/api/consumption/') && method === 'DELETE') {
+      deletes.push(url.pathname);
+      if (deletes.length === 1) return route.fulfill({ status: 503, json: {} });
+      return send({});
+    }
+    if (url.pathname === '/api/saved-foods/s1') return send({ _id: 's1', title: 'Rice bowl', photo_id: '1',
+      items: ['Basmati rice', 'Paneer','Peas','Carrots','Beans','Curd'].map(name => ({ ...values, name, grams: 120 })) });
     if (url.pathname === '/api/consumption/trending') return send([{ product: 'p1', count: 2 }]);
     if (url.pathname === '/api/food-products') return send([
       { product_id: 'p1', product_name: 'Paneer tikka', category: 'Indian', serving_size: '180g', nutrition: values },
@@ -82,6 +102,7 @@ module.exports = async function checkTabs(page, origin) {
       await page.locator('.water-quick').tap();
       await page.getByText('1,250 ml logged').waitFor();
       assert.equal(water, 1250);
+      await waterEffects(page);
       await page.locator('.fuel-scan').tap();
       await page.waitForSelector('.log-scanner');
       await page.getByRole('button', { name: 'Try an example scan' }).tap();
@@ -92,6 +113,10 @@ module.exports = async function checkTabs(page, origin) {
       await page.locator('.review-totals').waitFor();
       await check('scan result');
       await page.getByRole('button', { name: 'Finish example' }).tap();
+      await review(page, origin);
+      const logged = additions.pop();
+      assert.equal(logged.savedFoodId, 's1');
+      assert.equal(logged.items.at(-1).grams, 180);
     }
     await navigate('/log-food');
     await page.waitForSelector('.log-summary');
@@ -114,9 +139,39 @@ module.exports = async function checkTabs(page, origin) {
       await page.locator('.log-summary').first().tap();
       await page.waitForSelector('.log-disclosure', { state: 'detached' });
       await page.locator('.log-summary').first().tap();
-      await page.locator('.log-tools select').selectOption('Snacks');
+      const dialog = page.getByRole('dialog');
+      const option = name => dialog.getByRole('button', { name, exact: true });
+      const category = page.locator('.category-trigger').first();
+      await category.tap();
+      await dialog.waitFor();
+      assert.equal(await option('Breakfast').getAttribute('aria-pressed'), 'true');
+      await page.keyboard.press('Escape');
+      await page.waitForSelector('.action-dialog', { state: 'detached' });
+      assert.equal(changes.length, 0);
+      await category.tap();
+      await page.waitForTimeout(520);
+      await sample(page, 'category');
+      await option('Snacks').tap();
       await page.waitForFunction(() => document.querySelectorAll('.log-summary').length === 1);
+      assert.deepEqual(changes, [['/api/consumption/1/type', 'Snacks']]);
       await pill('Meal filters', 'All');
+      await page.locator('.log-summary').first().tap();
+      const remove = page.locator('.remove-meal').first();
+      await remove.tap();
+      await page.waitForTimeout(550);
+      await sample(page, 'remove');
+      await option('Cancel').tap();
+      await page.waitForSelector('.action-dialog', { state: 'detached' });
+      assert.equal(deletes.length, 0);
+      await remove.tap();
+      await option('Remove').tap();
+      await dialog.getByRole('alert').waitFor();
+      assert.equal(await page.locator('.log-summary').count(), 3);
+      await option('Remove').tap();
+      await page.waitForSelector('.action-dialog', { state: 'detached' });
+      assert.deepEqual(deletes, ['/api/consumption/0','/api/consumption/0']);
+      assert.equal(await page.locator('.log-summary').count(), 2);
+      console.log('PASS category sheet, Escape, cancel, delete error and retry');
       await page.locator('.day-strip button').nth(5).tap();
       await page.getByText('No meals logged yet').waitFor();
       await page.getByRole('button', { name: 'Today', exact: true }).tap();

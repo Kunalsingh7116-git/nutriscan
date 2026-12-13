@@ -126,6 +126,10 @@ async function check() {
         console.log('PASS badge setting, reduced motion, activity pills and dock');
       }
     }
+    for (const width of [320, 390]) {
+      guest = width === 320;
+      await require('./check-mobile.cjs').editor(page, origin, width);
+    }
     await require('./check-tabs.cjs')(page, origin);
     await require('./check-setup.cjs')(page, origin);
     assert.deepEqual(errors, []);
