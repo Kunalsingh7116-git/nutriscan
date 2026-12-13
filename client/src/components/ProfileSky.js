@@ -51,26 +51,20 @@ function Sticker({ name, reduced }) {
   }
   return <div className={'sky-sticker sticker-' + name} aria-hidden="true"
     onPointerMove={attract} onPointerLeave={() => { x.set(0); y.set(0); }}>
-    <motion.svg tabIndex={-1} viewBox="0 0 100 100" style={reduced ? undefined : { x, y }}
+    <motion.div tabIndex={-1} style={reduced ? undefined : { x, y }}
       initial={false} whileHover={reduced ? undefined : { scale: 1.14, rotate: 9 }}
       whileTap={reduced ? undefined : { scale: .82, rotate: -12 }} transition={{ type: 'spring', ...spring }}>
-      <g filter="url(#sticker-edge)">{stickers[name]}</g>
-    </motion.svg>
+      <svg viewBox="0 0 100 100">
+        <g className="sticker-outline">{stickers[name]}</g>
+        {stickers[name]}
+      </svg>
+    </motion.div>
   </div>;
 }
 
 export default function ProfileSky({ user }) {
   const reduced = useReducedMotion();
   return <header className="profile-sky">
-    <svg width="0" height="0" aria-hidden="true" style={{ position: 'absolute' }}>
-      <defs>
-        <filter id="sticker-edge" x="-20%" y="-20%" width="140%" height="140%">
-          <feMorphology in="SourceAlpha" operator="dilate" radius="4" result="outline" />
-          <feFlood floodColor="white" /><feComposite in2="outline" operator="in" />
-          <feMerge><feMergeNode /><feMergeNode in="SourceGraphic" /></feMerge>
-        </filter>
-      </defs>
-    </svg>
     <div className="sky-art">
       <svg viewBox="0 0 420 200" preserveAspectRatio="none" aria-hidden="true" className="sky-clouds">
         <path fill="#fff" opacity=".47" d="M0 55q18-1 20 17 34-11 37 17 23-5 29 14H0ZM420 40q-20-2-27 11-26-5-29 17-29-3-30 15h86Z"/>

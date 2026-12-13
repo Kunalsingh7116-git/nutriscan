@@ -42,6 +42,8 @@
   height: 44px;
 }
 .sky-sticker { position: absolute; user-select: none; -webkit-tap-highlight-color: transparent; }
+.sticker-outline > * { stroke: white; stroke-width: 9px; stroke-linejoin: round; stroke-linecap: round; }
+.sticker-bowl .sticker-outline > :first-child { stroke-width: 14px; }
 .sky-sticker svg { display: block; width: 100%; overflow: visible; filter: drop-shadow(0 4px 3px #15477230); }
 .sticker-avocado { width: 17%; left: 16%; top: 10%; transform: rotate(-17deg); }
 .sticker-fire { width: 13%; right: 20%; top: 10%; transform: rotate(12deg); }
@@ -101,6 +103,7 @@
   isolation: isolate;
 }
 .memory-print {
+  backface-visibility: hidden;
   position: relative;
   flex: none;
   width: 34%;
@@ -120,6 +123,13 @@
 .memory-print .stored-meal-photo img { min-width: 0; min-height: 0; }
 .memory-print[aria-pressed="true"] .memory-caption { white-space: normal; overflow-wrap: anywhere; }
 .memory-caption { display: block; padding: 8px 4px 5px; font: 700 clamp(11px, 3vw, 14px)/1.2 var(--heading); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+@media (max-width: 860px) {
+  .app-layout:has(.account-surface) .mobile-bottom-nav {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background: #f8fcf1f7;
+  }
+}
 @media (min-width: 601px) {
   .sky-clouds { mask-image: linear-gradient(to right, transparent, black 12%, black 88%, transparent); }
   .profile-sky { background: linear-gradient(#55bdff, #a8eaff 48%, white 96%); }

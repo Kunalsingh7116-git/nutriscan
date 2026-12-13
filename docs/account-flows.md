@@ -22,7 +22,7 @@
 - At mobile and desktop widths, open Account Settings from Profile and cancel account deletion. Verify focus returns to **Delete Account**. Use a disposable account to check password confirmation, deletion, and the sign-in confirmation. Check **Log Out** and exercise both tapping and scrubbing the mobile navigation with normal and reduced motion.
 - Run `npm --prefix client test -- --watchAll=false --runInBand` and `npm run build`. To run the backend integration suite, point `NUTRISCAN_AUDIT_MONGO_PORT` at a disposable local MongoDB replica set and run `node --test server/*.test.js`. The test stubs the email provider and uses a randomly named test database.
 
-The optional browser check runs after building the client. With `playwright-core` and `@sparticuz/chromium` available in the test environment, run `node scripts/check-profile.cjs`. It uses synthetic accounts and local fixtures.
+The optional browser check runs after building the client. Include `[check-ui]` in a commit message to run it on a Vercel preview. With `playwright-core` and `@sparticuz/chromium` available in the test environment, run `node scripts/check-profile.cjs`. It uses synthetic accounts and local fixtures.
 
 ## Earlier Profile and Alerts release verification
 

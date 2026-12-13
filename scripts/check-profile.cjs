@@ -9,18 +9,20 @@ const browserBinary = require('@sparticuz/chromium');
 async function check() {
   const app = express();
   const root = path.join(__dirname, '../client/build');
+  app.get('/_vercel/insights/script.js', (_, res) => res.type('js').send(''));
   app.use(express.static(root));
-  app.get('*', (_, res) => res.sendFile(path.join(root, 'index.html')));
+  app.get(['/login', '/profile', '/profile/*'], (_, res) => res.sendFile(path.join(root, 'index.html')));
   const server = app.listen(0, '127.0.0.1');
   await new Promise(resolve => server.once('listening', resolve));
   const origin = 'http://127.0.0.1:' + server.address().port;
   let browser;
   try {
-    browser = await chromium.launch({ executablePath: await browserBinary.executablePath(), args: browserBinary.args, headless: true });
+    browserBinary.setGraphicsMode = false;
+    browser = await chromium.launch({ executablePath: await browserBinary.executablePath(), args: [...browserBinary.args, '--disable-gpu'], headless: true });
     const page = await browser.newPage({ viewport: { width: 360, height: 800 }, hasTouch: true, isMobile: true });
     page.setDefaultTimeout(6500);
     const errors = [];
-    page.on('pageerror', e => errors.push(e.message));
+    page.on('pageerror', e => errors.push(e.stack || e.message));
     let guest = true;
     const photos = ['Toast', 'Rice bowl', 'Salad'].map((meal_name, i) =>
       ({ meal_name, record_id: String(i), photo_id: String(i + 1), time: '12:10' }));
@@ -70,6 +72,8 @@ async function check() {
       if (width === 390) {
         await page.emulateMedia({ reducedMotion: 'no-preference' });
         await page.waitForSelector('html[data-motion=full]');
+        await page.evaluate(() => Promise.all([...document.images].map(image => image.decode())));
+        await page.waitForTimeout(1300);
         await page.evaluate(() => {
           window.samples = [];
           const start = performance.now();
@@ -96,7 +100,7 @@ async function check() {
       assert.ok(layout.centered);
       if (width < 861) assert.equal(layout.sky, layout.viewport);
       if (width === 390) {
-        await page.waitForTimeout(100);
+        await page.waitForTimeout(250);
         const sample = await page.evaluate(() => {
           const frames = window.samples;
           return Math.round(1000 * (frames.length - 1) / (frames[frames.length - 1] - frames[0]));
