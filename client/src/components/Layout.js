@@ -24,6 +24,14 @@ export default function Layout() {
   const reduced = useReducedMotion();
   const { pathname } = useLocation();
   const [unreadCount, setUnreadCount] = useState(0);
+  const badgeKey = 'ns_alert_badges_' + user.user_id;
+  const [showBadges, setShowBadges] = useState(() => {
+    try { return localStorage.getItem(badgeKey) !== 'off'; } catch { return true; }
+  });
+  function toggleBadges() {
+    try { localStorage.setItem(badgeKey, showBadges ? 'off' : 'on'); } catch { /* Session only. */ }
+    setShowBadges(!showBadges);
+  }
   const activeTab = Math.max(0, navItems.findIndex(item => pathname === item.to || pathname.startsWith(item.to + '/')));
 
   useLayoutEffect(() => {
@@ -31,6 +39,10 @@ export default function Layout() {
   }, [pathname]);
 
   useEffect(() => {
+    if (!showBadges) {
+      setUnreadCount(0);
+      return;
+    }
     let pending;
     function refreshAlerts() {
       if (document.hidden || pending) return;
@@ -51,7 +63,7 @@ export default function Layout() {
       document.removeEventListener('visibilitychange', refreshAlerts);
       window.removeEventListener('nutriscan:alerts-updated', refreshAlerts);
     };
-  }, []);
+  }, [showBadges]);
 
   return (
     <div className="app-layout">
@@ -87,7 +99,7 @@ export default function Layout() {
             <div className="workspace-actions">{user?.isGuest && <Link className="tag tag-green" to="/profile">Guest</Link>}<Link className="icon-button" to="/alerts" aria-label={unreadCount ? `Alerts, ${unreadCount} unread` : 'Alerts'}><Bell size={19} aria-hidden="true" /></Link></div>
           </div>
         </header>
-        <main id="page-content" tabIndex={-1} data-focus-target key={pathname} className="route-scene"><Suspense fallback={<RouteLoading />}><Outlet /></Suspense></main>
+        <main id="page-content" tabIndex={-1} data-focus-target key={pathname} className="route-scene"><Suspense fallback={<RouteLoading />}><Outlet context={{ showBadges, toggleBadges }} /></Suspense></main>
       </div>
       <MobileNavigation items={navItems} activeTab={activeTab} unreadCount={unreadCount} reduced={reduced} />
     </div>

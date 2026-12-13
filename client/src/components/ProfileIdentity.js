@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { ArrowLeft, UserRound } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import ShinyText from './ui/ShinyText';
 import useReducedMotion from '../hooks/useReducedMotion';
 
 export function accountName(user) {
@@ -33,7 +34,7 @@ export function ProfilePageHeader({ title, back, backLabel, children }) {
   return (
     <header className="profile-page-header">
       {back && <Link className="icon-button" to={back} aria-label={backLabel} viewTransition={!reduced}><ArrowLeft size={20} aria-hidden="true" /></Link>}
-      <h1 ref={heading} tabIndex={back ? -1 : undefined} data-focus-target={back ? true : undefined}>{title}</h1>
+      <h1 ref={heading} tabIndex={back ? -1 : undefined} data-focus-target={back ? true : undefined}><ShinyText>{title}</ShinyText></h1>
       {children}
     </header>
   );

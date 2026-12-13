@@ -255,6 +255,14 @@ test('supported app security flows on a disposable local MongoDB replica set', {
   }, token);
   assert.equal(logged.status, 201);
   assert.equal(logged.json.photo_id, uploaded.json.id);
+  const summaryPath = '/consumption/profile?date=' + date;
+  const summary = (await request(summaryPath, 'GET', undefined, token)).json;
+  assert.equal(summary.total, 2);
+  assert.equal(summary.streak, 1);
+  assert.deepEqual(summary.photos.map(p => p.photo_id), [uploaded.json.id]);
+  const otherSummary = (await request(summaryPath, 'GET', undefined, other.json.token)).json;
+  assert.equal(otherSummary.total, 0);
+  assert.deepEqual(otherSummary.photos, []);
   const [saved] = (await request('/saved-foods', 'GET', undefined, token)).json;
   assert.match(saved._id, /^[0-9a-f-]{36}$/);
   assert.equal((await request('/saved-foods/' + saved._id, 'GET', undefined, token)).status, 200);

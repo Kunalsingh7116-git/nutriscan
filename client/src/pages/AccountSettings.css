@@ -60,10 +60,8 @@
   border-radius: 50%;
   background: var(--surface);
   box-shadow: 0 2px 5px #17382224;
-  transition: transform 240ms var(--motion-spring);
 }
 .account-setting-switch[aria-checked="true"]::before { background: var(--accent); }
-.account-setting-switch[aria-checked="true"] span { transform: translateX(22px); }
 .btn.account-setting-logout {
   min-height: 46px;
   width: 100%;

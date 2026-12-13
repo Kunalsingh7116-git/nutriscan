@@ -4,7 +4,7 @@ import { NavLink, useNavigate } from 'react-router-dom';
 import useHorizontalScrub from '../hooks/useHorizontalScrub';
 import { preloadRoute } from '../utils/routeLoaders';
 
-const selectionSpring = { type: 'spring', stiffness: 385, damping: 31 };
+const selectionSpring = { type: 'spring', stiffness: 420, damping: 32, mass: .86 };
 const noMotion = { duration: 0 };
 
 export default function MobileNavigation({ items, activeTab, unreadCount, reduced }) {
@@ -52,8 +52,8 @@ export default function MobileNavigation({ items, activeTab, unreadCount, reduce
       <div className="nav-track" data-scrubbing={scrubbing || undefined}
         {...scrub}>
         <div className="nav-indicator-clip" aria-hidden="true"><motion.span className="nav-active-indicator" initial={false}
-          animate={{ x: `${(dragPosition ?? activeTab) * 100}%`, scale: !reduced && scrubbing ? 1.04 : 1 }}
-          transition={{ x: reduced || scrubbing ? noMotion : selectionSpring, scale: reduced ? noMotion : selectionSpring }} /></div>
+          animate={{ x: `${(dragPosition ?? activeTab) * 100}%`, scaleX: !reduced && scrubbing ? 1.12 : 1 }}
+          transition={{ x: reduced || scrubbing ? noMotion : selectionSpring, scaleX: reduced ? noMotion : selectionSpring }} /></div>
         {items.map(({ to, Icon, label }, index) => (
           <NavLink key={to} to={to} className="mobile-nav-item" draggable={false}
             data-nav-tab={index} data-scrub-item={index} data-selected={index === selected || undefined}
@@ -63,7 +63,11 @@ export default function MobileNavigation({ items, activeTab, unreadCount, reduce
                 navigator.vibrate?.(8);
               }
             }}>
-            <Icon size={19} aria-hidden="true" />
+            <motion.span className="dock-icon" initial={false} aria-hidden="true"
+              animate={{ y: index === selected && !reduced ? -1 : 0, scale: index === selected && !reduced ? 1.09 : 1 }}
+              transition={reduced ? noMotion : selectionSpring}>
+              <Icon size={19} />
+            </motion.span>
             <span>{label}</span>
             {to === '/alerts' && unreadCount > 0 && <span className="nav-count" aria-label={`${unreadCount} unread`}>{unreadCount}</span>}
           </NavLink>
