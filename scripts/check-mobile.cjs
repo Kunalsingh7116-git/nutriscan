@@ -42,10 +42,9 @@ async function editor(page, origin, width) {
 async function waterEffects(page, origin) {
   const surface = '.water-glass > g';
   await page.waitForFunction(selector => document.querySelector(selector).getAttribute('transform').startsWith('translate(0 37.50'), surface);
-  assert.equal(await page.evaluate(() => window.permissionCount), 0);
-  await page.getByRole('button', { name: 'Enable tilt & shake' }).tap();
-  await page.waitForSelector('.water-permission', { state: 'detached' });
   assert.equal(await page.evaluate(() => window.permissionCount), 1);
+  assert.equal(await page.locator('.metric-detail button').count(), 2);
+  await clearOfDock(page, '.water-controls');
   const tilt = await page.evaluate(async () => {
     const angle = (screen.orientation?.angle || window.orientation || 0) * Math.PI / 180;
     const path = document.querySelector('.water-glass g path:last-of-type');
@@ -74,15 +73,57 @@ async function waterEffects(page, origin) {
   await page.waitForSelector('.water-bubble', { state: 'detached' });
   assert.equal(await page.locator(surface).getAttribute('transform'), 'translate(0 37.5)');
   await page.emulateMedia({ reducedMotion: 'no-preference' });
-  await page.goto(origin + '/dashboard?deny');
-  await page.waitForSelector('.reel-item');
-  await page.waitForSelector('.session-pages[inert]', { state: 'detached' });
+  async function openWater(query) {
+    await page.goto(origin + '/dashboard?' + query);
+    await page.waitForSelector('.reel-item');
+    await page.waitForSelector('.session-pages[inert]', { state: 'detached' });
+    await page.waitForSelector('.water-glass.water-moving');
+    assert.equal(await page.evaluate(() => window.permissionCount), 0);
+  }
+  await openWater('auto');
+  // Before any tap, verify devices that only send orientation events.
+  await page.evaluate(() => {
+    const event = new Event('deviceorientation');
+    const angle = (screen.orientation?.angle ?? window.orientation ?? 0) * Math.PI / 180;
+    event.gamma = 40 * Math.cos(angle);
+    event.beta = 40 * Math.sin(angle);
+    window.dispatchEvent(event);
+  });
+  await page.waitForFunction(() => {
+    const [left, right] = document.querySelector('.water-glass g path:last-of-type').getAttribute('d').split('L160 ');
+    return parseFloat(left.slice(3)) - parseFloat(right) > 15;
+  });
+  await openWater('deny');
+  await page.locator('.water-quick').tap();
   await page.locator('.fuel-water').tap();
-  await page.waitForTimeout(550);
-  await clearOfDock(page, '.water-permission');
-  await page.locator('.water-permission').tap();
-  await page.waitForSelector('.water-unavailable');
-  await page.waitForSelector('.water-glass.water-moving');
+  await page.getByText('1,500 ml logged').waitFor();
+  await page.getByRole('button', { name: 'Remove 250 ml' }).tap();
+  await page.getByText('1,250 ml logged').waitFor();
+  assert.equal(await page.evaluate(() => window.permissionCount), 1);
+  assert.equal(await page.locator('.metric-detail button').count(), 2);
+  assert.equal(await page.locator('.metric-detail p').count(), 0);
+
+  // Hover changes the surface slope but must never write to the log.
+  for (const selector of ['.water-quick', '.water-controls button:first-child', '.water-controls button:last-child']) {
+    await page.waitForTimeout(950);
+    const peak = await page.locator(selector).evaluate(async button => {
+      const path = document.querySelector('.water-glass g path:last-of-type');
+      const slope = () => {
+        const [left, right] = path.getAttribute('d').split('L160 ');
+        return parseFloat(right) - parseFloat(left.slice(3));
+      };
+      const before = slope();
+      button.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' }));
+      let movement = 0;
+      for (let frame = 0; frame < 20; frame++) {
+        await new Promise(requestAnimationFrame);
+        movement = Math.max(movement, Math.abs(slope() - before));
+      }
+      return movement;
+    });
+    assert.ok(peak > 1, selector + ' should ripple on hover, got ' + peak);
+  }
+  await page.getByText('1,250 ml logged').waitFor();
   const box = await page.locator('.fuel-water').boundingBox();
   await page.mouse.move(box.x + 8, box.y + box.height / 2);
   await page.waitForFunction(() => {
@@ -90,7 +131,7 @@ async function waterEffects(page, origin) {
     return parseFloat(left.slice(3)) - parseFloat(right) > 6;
   });
   assert.equal(await page.locator('.water-quick').isEnabled(), true);
-  console.log('PASS water level, simulated tilt, shake, reduced motion, permission denial and pointer fallback');
+  console.log('PASS automatic orientation, first tap, tilt, shake, reduced motion, denied access, plus/minus and hover ripples');
 }
 
 async function review(page, origin) {

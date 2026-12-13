@@ -1,34 +1,48 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
-import { Waves } from 'lucide-react';
+import { useEffect, useId, useLayoutEffect, useRef } from 'react';
 import useReducedMotion from '../hooks/useReducedMotion';
 
 const clamp = (v, bound) => Math.max(-bound, Math.min(bound, v));
 const still = 'M0 0H160V110H0Z';
-let motionGranted = false;
+const screenAngle = () => (window.screen.orientation?.angle ?? window.orientation ?? 0) * Math.PI / 180;
 
-// On iOS this call must come directly from a user gesture. Logging water never prompts.
-export function useWaterMotion() {
-  const [access, setAccess] = useState(() => {
-    if (!window.isSecureContext || !window.DeviceMotionEvent) return 'unavailable';
-    if (motionGranted) return 'granted';
-    return typeof window.DeviceMotionEvent.requestPermission === 'function' ? 'ask' : 'granted';
-  });
-  const reduced = useReducedMotion();
-  async function allow() {
-    try {
-      setAccess('asking');
-      const result = await window.DeviceMotionEvent.requestPermission();
-      motionGranted = result === 'granted';
-      setAccess(motionGranted ? 'granted' : 'denied');
-    } catch { setAccess('denied'); }
+// WebKit shares accelerometer and gyroscope access across both events.
+// Remember one decision per document, including denial, across dashboard visits.
+let permission;
+function listenForMotion(onMotion, onOrientation) {
+  if (!window.isSecureContext) return;
+  const gate = [window.DeviceMotionEvent, window.DeviceOrientationEvent]
+    .find(api => typeof api?.requestPermission === 'function');
+  let active = true;
+  function connect(result) {
+    if (!active || result !== 'granted') return;
+    window.addEventListener('devicemotion', onMotion, { passive: true });
+    window.addEventListener('deviceorientation', onOrientation, { passive: true });
   }
-  const prompt = !reduced && (access === 'ask' || access === 'asking')
-    ? <button type="button" className="water-permission" disabled={access === 'asking'} onClick={allow}>
-        <Waves size={16} />Enable tilt &amp; shake
-      </button>
-    : !reduced && access === 'denied'
-      ? <p className="water-unavailable" role="status">Motion is off. Tap the card to make ripples.</p> : null;
-  return { granted: access === 'granted', prompt };
+  function clearGesture() {
+    window.removeEventListener('pointerup', activate, true);
+    window.removeEventListener('click', activate, true);
+  }
+  function activate(event) {
+    if (!event.isTrusted) return;
+    clearGesture();
+    // Call synchronously while the browser still recognizes the tap.
+    try {
+      permission = Promise.resolve(gate.requestPermission()).catch(() => 'denied');
+    } catch { permission = Promise.resolve('denied'); }
+    permission.then(connect);
+  }
+  if (!gate) connect('granted');
+  else if (permission) permission.then(connect);
+  else {
+    window.addEventListener('pointerup', activate, { capture: true, passive: true });
+    window.addEventListener('click', activate, { capture: true, passive: true });
+  }
+  return () => {
+    active = false;
+    clearGesture();
+    window.removeEventListener('devicemotion', onMotion);
+    window.removeEventListener('deviceorientation', onOrientation);
+  };
 }
 
 // One short path per layer. Opposite edges move around the measured fill line.
@@ -43,7 +57,7 @@ function wave(phase, tilt, amplitude) {
   return path + 'V150H0Z';
 }
 
-export default function LiquidWater({ progress, granted }) {
+export default function LiquidWater({ progress, rippleRef }) {
   const reduced = useReducedMotion();
   const svg = useRef(null);
   const water = useRef(null);
@@ -79,13 +93,31 @@ export default function LiquidWater({ progress, granted }) {
       pointer = clamp(((event.clientX - bounds.left) / bounds.width - .5) * 16, 8);
     }
     function release() { pointer = 0; }
-    function splash() { ripple = 5; }
+    function splash() { pulse(0, 5); }
+    function pulse(direction, strength) {
+      ripple = Math.max(ripple, strength);
+      velocity = clamp(velocity + direction * strength * 7, 155);
+      start();
+    }
+
+    // Use orientation for tilt when recent accelerometer readings lack gravity.
+    let lastGravity = -Infinity;
+    function orient({ beta, gamma }) {
+      if (!running || performance.now() - lastGravity < 350) return;
+      if (!Number.isFinite(beta) && !Number.isFinite(gamma)) return;
+      const pitch = (beta || 0) * Math.PI / 180;
+      const roll = (gamma || 0) * Math.PI / 180;
+      const angle = screenAngle();
+      const across = -Math.sin(roll) * Math.cos(pitch) * Math.cos(angle) - Math.sin(pitch) * Math.sin(angle);
+      gravity = clamp(across * 22.5, 21);
+    }
 
     function sense(event) {
+      if (!running) return;
       const sample = event.accelerationIncludingGravity;
       const acceleration = event.acceleration;
       if (!sample && !acceleration) return;
-      const angle = (window.screen.orientation?.angle ?? window.orientation ?? 0) * Math.PI / 180;
+      const angle = screenAngle();
       const lateral = v => (v?.x || 0) * Math.cos(angle) - (v?.y || 0) * Math.sin(angle);
       const across = lateral(sample);
       // Prefer gravity-free acceleration. Older devices only supply the combined vector.
@@ -96,6 +128,7 @@ export default function LiquidWater({ progress, granted }) {
           (sample.z || 0) - (lastSample.z || 0)) : 0;
       lastSample = sample;
       if (Number.isFinite(sample?.x) || Number.isFinite(sample?.y)) {
+        lastGravity = performance.now();
         gravity = clamp((across - lateral(acceleration)) * 2.3, 21);
       }
       if (strength > .6) {
@@ -116,22 +149,23 @@ export default function LiquidWater({ progress, granted }) {
       }
       velocity += ((gravity + pointer - tilt) * 78 - velocity * 5.8) * dt;
       tilt += velocity * dt;
-      ripple *= Math.exp(-3.1 * dt);
+      ripple = ripple > .05 ? ripple * Math.exp(-3.1 * dt) : 0;
       phase += dt * (1.8 + ripple * .7);
       const height = Math.min(100, Math.max(0, level.current * 100));
       const edge = Math.min(1, height / 10, (100 - height) / 10);
-      const amplitude = (2.8 + ripple + Math.min(3, Math.abs(lift) * 4)) * edge;
+      // Even an empty or full card can show a transient ripple along its edge.
+      const amplitude = (2.8 + Math.min(3, Math.abs(lift) * 4)) * edge + ripple * (.48 + .52 * edge);
       const slope = clamp(tilt, Math.min(28, height * .82, (100 - height) * .82));
       surface.setAttribute('transform', 'translate(0 ' + (100 - height).toFixed(2) + ')');
       rear.current.setAttribute('d', wave(phase * -.8 + 2, slope, amplitude * 1.15));
       front.current.setAttribute('d', wave(phase, slope, amplitude));
-      if (height || target.current) animation = requestAnimationFrame(draw);
+      if (height || target.current || ripple) animation = requestAnimationFrame(draw);
       else stop();
     }
 
     function stop() {
       cancelAnimationFrame(animation);
-      if (running && granted) window.removeEventListener('devicemotion', sense);
+      lastGravity = -Infinity;
       running = false;
       lastSample = null;
       gravity = 0;
@@ -139,14 +173,15 @@ export default function LiquidWater({ progress, granted }) {
     }
     function start() {
       if (!active || !visible || document.hidden) { stop(); return; }
-      if (running || (!target.current && !level.current)) return;
+      if (running || (!target.current && !level.current && !ripple)) return;
       running = true;
       previousTime = performance.now();
       frame.classList.add('water-moving');
-      if (granted) window.addEventListener('devicemotion', sense, { passive: true });
       animation = requestAnimationFrame(draw);
     }
-    wake.current = () => { ripple = 4; start(); };
+    const unsubscribe = listenForMotion(sense, orient);
+    rippleRef.current = pulse;
+    wake.current = () => pulse(0, 4);
     const observer = typeof IntersectionObserver === 'function' ? new IntersectionObserver(([entry]) => {
       visible = entry.isIntersecting;
       start();
@@ -160,6 +195,8 @@ export default function LiquidWater({ progress, granted }) {
     return () => {
       active = false;
       stop();
+      unsubscribe?.();
+      rippleRef.current = null;
       wake.current = null;
       observer?.disconnect();
       document.removeEventListener('visibilitychange', start);
@@ -167,7 +204,7 @@ export default function LiquidWater({ progress, granted }) {
       card.removeEventListener('pointerleave', release);
       card.removeEventListener('pointerdown', splash);
     };
-  }, [granted, reduced]);
+  }, [reduced, rippleRef]);
 
   return <svg ref={svg} viewBox="0 0 160 100" preserveAspectRatio="none" aria-hidden="true" className="water-glass">
     <defs>

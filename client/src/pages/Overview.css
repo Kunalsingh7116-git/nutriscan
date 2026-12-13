@@ -117,7 +117,7 @@ button.fuel-ring { background: none; border: 0; color: inherit; border-radius: 5
 .metric-detail .inline-link { display:inline-flex; padding-block: 10px 2px; }
 
 .fuel-cell .fuel-water { position: relative; isolation: isolate; overflow: hidden; color: #073957; }
-.metric-detail:has(.water-controls) { scroll-margin-bottom: 86px; }
+.metric-detail:has(.water-controls) { scroll-margin-bottom: 12px; }
 .water-glass { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; }
 .water-bubble { opacity: 0; stroke: white; fill: #ffffff52; stroke-width: 1; animation: bubble-rise linear infinite paused; }
 .water-moving .water-bubble { animation-play-state: running; }
@@ -128,6 +128,4 @@ button.fuel-ring { background: none; border: 0; color: inherit; border-radius: 5
   85% { opacity: .76; }
   100% { transform: translate(-3px,4px); opacity: 0; }
 }
-.water-permission { display: flex; align-items: center; justify-content:center; margin: 8px auto 0; gap: 7px; background: #e1f3ff; border: 0; border-radius: 99px; color: #126087; min-height: 42px; padding: 8px 14px; font-weight: 700; cursor:pointer; }
-.water-unavailable { margin-top: 8px; color: #406172; text-align: center; font-size: 13px; }
 .fuel-cell .fuel-water .fuel-rail span { background: #1684c9; }
