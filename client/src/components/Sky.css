@@ -1,0 +1,49 @@
+.profile-sky {
+  margin-inline: calc(-1 * var(--gutter));
+  position: relative;
+  background: linear-gradient(180deg, #50bcfa, #a3e1ff 56%, #edfaff 84%, white);
+}
+.sky-art {
+  position: relative;
+  margin: auto;
+  width: min(100%, 600px);
+  height: clamp(172px, 47vw, 238px);
+}
+.sky-clouds { width: 100%; height: 100%; position: absolute; inset: 0; }
+.profile-sky .profile-avatar {
+  position: absolute;
+  left: 50%;
+  bottom: -3px;
+  transform: translateX(-50%);
+  width: clamp(104px, 30vw, 144px);
+  height: auto;
+  aspect-ratio: 1;
+  border: 5px solid #fff;
+  border-radius: 50%;
+  background: linear-gradient(140deg, #ecffb5, #8cdcb1);
+  font-size: clamp(40px, 12vw, 56px);
+  box-shadow: 0 5px 16px #173c5424;
+}
+.profile-sky .sky-settings {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  border: 0;
+  border-radius: 50%;
+  background: #fffffff0;
+  color: #215a55;
+  width: 44px;
+  height: 44px;
+}
+.sky-sticker { position: absolute; user-select: none; -webkit-tap-highlight-color: transparent; }
+.sticker-outline > * { stroke: white; stroke-width: 9px; stroke-linejoin: round; stroke-linecap: round; }
+.sticker-bowl .sticker-outline > :first-child { stroke-width: 14px; }
+.sky-sticker svg { display: block; width: 100%; overflow: visible; filter: drop-shadow(0 4px 3px #15477230); }
+.sticker-avocado { width: 17%; left: 16%; top: 10%; transform: rotate(-17deg); }
+.sticker-fire { width: 13%; right: 20%; top: 10%; transform: rotate(12deg); }
+.sticker-berry { width: 12%; left: 12%; top: 58%; transform: rotate(-20deg); }
+.sticker-bowl { width: 18%; right: 9%; top: 47%; transform: rotate(11deg); }
+@media (min-width: 601px) {
+  .sky-clouds { mask-image: linear-gradient(to right, transparent, black 12%, black 88%, transparent); }
+  .profile-sky { background: linear-gradient(#55bdff, #a8eaff 48%, white 96%); }
+}

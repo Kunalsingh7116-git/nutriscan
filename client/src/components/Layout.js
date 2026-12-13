@@ -4,6 +4,7 @@ import { Outlet, NavLink, Link, useLocation } from 'react-router-dom';
 import { Bell, BookOpen, Camera, ChevronRight, LayoutGrid, Leaf, Plus, UserRound } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import api from '../utils/api';
+import { dateKey, timeKey } from '../utils/mealDate';
 import Brand from './Brand';
 import { ProfileAvatar } from './ProfileIdentity';
 import RouteLoading from './RouteLoading';
@@ -37,6 +38,36 @@ export default function Layout() {
   useLayoutEffect(() => {
     window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
   }, [pathname]);
+
+  useEffect(() => {
+    if (!user.mealReminder) return;
+    let delivered;
+    let busy = false;
+    let stopped = false;
+    async function checkReminder() {
+      const now = new Date();
+      if (document.hidden || busy || timeKey(now) < user.mealReminder || delivered === dateKey(now)) return;
+      busy = true;
+      try {
+        const { data } = await api.post('/alerts/reminder', { offset: now.getTimezoneOffset() });
+        if (stopped || !data) return;
+        delivered = dateKey(now);
+        if (data.created) {
+          window.dispatchEvent(new Event('nutriscan:reminder'));
+          window.dispatchEvent(new Event('nutriscan:alerts-updated'));
+        }
+      } catch { /* Retry while the app is visible. */ }
+      finally { busy = false; }
+    }
+    checkReminder();
+    const interval = setInterval(checkReminder, 30000);
+    document.addEventListener('visibilitychange', checkReminder);
+    return () => {
+      stopped = true;
+      clearInterval(interval);
+      document.removeEventListener('visibilitychange', checkReminder);
+    };
+  }, [user.mealReminder, user.user_id]);
 
   useEffect(() => {
     if (!showBadges) {
@@ -85,7 +116,7 @@ export default function Layout() {
         <div className="sidebar-note"><span className="sidebar-note-icon"><Leaf size={21} /></span>
           <h2>A little more mindful.</h2><p>One meal at a time. Keep your food story in one place.</p>
           {!/^\/log-food\/?$/i.test(pathname) && (
-            <Link className="btn btn-primary" to="/log-food"><Plus size={16} aria-hidden="true" />Log a meal</Link>
+            <Link className="btn btn-primary" to="/log-food?scan=1"><Plus size={16} aria-hidden="true" />Log a meal</Link>
           )}
         </div>
         <Link className="sidebar-account" to="/profile"><ProfileAvatar user={user} className="account-avatar" fallback="N" />

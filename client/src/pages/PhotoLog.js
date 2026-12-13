@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
-import { ArrowLeft, Camera, Check, ChevronDown, CircleHelp, ImagePlus, ScanLine, Trash2, Utensils } from 'lucide-react';
+import { ArrowLeft, Camera, Check, ChevronDown, CircleHelp, ImagePlus, ScanLine } from 'lucide-react';
+import { SkyHeader } from '../components/TabKit';
+import MealTimeline from './MealTimeline';
 import MealCamera, { readMealPhoto } from '../components/MealCamera';
 import StoredMealPhoto from '../components/StoredMealPhoto';
 import examplePhoto from '../assets/meal-bowl.webp';
 import api from '../utils/api';
 import { exampleMeal } from '../utils/exampleMeal';
-import { dateKey, mealTime, timeKey } from '../utils/mealDate';
+import { logDate, timeKey } from '../utils/mealDate';
 import useReducedMotion from '../hooks/useReducedMotion';
 
 const portions = [
@@ -53,6 +55,12 @@ function mealTitle(scan, items, answers, excluded) {
 }
 
 export default function PhotoLog() {
+  const [params] = useSearchParams();
+  return params.has('saved') || params.has('scan') || params.has('camera')
+    ? <Scanner /> : <MealTimeline />;
+}
+
+function Scanner() {
   const navigate = useNavigate();
   const reducedMotion = useReducedMotion();
   const location = useLocation();
@@ -79,10 +87,6 @@ export default function PhotoLog() {
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const [saveChoice, setSaveChoice] = useState(null);
-  const [history, setHistory] = useState(null);
-  const [historyError, setHistoryError] = useState(false);
-  const [removing, setRemoving] = useState('');
-  const [historyAttempt, setHistoryAttempt] = useState(0);
 
   useEffect(() => () => request.current?.abort(), []);
   useEffect(() => {
@@ -110,13 +114,6 @@ export default function PhotoLog() {
       });
     return () => controller.abort();
   }, [savedId]);
-  useEffect(() => {
-    const controller = new AbortController();
-    api.get('/consumption', { signal: controller.signal, params: { limit: 20 } })
-      .then(({ data }) => setHistory(data))
-      .catch(() => { if (!controller.signal.aborted) setHistoryError(true); });
-    return () => controller.abort();
-  }, [historyAttempt]);
 
   const questionIndex = stage === 'question' ? scan.foods.findIndex((food, index) => food.question && answers[index] === undefined) : -1;
   const previousFocusScene = useRef({ stage, questionIndex });
@@ -258,7 +255,7 @@ export default function PhotoLog() {
       const bytes = crypto.getRandomValues(new Uint8Array(16));
       const id = Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('').replace(/^(........)(....)(....)(....)/, '$1-$2-$3-$4-');
       const now = new Date();
-      saveIdentity.current = { id, date: dateKey(now), time: timeKey(now) };
+      saveIdentity.current = { id, date: logDate(params.get('date')), time: timeKey(now) };
     }
     try {
       const title = mealTitle(scan, items, answers, excluded);
@@ -276,18 +273,6 @@ export default function PhotoLog() {
     } catch (err) {
       setError(err.response?.data?.message || 'Your meal couldn’t be saved. Try again.');
     } finally { setSaving(false); }
-  }
-
-  async function removeMeal(recordId) {
-    if (!window.confirm('Remove this meal from your food log?')) return;
-    setRemoving(recordId);
-    setHistoryError(false);
-    try {
-      await api.delete('/consumption/' + recordId);
-      setHistory(items => items.filter(item => item.record_id !== recordId));
-    } catch {
-      setHistoryError(true);
-    } finally { setRemoving(''); }
   }
 
   const hasReview = stage === 'review' || stage === 'library-choice';
@@ -322,11 +307,14 @@ export default function PhotoLog() {
   const cameraHostStyle = cameraVisible ? { minHeight: cameraOrigin.height } : undefined;
 
   return (
-    <div className="page photo-page">
-      <Link className="inline-link back-link" to="/dashboard"><ArrowLeft size={16} /> Overview</Link>
-      <header className="overview-intro"><div><span className="page-eyebrow">A LITTLE INSIGHT IN EVERY BITE</span><h1>Food log</h1><p>Estimate and log a meal from a single photo.</p></div></header>
+    <div className="page photo-page sky-tab">
+      <SkyHeader title="Log Food" badge={logDate(params.get('date'))} />
+      <div className="tab-head">
+        <Link className="inline-link" to={'/log-food?date=' + logDate(params.get('date'))}><ArrowLeft size={16} /> Food Log</Link>
+        <Link className="inline-link" to={'/log-food/manual?date=' + logDate(params.get('date'))}>Log manually</Link>
+      </div>
       <input ref={uploadInput} type="file" accept={acceptedPhotos} onChange={chooseFile} hidden />
-      <div className="food-log-grid">
+      <div className="log-scanner">
         <section className="card photo-card" aria-label="Log a meal">
           {displayStage === 'start' && <div className="upload-panel meal-camera-host" data-camera-open={cameraVisible || undefined} style={cameraHostStyle}>
             <div {...idleAttributes}>
@@ -443,21 +431,6 @@ export default function PhotoLog() {
           </div>}
         </section>
 
-        <aside className="photo-sidebar">
-          <section className="card">
-            <div className="section-heading"><div><h2>Meal history</h2><p>Your latest food entries</p></div><Utensils size={18} /></div>
-            {historyError && <p className="alert-box alert-error" role="alert">Couldn’t update meal history. <button type="button" className="text-button" onClick={() => { setHistoryError(false); setHistoryAttempt(historyAttempt + 1); }}>Refresh</button></p>}
-            {history?.length ? <ul className="meal-list history-list">
-              {history.map(meal => <li key={meal.record_id}>
-                <StoredMealPhoto id={meal.photo_id} alt={meal.photo_id ? `Photo of ${meal.display_name}` : ''} />
-                <div className="meal-entry-name"><strong>{meal.display_name}</strong><small>{new Date(meal.date + 'T12:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} · {mealTime(meal.date, meal.time)}</small></div>
-                <span className="meal-cal">{Math.round(meal.nutrients.calories)} <small>kcal</small></span>
-                <button type="button" className="icon-button" disabled={!!removing} aria-label={`Remove ${meal.display_name}`} onClick={() => removeMeal(meal.record_id)}><Trash2 size={16} /></button>
-              </li>)}
-            </ul> : <div className="dashboard-empty"><span className="empty-glyph"><Utensils size={22} /></span><strong>{history ? 'No meals logged yet' : historyError ? 'History unavailable' : 'Loading meals…'}</strong></div>}
-          </section>
-          <Link className="inline-link" to="/log-food/manual">Log a food product manually</Link>
-        </aside>
       </div>
     </div>
   );

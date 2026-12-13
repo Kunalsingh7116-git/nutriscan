@@ -5,6 +5,7 @@ const DailyIntakeSchema = new mongoose.Schema({
   intake_id: { type: String, unique: true, default: () => randomUUID() },
   user_id: { type: String, required: true },
   date: { type: String, required: true },
+  water_ml: { type: Number, min: 0, default: 0 },
   total_calories: { type: Number, default: 0 },
   total_sugar: { type: Number, default: 0 },
   total_sodium: { type: Number, default: 0 },

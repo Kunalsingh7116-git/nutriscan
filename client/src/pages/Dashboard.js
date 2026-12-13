@@ -1,22 +1,23 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { CalendarDays, Camera, ChevronLeft, ChevronRight, CircleCheck, Droplet, Flame, Leaf, Utensils, Wheat, Zap } from 'lucide-react';
+import { motion } from 'motion/react';
+import { Beef, CalendarDays, Camera, ChevronLeft, ChevronRight, CircleCheck, Droplet, Flame, Minus, Plus, Utensils, Wheat, Nut } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { dateKey, mealTime } from '../utils/mealDate';
 import api from '../utils/api';
 import { getAll } from '../utils/paginatedApi';
-import StoredMealPhoto from '../components/StoredMealPhoto';
-import NumberTicker from '../components/ui/NumberTicker';
+import useReducedMotion from '../hooks/useReducedMotion';
+import { FoodArt, number, whole, SkyHeader, spring, Tech, useToday } from '../components/TabKit';
 import ShimmerSkeleton from '../components/ui/ShimmerSkeleton';
-const WeeklyChart = lazy(() => import('../components/WeeklyChart'));
+import './Overview.css';
 
+const WeeklyChart = lazy(() => import('../components/WeeklyChart'));
 const metrics = [
-  { key: 'calories', name: 'Calories', unit: 'kcal', goal: 2000, Icon: Flame, tint: 'tangerine' },
-  { key: 'protein', name: 'Protein', unit: 'g', goal: 50, Icon: Zap, tint: 'mint' },
-  { key: 'carbs', name: 'Carbs', unit: 'g', goal: 275, Icon: Wheat, tint: 'lilac' },
-  { key: 'fat', name: 'Fat', unit: 'g', goal: 65, Icon: Droplet, tint: 'gold' },
+  { key: 'protein', name: 'Protein', unit: 'g', goal: 50, Icon: Beef },
+  { key: 'carbs', name: 'Carbs', unit: 'g', goal: 275, Icon: Wheat },
+  { key: 'fat', name: 'Fats', unit: 'g', goal: 65, Icon: Nut },
+  { key: 'water', name: 'Water intake', unit: 'ml', goal: 2000, Icon: Droplet },
 ];
-const number = new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 });
 
 function daysEnding(date) {
   return Array.from({ length: 7 }, (_, index) => {
@@ -29,8 +30,20 @@ function daysEnding(date) {
 export default function Dashboard() {
   const { user, workspaceCache } = useAuth();
   const { state } = useLocation();
-  const today = dateKey();
-  const [date, setDate] = useState(state?.loggedDate || today);
+  const today = useToday();
+  const [picked, setDate] = useState(state?.loggedDate === today ? null : state?.loggedDate);
+  const date = picked || today;
+  const [detail, setDetail] = useState(null);
+  const [streak, setStreak] = useState(null);
+  const [saving, setSaving] = useState(false);
+  const [waterError, setWaterError] = useState('');
+  const reduced = useReducedMotion();
+  useEffect(() => {
+    const controller = new AbortController();
+    api.get('/consumption/profile', { signal: controller.signal, params: { date: today } })
+      .then(({ data }) => { if (!controller.signal.aborted) setStreak(data.streak); }).catch(() => {});
+    return () => controller.abort();
+  }, [today]);
   const [data, setData] = useState(() => {
     const cached = workspaceCache.current.get(date);
     return cached && Date.now() - cached.time < 60000 ? cached.data : null;
@@ -70,105 +83,116 @@ export default function Dashboard() {
   });
   const hour = new Date().getHours();
   const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
-  const firstName = user?.displayName || user?.name?.first?.trim();
-  const calorieGoal = user?.calorieGoal ?? metrics[0].goal;
+  const firstName = (user?.displayName || user?.name?.first || '').trim().split(/\s+/)[0];
+  const calorieGoal = user?.calorieGoal ?? 2000;
 
   function moveDate(step) {
     const next = new Date(selected);
     next.setDate(next.getDate() + step);
     setError(false);
-    setDate(dateKey(next));
+    setWaterError('');
+    setDate(dateKey(next) === today ? null : dateKey(next));
   }
 
-  return (
-    <div className="page dashboard">
-      <header className="overview-intro">
-        <div>
-          <span className="page-eyebrow">YOUR DAILY OVERVIEW</span>
-          <h1>{greeting}{firstName ? `, ${firstName}` : ''}.</h1>
-          <p>Here’s your nutrition at a glance.{activeData && refreshing && <span role="status"> Refreshing…</span>}</p>
-        </div>
-        <div className="day-picker" aria-label="Nutrition date">
-          <button className="icon-button" type="button" onClick={() => moveDate(-1)} aria-label="Previous day"><ChevronLeft size={17} /></button>
-          <span><CalendarDays size={15} aria-hidden="true" />{dateLabel}</span>
-          <button className="icon-button" type="button" onClick={() => moveDate(1)} disabled={date >= today} aria-label="Next day"><ChevronRight size={17} /></button>
-        </div>
-      </header>
+  const water = intake?.water_ml ?? 0;
+  const calories = intake?.total_calories ?? 0;
+  const selectedMetric = metrics.find(metric => metric.key === detail);
+  const logLink = '/log-food?date=' + date;
+  const scanLink = '/log-food?scan=1&date=' + date;
 
-      {state?.loggedDate && <div className="save-notice" role="status"><CircleCheck size={18} />
-        {state.savedToLibrary ? 'Meal logged and saved to your Food Library.' : 'Meal added to your food log.'}
-      </div>}
-      <div className="overview-feature-grid"><section className="scan-hero" aria-labelledby="scan-hero-title">
-        <div className="scan-hero-copy">
-          <div className="scan-kicker"><Camera size={15} aria-hidden="true" /> A PHOTO IS ALL IT TAKES</div>
-          <h2 id="scan-hero-title">Good food.<br />A clearer picture.</h2>
-          <p>Turn your next meal into a little more insight.</p>
-          <Link className="scan-cta" to="/log-food"><Camera size={18} aria-hidden="true" /> Scan a meal</Link>
-        </div>
-        <div className="scan-hero-art" aria-hidden="true">
-          <div className="scan-frame"><i /><i /><i /><i /><span /></div>
-        </div>
-      </section>
-      <section className="daily-balance" aria-labelledby="daily-balance-title">
-        <div className="section-heading"><h2 id="daily-balance-title">Daily energy</h2><Flame size={19} aria-hidden="true" /></div>
-        <div className="energy-ring" style={{ '--energy-progress': `${Math.min(100, (intake?.total_calories || 0) / calorieGoal * 100)}%` }}>
-          <div>{activeData ? <strong><NumberTicker value={intake?.total_calories || 0} /></strong> : <ShimmerSkeleton className="energy-skeleton" label="Loading daily calories" />}<span>kcal logged</span></div>
-        </div><p>{user?.calorieGoal ? 'Daily goal' : 'Daily reference'} <strong>{number.format(calorieGoal)} kcal</strong></p>
-        <span className="energy-caption">{meals.length ? `${meals.length} ${meals.length === 1 ? 'meal' : 'meals'} in your food log` : 'Every meal adds to the picture'}</span>
-      </section></div>
+  async function changeWater(delta) {
+    if (saving || !activeData) return;
+    setSaving(true);
+    setWaterError('');
+    try {
+      const { data: result } = await api.put('/daily-intake/water', { date, water_ml: Math.max(0, water + delta) });
+      workspaceCache.current.delete(date);
+      setData(previous => previous?.date !== date ? previous : {
+        ...previous, intake: [...previous.intake.filter(item => item.date !== date), { ...intake, date, water_ml: result.water_ml }],
+      });
+    } catch { setWaterError('Couldn’t save your water intake. Try again.'); }
+    finally { setSaving(false); }
+  }
 
-      <section className="nutrition-section" aria-labelledby="nutrition-title" aria-busy={!activeData && !error}>
-        <div className="section-heading">
-          <div><h2 id="nutrition-title">Daily nutrition</h2><p>Progress toward your daily reference values</p></div>
-          <Leaf size={20} aria-hidden="true" />
+  return <div className="page sky-tab sky-overview">
+    <SkyHeader title={firstName ? Array.from(firstName).slice(0, 18).join('') : 'Overview'} eyebrow={greeting + (firstName ? ',' : '')}
+      badge={<><Flame size={15} fill="#ffac45" color="#d45617" />{streak == null ? 'Daily overview' : streak + ' day streak'}</>} />
+    {state?.loggedDate === date && <div className="save-notice" role="status"><CircleCheck size={18} />
+      {state.savedToLibrary ? 'Meal logged and saved to your Food Library.' : 'Meal added to your food log.'}
+    </div>}
+    <section className="tab-card fuel-card" aria-labelledby="fuel-heading">
+      <div className="tab-head"><h2 id="fuel-heading">Daily nutrition</h2>
+        <div className="fuel-day">
+          <button type="button" disabled={saving} onClick={() => moveDate(-1)} aria-label="Previous day"><ChevronLeft size={17} /></button>
+          <span><CalendarDays size={15} />{dateLabel}</span>
+          <button type="button" onClick={() => moveDate(1)} disabled={date >= today || saving} aria-label="Next day"><ChevronRight size={17} /></button>
         </div>
-        {error && <div className="alert-box alert-error" role="alert">Nutrition data couldn’t load. <button className="text-button" onClick={() => { setError(false); setAttempt(attempt + 1); }}>Try again</button></div>}
-        <div className="metric-grid">
-          {metrics.map(({ key, name, unit, goal: reference, Icon, tint }) => {
-            const goal = key === 'calories' ? calorieGoal : reference;
-            const value = intake?.['total_' + key] || 0;
-            const progress = Math.min(100, Math.round(value / goal * 100));
-            return (
-              <article className={`metric-card ${tint}`} key={key}>
-                <div className="metric-label"><span className="metric-icon"><Icon size={18} aria-hidden="true" /></span><h3>{name}</h3></div>
-                <div className="metric-value">{activeData ? <NumberTicker value={value} /> : <ShimmerSkeleton className="metric-skeleton" label={`Loading ${name.toLowerCase()}`} />} <span>{unit}</span></div>
-                <span className="metric-goal">of {number.format(goal)} {unit}</span>
-                <div className="metric-track" role="progressbar" aria-label={name + ' reference progress'} aria-valuenow={activeData ? progress : undefined}>
-                  <div style={{ transform: `scaleX(${progress / 100})` }} />
-                </div>
-              </article>
-            );
+      </div>
+      {error && <div className="alert-box alert-error" role="alert">Nutrition data couldn’t load. <button className="text-button" onClick={() => setAttempt(attempt + 1)}>Try again</button></div>}
+      <div className="fuel-grid" aria-busy={refreshing}>
+        <div className="fuel-ring" aria-label="Daily calories">
+          <svg viewBox="0 0 170 170" aria-hidden="true">
+            <circle cx="85" cy="85" r="74" stroke="#e5f2e9" />
+            <motion.circle cx="85" cy="85" r="74" stroke="#2b9968" transform="rotate(-90 85 85)" strokeLinecap="round"
+              initial={false} animate={{ pathLength: Math.min(1, calories / calorieGoal), opacity: calories > 0 ? 1 : 0 }}
+              transition={reduced ? { duration: 0 } : { type: 'spring', stiffness: 95, damping: 20 }} />
+          </svg>
+          <Flame size={22} fill="#ffb044" color="#ea7627" />
+          <strong>{activeData ? <Tech counter key={date}>{whole.format(calories)}</Tech> : '—'}</strong>
+          <span>of {whole.format(calorieGoal)} kcal</span>
+          <small>{user?.calorieGoal ? 'Daily goal' : 'Daily reference'}</small>
+        </div>
+        <div className="fuel-metrics">
+          {metrics.map(({ key, name, unit, goal, Icon }) => {
+            const value = key === 'water' ? water : intake?.['total_' + key] || 0;
+            const progress = Math.min(1, value / goal);
+            return <button type="button" key={key} className={'fuel-tile tap-card fuel-' + key}
+              aria-expanded={detail === key} onClick={() => setDetail(detail === key ? null : key)}>
+              <span className="fuel-label"><Icon size={16} />{name}{key === 'water' && <Plus size={15} />}</span>
+              <span className="fuel-total"><strong>{activeData ? <Tech counter key={value}>{number.format(value)}</Tech> : '—'}</strong> / {whole.format(goal)} {unit}</span>
+              <span className="fuel-rail"><motion.span initial={false} animate={{ scaleX: progress }}
+                transition={reduced ? { duration: 0 } : spring} /></span>
+            </button>;
           })}
         </div>
-      </section>
-
-      <div className="insights-grid">
-        <section className="card insights-card">
-          <div className="section-heading">
-            <div><h2>{date === today ? 'Today’s meals' : 'Meals'}</h2><p>{activeData ? `${meals.length} ${meals.length === 1 ? 'entry' : 'entries'} logged` : 'Recent entries'}</p></div>
-            <Link className="inline-link" to="/log-food">View food log</Link>
+      </div>
+      {selectedMetric && <motion.div key={detail} className="metric-detail"
+        initial={reduced ? false : { y: -4, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={spring}>
+        {detail === 'water' ? <>
+          <div className="water-controls">
+            <button aria-label="Remove 250 ml" disabled={saving || !activeData || refreshing || !water} onClick={() => changeWater(-250)}><Minus size={18} /></button>
+            <span aria-live="polite">{saving ? 'Saving…' : whole.format(water) + ' ml logged'}</span>
+            <button aria-label="Add 250 ml" disabled={saving || !activeData || refreshing} onClick={() => changeWater(250)}><Plus size={16} />250 ml</button>
           </div>
-          {meals.length ? <ul className="meal-list">
-            {meals.slice(0, 5).map(meal => (
-              <li key={meal.record_id}>
-                <StoredMealPhoto id={meal.photo_id} alt={meal.photo_id ? `Photo of ${meal.display_name}` : ''} />
-                <div className="meal-entry-name"><strong>{meal.display_name}</strong><small>{mealTime(meal.date, meal.time)}{meal.meal_items?.length ? ` · ${meal.meal_items.length} ${meal.meal_items.length === 1 ? 'food' : 'foods'}` : ''}</small></div>
-                <span className="meal-cal">{number.format(meal.nutrients.calories)} <small>kcal</small></span>
-              </li>
-            ))}
-          </ul> : <div className="dashboard-empty">
-            <span className="empty-glyph"><Utensils size={23} aria-hidden="true" /></span>
-            <strong>{activeData ? 'No meals logged yet' : error ? 'Meals unavailable' : 'Loading meals…'}</strong>
-            {activeData && <p>Your meals will show up here after you log them.</p>}
-          </div>}
-        </section>
-        <section className="card insights-card">
+          {waterError && <p role="alert">{waterError}</p>}
+        </> : <>
+          <strong>{selectedMetric.name} by meal</strong>
+          {meals.length ? meals.map(meal => <div key={meal.record_id}><span>{meal.display_name}</span>
+            <b>{detail === 'carbs' && meal.carbs_unknown ? 'Unknown' : number.format(meal.nutrients[detail]) + ' g'}</b></div>)
+            : <p>No meals logged for this day.</p>}
+        </>}
+      </motion.div>}
+      <Link className="btn btn-primary fuel-scan" to={scanLink}><Camera size={19} /> Scan Meal</Link>
+    </section>
+    <div className="overview-pair">
+      <section className="meal-reel">
+        <div className="tab-head"><h2>{date === today ? 'Today’s Meal Highlights' : 'Meal Highlights'}</h2><Link className="inline-link" to={logLink}>View food log</Link></div>
+        {meals.length ? <div className="reel-track">
+          {meals.slice(0, 8).map(meal => <Link key={meal.record_id} className="reel-item" to={logLink + '&entry=' + encodeURIComponent(meal.record_id)}>
+            <span className="reel-photo"><FoodArt id={meal.photo_id} name={meal.display_name} /></span>
+            <strong>{meal.display_name}</strong><small>{whole.format(meal.nutrients.calories)} kcal · {mealTime(meal.date, meal.time)}</small>
+          </Link>)}
+        </div> : <div className="tab-card tab-empty"><Utensils size={24} />
+          <strong>{activeData ? 'No meals logged yet' : error ? 'Meals unavailable' : 'Loading meals…'}</strong>
+          {activeData && <Link to="/food-products" className="inline-link">Choose from Food Library</Link>}
+        </div>}
+      </section>
+      <section className="card insights-card">
           <div className="section-heading"><div><h2>Calorie trend</h2><p>Daily intake over 7 days</p></div></div>
           <div className="weekly-chart" role="img" aria-label={activeData ? week.map(day => `${day.label} ${day.calories} kcal`).join(', ') : 'Calorie trend unavailable'}>
 <Suspense fallback={<ShimmerSkeleton className="weekly-chart" label="Loading calorie chart" />}><WeeklyChart week={week} date={date} /></Suspense>
           </div>
         </section>
-      </div>
     </div>
-  );
+  </div>;
 }

@@ -1,0 +1,44 @@
+.app-layout .page.meal-timeline { padding-bottom: calc(var(--workspace-dock-clearance, 32px) + 78px); }
+.log-calendar, .log-list, .meal-timeline > .tab-head, .meal-timeline > .tab-pills, .meal-timeline > .tab-empty, .log-scanner, .photo-page.sky-tab > .tab-head {
+  max-width: 740px; margin-inline: auto;
+}
+.log-calendar { padding: 10px clamp(8px,2.2vw,18px) 13px; }
+.log-calendar .tab-head { margin: 0 0 6px; gap: 4px; }
+.pick-log-day, .week-controls, .week-controls button { display: flex; align-items: center; gap: 5px; }
+.pick-log-day { position: relative; cursor: pointer; font-weight: 750; font-size: 14px; min-height: 40px; padding-left: 4px; }
+.pick-log-day input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; }
+.pick-log-day input::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: 100%; height: 100%; cursor: pointer; }
+.pick-log-day:focus-within { outline: 2px solid var(--accent); }
+.week-controls { gap: 0; }
+.week-controls button { min-height: 40px; min-width: 32px; border: 0; color: var(--accent); background: none; font-size: 13px; font-weight: 700; justify-content: center; cursor: pointer; }
+.day-strip { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap: clamp(3px,1vw,9px); margin: 0; }
+.day-strip button { padding: 10px 0; border-radius: 16px; font-size: 17px; }
+.day-strip small { display: block; font: 550 11px/1.5 var(--heading); margin-bottom: 2px; overflow: hidden; }
+.log-list { list-style: none; display: grid; gap: 14px; }
+.log-entry { padding: 0; min-width: 0; }
+.log-summary {
+  display: grid; width: 100%; border: 0; background: none; text-align: left; cursor: pointer;
+  padding: clamp(12px, 3vw, 20px); grid-template-columns: clamp(72px, 21vw, 115px) minmax(0,1fr) 18px;
+  color: inherit; gap: 12px; align-items: center; border-radius: inherit;
+}
+.log-thumb { display: block; aspect-ratio: 1 / 1.06; border-radius: 17px; overflow: hidden; }
+.log-copy { display: grid; gap: 6px; overflow-wrap: anywhere; }
+.log-copy > strong { font: 800 clamp(16px,4.4vw,20px)/1.1 var(--heading); letter-spacing: -.035em; }
+.log-stamp { font-size: 12px; color: #5e776a; font-weight: 650; }
+.log-energy { color: #2e724f; font-size: 14px; font-weight: 750; display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.log-disclosure { overflow: hidden; }
+.log-disclosure > div { margin: 0 16px; padding: 13px 0; display: grid; gap: 10px; border-top: 1px solid var(--border); }
+.log-part, .log-tools { display: flex; gap: 12px; align-items: center; justify-content: space-between; font-size: 13px; overflow-wrap: anywhere; }
+.log-part b { white-space: nowrap; }
+.log-tools select { min-height: 44px; padding: 8px 12px; border-radius: 15px; color: inherit; border: 1px solid var(--border); background: white; }
+.log-tools button { color: var(--danger); }
+.log-floating { position: fixed; bottom: calc(var(--workspace-dock-clearance, 42px) - 6px); right: max(18px, calc((100vw - 720px) / 2)); z-index: 8; }
+.log-floating .btn { box-shadow: 0 7px 19px #163a3040; padding: 13px 21px; min-height: 50px; }
+@media(min-width:861px) { .log-floating { right: max(40px, calc((100vw - 1000px) / 2)); } }
+@media(max-width: 380px) {
+  .day-strip button { padding-inline: 0; font-size: 15px; border-radius: 14px; }
+  .pick-log-day { font-size: 12px; gap: 3px; }
+  .pick-log-day > svg:first-child { display: none; }
+  .log-summary { gap: 8px; grid-template-columns: 62px minmax(0,1fr) 16px; }
+  .log-copy .food-pills > span { font-size: 10px; padding: 4px 6px; }
+}

@@ -1,10 +1,12 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import api from '../utils/api';
 import { useAuth } from '../context/AuthContext';
 import { getAll } from '../utils/paginatedApi';
+import { PillRow, SkyHeader, Tech, useToday } from '../components/TabKit';
+import { libraryFoods, filterFoods } from '../utils/libraryFoods';
 import SavedFoods from '../components/SavedFoods';
-import { PackageOpen, Plus, Search, Utensils, X } from 'lucide-react';
+import { PackageOpen, Plus, Search, X, BookOpen } from 'lucide-react';
 import ShimmerSkeleton from '../components/ui/ShimmerSkeleton';
 import SmoothButton from '../components/ui/SmoothButton';
 import { dateKey, timeKey } from '../utils/mealDate';
@@ -104,7 +106,7 @@ function LogCustomFoodModal({ onClose }) {
 function AddProductModal({ onClose, onAdded }) {
   const dialog = useRef(null);
   useEffect(() => { dialog.current?.showModal(); }, []);
-  const [form, setForm] = useState({ product_name: '', brand: '', category: '', barcode: '', serving_size: '', calories: '', sugar: '', sodium: '', fat: '', protein: '' });
+  const [form, setForm] = useState({ product_name: '', brand: '', category: '', barcode: '', serving_size: '', calories: '', sugar: '', sodium: '', fat: '', protein: '', carbs: '' });
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -141,10 +143,10 @@ function AddProductModal({ onClose, onAdded }) {
           <div style={{ borderTop: '1px solid var(--border)', paddingTop: 12, marginTop: 4 }}>
             <p className="page-eyebrow">NUTRITION PER SERVING</p>
             <div className="product-nutrition-fields">
-              {[['calories', 'Cal (kcal)'], ['sugar', 'Sugar (g)'], ['sodium', 'Sodium (mg)'], ['fat', 'Fat (g)'], ['protein', 'Protein (g)']].map(([k, l]) => (
+              {[['calories', 'Cal (kcal)'], ['sugar', 'Sugar (g)'], ['sodium', 'Sodium (mg)'], ['fat', 'Fat (g)'], ['protein', 'Protein (g)'], ['carbs', 'Carbs (g, optional)']].map(([k, l]) => (
                 <div className="form-group" key={k}>
                   <label className="form-label" htmlFor={`product-${k}`}>{l}</label>
-                  <input id={`product-${k}`} className="form-input" type="number" min="0" value={form[k]} onChange={e => f(k, e.target.value)} placeholder="0" required />
+                  <input id={`product-${k}`} className="form-input" type="number" min="0" step="any" value={form[k]} onChange={e => f(k, e.target.value)} placeholder={k === 'carbs' ? 'Unknown' : '0'} required={k !== 'carbs'} />
                 </div>
               ))}
             </div>
@@ -156,91 +158,89 @@ function AddProductModal({ onClose, onAdded }) {
   );
 }
 
-function ProductCard({ product }) {
-  const n = product.nutrition;
-  return <article className="card product-card">
-    <div className="product-card-top"><span className="product-glyph"><Utensils size={21} aria-hidden="true" /></span><span className="tag tag-blue">{product.category}</span></div>
-    <h2>{product.product_name}</h2><p>{product.brand} · {product.serving_size}</p>
-    {n && <><div className="product-calories"><strong>{n.calories}</strong><span>kcal / serving</span></div>
-      <dl className="product-macros">{[['Protein', n.protein, 'g'], ['Fat', n.fat, 'g'], ['Sugar', n.sugar, 'g'], ['Sodium', n.sodium, 'mg']].map(([label, value, unit]) =>
-        <div key={label}><dt>{label}</dt><dd>{value} {unit}</dd></div>)}</dl></>}
-  </article>;
-}
+const filters = ['All', 'Trending', 'High Protein', 'Indian Meals', 'Low Carb', 'Saved'];
+const notes = {
+  Trending: 'Ranked by how often you logged these foods in the last 30 days.',
+  'High Protein': 'At least 15 g of protein per serving.',
+  'Low Carb': 'Up to 10 g of carbs per serving, where recorded.',
+  'Indian Meals': 'Matched by dish name or catalog category.',
+  Saved: 'Your saved meals. Quick Add logs the original portion.',
+};
 
 export default function FoodProducts() {
   const { user } = useAuth();
-  const canAddProduct = !user?.isGuest;
+  const today = useToday();
   const [products, setProducts] = useState([]);
-  const [filtered, setFiltered] = useState([]);
+  const [saved, setSaved] = useState([]);
+  const [ranked, setRanked] = useState([]);
+  const [filter, setFilter] = useState('All');
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('');
-  const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
   const [showCustomFood, setShowCustomFood] = useState(false);
-  const [loadError, setLoadError] = useState(false);
+  const [errors, setErrors] = useState([]);
+  const [attempt, setAttempt] = useState(0);
+  const [notice, setNotice] = useState('');
 
   useEffect(() => {
-    fetchProducts();
-    api.get('/food-products/meta/categories').then(r => setCategories(r.data)).catch(() => {});
-  }, []);
-
-  const fetchProducts = async () => {
+    const controller = new AbortController();
+    const signal = controller.signal;
     setLoading(true);
-    setLoadError(false);
-    try {
-      const r = await getAll('/food-products');
-      setProducts(r.data);
-      setFiltered(r.data);
-    } catch { setLoadError(true); } finally { setLoading(false); }
-  };
+    Promise.allSettled([getAll('/food-products', { signal }), getAll('/saved-foods', { signal }),
+      api.get('/consumption/trending', { signal, params: { date: today } })]).then(results => {
+      if (signal.aborted) return;
+      const failed = [];
+      results.forEach((result, i) => {
+        if (result.status === 'fulfilled') [setProducts, setSaved, setRanked][i](result.value.data);
+        else failed.push(['catalog', 'saved meals', 'trending foods'][i]);
+      });
+      setErrors(failed);
+      setLoading(false);
+    });
+    return () => controller.abort();
+  }, [today, attempt]);
 
-  useEffect(() => {
-    let f = products;
-    if (search) f = f.filter(p => p.product_name.toLowerCase().includes(search.toLowerCase()) || p.brand.toLowerCase().includes(search.toLowerCase()));
-    if (category) f = f.filter(p => p.category === category);
-    setFiltered(f);
-  }, [search, category, products]);
-
-  return (
-    <div className="page library-page">
-      <div className="page-header flex-between">
-        <div>
-          <span className="page-eyebrow">YOUR PERSONAL PANTRY</span><h1>Food library</h1><p>Good finds, saved meals, and everyday favourites.</p>
-        </div>
-        {canAddProduct && <button className="btn btn-primary" onClick={() => setShowModal(true)}><Plus size={17} aria-hidden="true" />Add product</button>}
-      </div>
-
-      <SavedFoods />
-      <div className="section-heading"><div><h2>Food products</h2><p>{products.length} products</p></div></div>
-      <div className="library-toolbar">
-        <label className="library-search"><Search size={18} aria-hidden="true" /><input className="form-input" type="search" aria-label="Search products or brands" placeholder="Search products or brands…" value={search} onChange={e => setSearch(e.target.value)} /></label>
-        <select className="form-input" aria-label="Product category" value={category} onChange={e => setCategory(e.target.value)}>
-          <option value="">All categories</option>{categories.map(c => <option key={c} value={c}>{c}</option>)}
-        </select>
-        {(search || category) && <button className="btn btn-outline btn-sm" onClick={() => { setSearch(''); setCategory(''); }}>Clear</button>}
-      </div>
-
-      {loading ? <div className="card-grid card-grid-3">{[0,1,2].map(item => <ShimmerSkeleton key={item} className="product-skeleton" label="Loading food products" />)}</div> : loadError ? <div className="library-empty" role="alert"><PackageOpen size={32} /><h2>Your pantry couldn’t load</h2><button className="btn btn-outline" onClick={fetchProducts}>Try again</button></div> : filtered.length === 0 ? (
-        !canAddProduct && products.length === 0 ? (
-          <div className="library-empty">
-            <PackageOpen size={34} aria-hidden="true" />
-            <h2>No food products yet</h2>
-            <p>The shared catalog is empty. Log a custom food or use a photo.</p>
-            <button className="btn btn-primary" type="button" onClick={() => setShowCustomFood(true)}>Log a custom food</button>
-            <Link className="btn btn-outline" to="/log-food">Log from a photo</Link>
-          </div>
-        ) : (
-          <div className="library-empty"><PackageOpen size={34} aria-hidden="true" /><h2>{search || category ? 'No matching foods' : 'Make room for your favourites'}</h2><p>{search || category ? 'Try another search or category.' : 'Add a food product to keep its nutrition ready for your next meal.'}</p>{canAddProduct && !search && !category && <button className="btn btn-outline" onClick={() => setShowModal(true)}><Plus size={16} />Add your first product</button>}</div>
-        )
-      ) : (
-        <div className="card-grid card-grid-3">
-          {filtered.map(p => <ProductCard key={p.product_id} product={p} />)}
-        </div>
-      )}
-
-      {showModal && <AddProductModal onClose={() => setShowModal(false)} onAdded={p => setProducts(prev => [p, ...prev])} />}
-      {showCustomFood && <LogCustomFoodModal onClose={() => setShowCustomFood(false)} />}
+  const foods = useMemo(() => libraryFoods(products, saved, ranked), [products, saved, ranked]);
+  const filtered = useMemo(() => filterFoods(foods, filter, search, category), [foods, filter, search, category]);
+  const categories = [...new Set(products.map(p => p.category))].sort();
+  const warning = errors.filter(value => value !== 'trending foods' || filter === 'Trending');
+  function select(next) { setFilter(next); setCategory(''); }
+  function clear() { select('All'); setSearch(''); }
+  function added(food) {
+    setNotice(food.name + ' added to today’s log.');
+    api.get('/consumption/trending', { params: { date: today } }).then(({ data }) => setRanked(data)).catch(() => {});
+  }
+  return <div className="page sky-tab pantry-page">
+    <SkyHeader title="Food Library" badge={<><BookOpen size={15} />{loading ? 'Your collection' : <><Tech counter>{foods.length}</Tech> foods</>}</>} />
+    <label className="pantry-search"><Search size={20} />
+      <input type="search" placeholder="Find a food, brand or ingredient" aria-label="Search foods, brands or ingredients"
+        value={search} onChange={event => setSearch(event.target.value)} />
+    </label>
+    <PillRow label="Food categories" options={filters} value={filter} onChange={select} />
+    <div className="pantry-tools">
+      {filter !== 'Saved' && categories.length > 0 && <select aria-label="Product category" value={category} onChange={event => setCategory(event.target.value)}>
+        <option value="">All categories</option>{categories.map(c => <option key={c}>{c}</option>)}
+      </select>}
+      <button className="btn btn-outline" onClick={() => setShowCustomFood(true)}>Log a custom food</button>
+      {!user?.isGuest && <button className="btn btn-primary" onClick={() => setShowModal(true)}><Plus size={15} />Add product</button>}
     </div>
-  );
+    <div className="tab-head">
+      <div><h2>{filter === 'All' ? 'All foods' : filter}</h2>
+        <p>{notes[filter] || 'Quick Add logs one serving for today.'}</p>
+      </div>
+      {!!(category || search || filter !== 'All') && <button type="button" className="text-button" onClick={clear}>Clear filters</button>}
+    </div>
+    {notice && <p role="status" className="pantry-notice">{notice} <Link to="/log-food">View log</Link></p>}
+    {!!warning.length && <p className="alert-box alert-error" role="alert">Couldn’t load {warning.join(', ')}. <button className="text-button" onClick={() => setAttempt(attempt + 1)}>Try again</button></p>}
+    {loading ? <ShimmerSkeleton className="product-skeleton" label="Loading food library" />
+      : filtered.length ? <SavedFoods foods={filtered} onAdded={added} />
+        : <section className="tab-card tab-empty">
+          <PackageOpen size={32} /><h2>{search || category || filter !== 'All' ? 'No matching foods' : 'Your library is empty'}</h2>
+          <p>{filter === 'Saved' ? 'Save a meal after scanning it to find it here.' : filter === 'Trending' ? 'Log a catalog item or saved meal to see it here.' : 'Try another filter, log a custom food, or scan your meal.'}</p>
+          <Link className="btn btn-outline" to="/log-food?scan=1">Scan a meal</Link>
+        </section>}
+    {showModal && <AddProductModal onClose={() => setShowModal(false)} onAdded={p => { clear(); setProducts(prev => [p, ...prev]); }} />}
+    {showCustomFood && <LogCustomFoodModal onClose={() => setShowCustomFood(false)} />}
+  </div>;
 }

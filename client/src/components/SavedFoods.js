@@ -1,54 +1,83 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Camera, ChevronRight, Search, X } from 'lucide-react';
-import StoredMealPhoto from './StoredMealPhoto';
-import { getAll } from '../utils/paginatedApi';
-import ShimmerSkeleton from './ui/ShimmerSkeleton';
+import { motion } from 'motion/react';
+import { Bookmark, Check, Plus } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
+import useReducedMotion from '../hooks/useReducedMotion';
+import { dateKey, timeKey } from '../utils/mealDate';
+import api from '../utils/api';
+import { FoodArt, NutrientPills, whole, spring } from './TabKit';
 import './SavedFoods.css';
 
-export default function SavedFoods() {
-  const [foods, setFoods] = useState(null);
-  const [error, setError] = useState(false);
-  const [query, setQuery] = useState('');
-  const [attempt, setAttempt] = useState(0);
+function QuickAdd({ food, onAdded }) {
+  const { workspaceCache } = useAuth();
+  const reduced = useReducedMotion();
+  const [state, setState] = useState('idle');
+  const request = useRef(null);
+  const timer = useRef(null);
+  const busy = state === 'saving';
+  const added = state === 'added';
+  useEffect(() => () => clearTimeout(timer.current), []);
 
-  useEffect(() => {
-    const controller = new AbortController();
-    getAll('/saved-foods', { signal: controller.signal })
-      .then(({ data }) => { if (!controller.signal.aborted) setFoods(data); })
-      .catch(() => { if (!controller.signal.aborted) setError(true); });
-    return () => controller.abort();
-  }, [attempt]);
+  async function add() {
+    if (busy || added) return;
+    setState('saving');
+    try {
+      const now = new Date();
+      if (request.current?.date !== dateKey(now)) {
+        request.current = { id: crypto.randomUUID(), date: dateKey(now), time: timeKey(now) };
+      }
+      if (food.saved) {
+        await api.post('/consumption/meal', { ...request.current, title: food.name, items: food.items, savedFoodId: food.id });
+      } else {
+        await api.post('/consumption', { ...request.current, product_id: food.id, quantity: 1 });
+      }
+      request.current = null;
+      workspaceCache.current.clear();
+      onAdded(food);
+      setState('added');
+      window.dispatchEvent(new Event('nutriscan:alerts-updated'));
+      if (!reduced) navigator.vibrate?.(8);
+      timer.current = setTimeout(() => setState('idle'), 1900);
+    } catch { setState('failed'); }
+  }
 
-  const search = query.trim().toLowerCase();
-  const filtered = foods?.filter(food => [food.title, ...food.items.map(item => item.name)]
-    .some(name => name.toLowerCase().includes(search)));
+  return <>
+    <motion.button type="button" className="btn pantry-add" disabled={busy || added} aria-busy={busy}
+      aria-label={(added ? 'Added ' : 'Quick Add ') + food.name} onClick={add} data-added={added}
+      whileTap={reduced ? undefined : { scale: .9 }} transition={spring}>
+      {busy ? 'Adding…' : added ? <>Added <Check size={16} /></> : <>Quick Add <Plus size={16} /></>}
+    </motion.button>
+    {state === 'failed' && <p role="alert">Couldn’t log this serving. Try again.</p>}
+  </>;
+}
 
-  return <section className="card saved-foods" aria-labelledby="saved-foods-title">
-    <header className="saved-foods-header">
-      <div><div className="saved-foods-heading"><h2 id="saved-foods-title">Saved from photos</h2>
-        {!!foods?.length && <span className="saved-food-count" aria-label={`${foods.length} saved meals`}>{foods.length}</span>}</div>
-        <p>Your meals, ready to enjoy again. Select one to review and log.</p></div>
-      {!!foods?.length && <div className="saved-food-search">
-        <Search size={17} aria-hidden="true" />
-        <input aria-label="Search saved foods" placeholder="Search your saved meals…" type="search" value={query} onChange={event => setQuery(event.target.value)} />
-        {query && <button className="saved-search-clear" type="button" aria-label="Clear saved food search" onClick={() => setQuery('')}><X size={15} /></button>}
-      </div>}
-    </header>
-    {error ? <p role="alert" className="saved-food-note">Couldn’t load saved foods. <button type="button" className="text-button" onClick={() => {
-      setError(false);
-      setAttempt(previous => previous + 1);
-    }}>Try again</button></p>
-      : !foods ? <div className="saved-food-loading" role="status" aria-label="Loading saved meals"><div className="saved-food-list" aria-hidden="true">
-        {[0, 1].map(key => <ShimmerSkeleton key={key} className="saved-food-skeleton" />)}</div></div>
-        : !foods.length ? <div className="saved-food-empty"><Camera size={25} aria-hidden="true" /><div><h3>Keep your favourites close</h3><p>Save a meal after a photo scan to find it here next time.</p></div><Link className="btn btn-outline" to="/log-food">Scan a meal</Link></div>
-          : !filtered.length ? <div className="saved-food-no-results" role="status"><Search size={22} aria-hidden="true" /><h3>No matching meals</h3><p>Try another food name or ingredient.</p><button type="button" className="text-button" onClick={() => setQuery('')}>Clear search</button></div>
-            : <ul className="saved-food-list">{filtered.map(food => <li key={food._id}>
-              <Link className="saved-food-link" to={`/log-food?saved=${encodeURIComponent(food._id)}`}>
-                <StoredMealPhoto id={food.photo_id} />
-                <span className="saved-food-details"><strong>{food.title}</strong><span className="saved-food-meta"><span><b>{Math.round(food.items.reduce((sum, item) => sum + item.calories, 0))}</b> kcal</span><span>{food.items.length} {food.items.length === 1 ? 'food' : 'foods'}</span></span></span>
-                <ChevronRight size={18} aria-hidden="true" />
-              </Link>
-            </li>)}</ul>}
-  </section>;
+export default function SavedFoods({ foods, onAdded }) {
+  return <ul className="pantry-grid">
+    {foods.map(food => {
+      const n = food.nutrition;
+      const tags = [food.highProtein && 'High Protein', food.lowCarb && 'Low Carb', food.category].filter(Boolean);
+      return <li key={food.key} className="tab-card tap-card pantry-card">
+        <div className="pantry-cover">
+          <FoodArt id={food.photo_id} name={food.name} category={food.category} />
+          {food.saved && <span className="pantry-bookmark" aria-label="Saved"><Bookmark size={15} fill="currentColor" /></span>}
+          {tags.length > 0 && <span className="pantry-stamp">{tags[0]}</span>}
+        </div>
+        <div className="pantry-body">
+          <h3>{food.name}</h3>
+          <p>{food.subtitle}</p>
+          {n && <>
+            <strong className="pantry-kcal">{whole.format(n.calories)} kcal</strong>
+            <NutrientPills values={n} />
+            <details><summary>Nutrition details</summary>
+              <NutrientPills expanded values={n} />
+              {n.carbs == null && <p>Carbs not recorded</p>}
+            </details>
+          </>}
+          {food.saved && <Link to={'/log-food?saved=' + encodeURIComponent(food.id)} className="inline-link">Review portions</Link>}
+          {n ? <QuickAdd food={food} onAdded={onAdded} /> : <p>Nutrition unavailable</p>}
+        </div>
+      </li>;
+    })}
+  </ul>;
 }

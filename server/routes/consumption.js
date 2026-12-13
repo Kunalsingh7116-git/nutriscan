@@ -15,7 +15,7 @@ const { event } = require('../security');
 const { dayStreak } = require('../profileStats');
 
 const validTime = value => typeof value === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
-const publicFields = 'record_id product_id meal_name meal_items quantity time date photo_id save_to_library createdAt';
+const publicFields = 'record_id product_id meal_type meal_name meal_items quantity time date photo_id save_to_library createdAt';
 
 const limits = [
   { key: 'calories', label: 'Calories', value: 2000, unit: 'kcal' },
@@ -69,6 +69,22 @@ async function recalculate(userId, date, session) {
     { upsert: true, session }
   );
 
+  if (totals.protein >= 50) {
+    await Alert.updateOne({ user_id: userId, date, alert_type: 'Protein goal' },
+      { $setOnInsert: { alert_id: randomUUID(), status: 'Unread',
+        message: 'Your meals reached the daily protein reference of 50 g.' } }, { upsert: true, session });
+  }
+  if (records.length === 1) {
+    const days = await ConsumptionRecord.aggregate([
+      { $match: { user_id: userId, date: { $lte: date } } }, { $group: { _id: '$date' } },
+    ]).session(session);
+    const streak = dayStreak(days.map(day => day._id), date);
+    if ([3, 7, 14].includes(streak) || (streak > 0 && streak % 30 === 0)) {
+      await Alert.updateOne({ user_id: userId, date, alert_type: 'Logging streak' },
+        { $setOnInsert: { alert_id: randomUUID(), status: 'Unread',
+          message: 'You logged meals for ' + streak + ' days in a row.' } }, { upsert: true, session });
+    }
+  }
   for (const { key, label, value, unit } of limits) {
     if (totals[key] <= value) continue;
     const alert_type = 'High ' + label;
@@ -150,10 +166,11 @@ async function publicRecords(records, userId) {
 }
 
 router.post('/', auth, async (req, res) => {
-  const { product_id, quantity, date, time } = req.body || {};
+  const { product_id, quantity, date, time, id } = req.body || {};
   const user_id = req.user.userId;
   const amount = typeof quantity === 'string' && /^\d+(\.\d+)?$/.test(quantity) ? Number(quantity) : quantity;
-  if (!text(product_id, 80) || !Number.isFinite(amount) || amount <= 0 || amount > 1000 || !validDate(date) || !validTime(time)) {
+  if ((id !== undefined && (typeof id !== 'string' || !/^[a-f0-9-]{36}$/i.test(id)))
+    || !text(product_id, 80) || !Number.isFinite(amount) || amount <= 0 || amount > 1000 || !validDate(date) || !validTime(time)) {
     return res.status(400).json({ message: 'Enter a valid food, serving quantity, date and time.' });
   }
   try {
@@ -161,6 +178,11 @@ router.post('/', auth, async (req, res) => {
       if (!await FoodProduct.exists({ product_id }).session(session)) {
         throw Object.assign(new Error('Missing product'), { status: 404 });
       }
+      if (id) return ConsumptionRecord.findOneAndUpdate(
+        { user_id, record_id: user_id + '-' + id, date, product_id },
+        { $setOnInsert: { quantity: amount, time } },
+        { session, new: true, upsert: true, runValidators: true }
+      );
       const meal = new ConsumptionRecord({ user_id, product_id, quantity: amount, date, time });
       return meal.save({ session });
     });
@@ -171,6 +193,39 @@ router.post('/', auth, async (req, res) => {
     if (error.status === 404) return res.status(404).json({ message: 'Product not found.' });
     event('meal.write_failed');
     return res.status(500).json({ message: 'Couldn’t save your meal. Try again.' });
+  }
+});
+
+router.patch('/:id/type', auth, async (req, res) => {
+  const meal_type = req.body?.meal_type;
+  if (!text(req.params.id, 160) || !['Breakfast', 'Lunch', 'Dinner', 'Snacks'].includes(meal_type)) {
+    return res.status(400).json({ message: 'Choose a valid meal.' });
+  }
+  try {
+    const result = await withUserWrite(req.user.userId, session => ConsumptionRecord.updateOne(
+      { user_id: req.user.userId, record_id: req.params.id }, { $set: { meal_type } }, { session }
+    ));
+    if (!result.matchedCount) return res.sendStatus(404);
+    return res.json({ meal_type });
+  } catch (error) {
+    return res.status(error.status === 401 ? 401 : 500).json({ message: 'Couldn’t update this meal.' });
+  }
+});
+
+// Rank only the signed-in user's own entries. Keep shared catalog activity private.
+router.get('/trending', auth, async (req, res) => {
+  const { date } = req.query;
+  if (!validDate(date)) return res.status(400).json({ message: 'Choose a valid date.' });
+  const from = new Date(Date.parse(date) - 29 * 86400000).toISOString().slice(0, 10);
+  try {
+    const ranked = await ConsumptionRecord.aggregate([
+      { $match: { user_id: req.user.userId, date: { $gte: from, $lte: date } } },
+      { $group: { _id: { product: '$product_id', name: '$meal_name' }, count: { $sum: 1 }, latest: { $max: '$date' } } },
+      { $sort: { count: -1, latest: -1 } }, { $limit: 100 },
+    ]);
+    return res.json(ranked.map(row => ({ ...row._id, count: row.count })));
+  } catch {
+    return res.status(500).json({ message: 'Couldn’t load recent favorites.' });
   }
 });
 
@@ -224,6 +279,7 @@ router.get('/', auth, async (req, res) => {
       display_name: record.meal_name || names.get(record.product_id)?.product_name || record.product_id,
       product_brand: names.get(record.product_id)?.brand,
       nutrients: sumNutrients([records[index]], details),
+      ...(record.product_id && details.get(record.product_id)?.carbs == null ? { carbs_unknown: true } : {}),
     })), pagination);
   } catch {
     event('meal.read_failed');

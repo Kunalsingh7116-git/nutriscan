@@ -1,0 +1,64 @@
+.fuel-card .tab-head { margin: 0 0 12px; }
+.fuel-day, .fuel-day span, .fuel-label, .water-controls, .water-controls button { display: flex; align-items: center; gap: 5px; }
+.fuel-day { background: #f0f6f2; border-radius: 99px; font-size: 13px; font-weight: 700; gap: 0; }
+.fuel-day button, .water-controls button { color: inherit; cursor: pointer; border: 0; border-radius: 99px; min-height: 40px; min-width: 36px; background: none; display: inline-flex; align-items: center; justify-content: center; }
+.fuel-grid { display: grid; align-items: center; grid-template-columns: minmax(185px, .82fr) 2fr; gap: 16px; }
+.fuel-ring { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; width: min(100%,216px); margin: auto; aspect-ratio: 1; }
+.fuel-ring > svg:first-child { width: 100%; position: absolute; inset: 0; stroke-width: 12; fill: none; }
+.fuel-ring strong { font: 800 clamp(30px, 6vw, 40px)/1.1 var(--heading); letter-spacing: -.05em; max-width: 78%; }
+.fuel-ring > span { font-size: 13px; margin-top: 1px; font-weight: 650; }
+.fuel-ring small { color: #60776a; font-size: 11px; }
+.fuel-metrics { display: grid; gap: 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.fuel-protein { --wash: #e3f7ed; --tone: #185e4b; --bar: #28a475; }
+.fuel-carbs { --wash: #f2ecff; --tone: #5a388d; --bar: #986deb; }
+.fuel-fat { --wash: #fff2da; --tone: #80501d; --bar: #f0a537; }
+.fuel-water { --wash: #e3f4ff; --tone: #155776; --bar: #3aa8ed; }
+.fuel-tile { display: grid; gap: 9px; text-align: start; color: var(--tone); background: var(--wash); padding: 15px; border: 1.5px solid transparent; border-radius: 21px; cursor: pointer; }
+.fuel-tile[aria-expanded=true] { border-color: var(--bar); }
+.fuel-label { font-size: 13px; font-weight: 750; }
+.fuel-label svg:last-child:not(:first-child) { margin-left: auto; }
+.fuel-total { font-size: 12px; }
+.fuel-total strong { font: 800 22px/1.14 var(--heading); letter-spacing: -.04em; }
+.fuel-rail { display: block; border-radius: 100px; overflow: hidden; background: #ffffffcf; height: 7px; }
+.fuel-rail span { background: var(--bar); transform-origin: left; border-radius: inherit; display: block; height: 100%; }
+.metric-detail { margin-top: 14px; padding: 14px; background: #f6f9f8; border-radius: 16px; font-size: 14px; }
+.metric-detail > div { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; }
+.metric-detail > div span { overflow-wrap: anywhere; }
+.metric-detail b { white-space: nowrap; }
+.water-controls { font-weight: 700; color: #165470; text-align: center; }
+.water-controls button { padding: 0 10px; background: #daf0ff; flex: none; }
+.fuel-card .fuel-scan { display: flex; max-width: 380px; margin: 18px auto 0; min-height: 48px; }
+.overview-pair { display: grid; grid-template-columns: minmax(0,1.2fr) minmax(0,1fr); gap: 20px; margin-top: 20px; }
+.meal-reel { min-width: 0; }
+.meal-reel .tab-head { margin: 6px 0; }
+.reel-track { display: flex; overflow-x: auto; padding: 16px 10px 24px; scrollbar-width: thin; scroll-snap-type: x proximity; }
+.reel-item {
+  border-radius: 21px; flex: 0 0 clamp(138px,41%,192px); background: white; color: inherit;
+  box-shadow: 0 6px 16px #18362e20; padding: 6px 6px 12px; min-width: 0; rotate: -4deg; text-decoration: none; scroll-snap-align: center;
+}
+.reel-item:nth-child(even) { rotate: 4deg; translate: 0 6px; }
+.reel-item + .reel-item { margin-left: -5px; }
+.reel-item:is(:hover,:focus-visible) { z-index: 1; rotate: 0deg; }
+html[data-motion=full] .sky-tab .reel-item { transition: rotate .35s var(--motion-spring),scale .25s ease; }
+.reel-item strong, .reel-item small { display: block; padding: 0 6px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.reel-item strong { font: 800 14px var(--heading); margin: 8px 0 2px; }
+.reel-item small { font-size: 11px; color: #52695b; }
+.reel-photo { display: block; aspect-ratio: 1; border-radius: 16px; }
+@media(max-width: 730px) {
+  .overview-pair { grid-template-columns: 100%; }
+  .fuel-grid { grid-template-columns: 1fr; gap: 14px; }
+  .fuel-ring { width: 164px; }
+  .fuel-metrics { gap: 8px; }
+  .fuel-tile { padding: 12px; gap: 6px; border-radius: 18px; }
+  .fuel-total strong { font-size: 20px; }
+  .fuel-label { font-size: 12px; }
+}
+@media(max-width: 380px) {
+  .fuel-card .tab-head { gap: 4px; }
+  .fuel-card .tab-head h2 { font-size: 16px; }
+  .fuel-day { font-size: 12px; }
+  .fuel-day span svg,.fuel-label svg:last-child:not(:first-child) { display: none; }
+  .fuel-tile { padding: 10px 8px; }
+  .fuel-total { font-size: 11px; }
+  .fuel-total strong { font-size: 17px; }
+}
