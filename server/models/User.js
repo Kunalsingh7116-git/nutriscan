@@ -15,6 +15,7 @@ const UserSchema = new mongoose.Schema({
   displayName: String,
   profileAge: Number,
   calorieGoal: Number,
+  mealReminder: String,
   motionPreference: { type: String, enum: ['full', 'reduced', 'system'] },
   password: { type: String, select: false, required() { return !this.google_sub && !this.isGuest; } },
   phone_number: [String],

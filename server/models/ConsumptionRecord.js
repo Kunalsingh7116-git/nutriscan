@@ -7,6 +7,7 @@ const ConsumptionRecordSchema = new mongoose.Schema({
   user_id: { type: String, required: true },
   product_id: { type: String, required() { return !this.meal_items?.length; } },
   meal_name: String,
+  meal_type: { type: String, enum: ['Breakfast', 'Lunch', 'Dinner', 'Snacks'] },
   meal_items: { type: [mealItemSchema], default: undefined },
   photo_id: mongoose.Schema.Types.ObjectId,
   save_to_library: Boolean,

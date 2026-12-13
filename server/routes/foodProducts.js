@@ -7,7 +7,7 @@ const { text, page, pageResponse } = require('../input');
 const { withWrite } = require('../transactions');
 
 const productFields = 'product_id product_name brand category barcode serving_size';
-const nutritionFields = 'product_id calories sugar sodium fat protein';
+const nutritionFields = 'product_id calories carbs sugar sodium fat protein';
 const searchLimit = limit('catalog.read', { ip: 240, account: 120, seconds: 60 });
 const createLimit = limit('catalog.write', { ip: 30, account: 15, seconds: 3600 });
 const nutrientNames = ['calories', 'sugar', 'sodium', 'fat', 'protein'];
@@ -70,6 +70,11 @@ router.post('/', auth, auth.requireAccount, createLimit, async (req, res) => {
     const raw = req.body?.[field];
     return [field, typeof raw === 'string' && /^\d+(\.\d+)?$/.test(raw) ? Number(raw) : raw];
   }));
+  // Older clients and products omit carbs. Unknown values must stay distinct from zero.
+  if (req.body?.carbs !== undefined && req.body.carbs !== '') {
+    const raw = req.body.carbs;
+    nutrients.carbs = typeof raw === 'string' && /^\d+(\.\d+)?$/.test(raw) ? Number(raw) : raw;
+  }
   if (![product_name, brand, category, serving_size].every(value => text(value, 80))
     || (barcode !== undefined && barcode !== '' && !text(barcode, 64))
     || !Object.values(nutrients).every(value => Number.isFinite(value) && value >= 0 && value <= 100000)) {

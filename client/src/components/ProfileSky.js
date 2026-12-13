@@ -1,4 +1,5 @@
 import { motion, useSpring } from 'motion/react';
+import './Sky.css';
 import { Link } from 'react-router-dom';
 import { Settings } from 'lucide-react';
 import { ProfileAvatar } from './ProfileIdentity';
@@ -40,6 +41,13 @@ const stickers = {
   </>,
 };
 
+export function FoodSticker({ name }) {
+  return <svg viewBox="0 0 100 100" aria-hidden="true">
+    <g className="sticker-outline">{stickers[name]}</g>
+    {stickers[name]}
+  </svg>;
+}
+
 function Sticker({ name, reduced }) {
   const x = useSpring(0, spring);
   const y = useSpring(0, spring);
@@ -54,17 +62,14 @@ function Sticker({ name, reduced }) {
     <motion.div tabIndex={-1} style={reduced ? undefined : { x, y }}
       initial={false} whileHover={reduced ? undefined : { scale: 1.14, rotate: 9 }}
       whileTap={reduced ? undefined : { scale: .82, rotate: -12 }} transition={{ type: 'spring', ...spring }}>
-      <svg viewBox="0 0 100 100">
-        <g className="sticker-outline">{stickers[name]}</g>
-        {stickers[name]}
-      </svg>
+      <FoodSticker name={name} />
     </motion.div>
   </div>;
 }
 
-export default function ProfileSky({ user }) {
+export function Sky({ children, action, className = '' }) {
   const reduced = useReducedMotion();
-  return <header className="profile-sky">
+  return <header className={`profile-sky ${className}`}>
     <div className="sky-art">
       <svg viewBox="0 0 420 200" preserveAspectRatio="none" aria-hidden="true" className="sky-clouds">
         <path fill="#fff" opacity=".47" d="M0 55q18-1 20 17 34-11 37 17 23-5 29 14H0ZM420 40q-20-2-27 11-26-5-29 17-29-3-30 15h86Z"/>
@@ -73,9 +78,16 @@ export default function ProfileSky({ user }) {
         <path fill="#fff" d="m132 31 3 9 9 3-9 3-3 9-3-9-9-3 9-3Zm149 32 3 10 10 3-10 3-3 10-3-10-10-3 10-3ZM56 114l2 6 6 2-6 2-2 6-2-6-6-2 6-2Zm314-17 2 6 6 2-6 2-2 6-2-6-6-2 6-2Z"/>
       </svg>
       {Object.keys(stickers).map(name => <Sticker key={name} name={name} reduced={reduced} />)}
-      <ProfileAvatar user={user} shared />
+      {children}
     </div>
-    {!user.isGuest && <Link to="/profile/account" className="icon-button sky-settings" aria-label="Open account settings"
-      viewTransition={!reduced}><Settings size={19} aria-hidden="true" /></Link>}
+    {action}
   </header>;
+}
+
+export default function ProfileSky({ user }) {
+  const reduced = useReducedMotion();
+  return <Sky action={!user.isGuest && <Link to="/profile/account" className="icon-button sky-settings" aria-label="Open account settings"
+      viewTransition={!reduced}><Settings size={19} aria-hidden="true" /></Link>}>
+    <ProfileAvatar user={user} shared />
+  </Sky>;
 }

@@ -65,12 +65,12 @@ function MealMemories({ summary }) {
   return <section className="meal-memories" aria-labelledby="memories-title">
     <div className="memory-title">
       <h2 id="memories-title"><ShinyText>Today’s Meal Memories</ShinyText></h2>
-      <Link className="icon-button" to="/log-food" aria-label="Log a meal photo"><Camera size={20} /></Link>
+      <Link className="icon-button" to="/log-food?scan=1" aria-label="Log a meal photo"><Camera size={20} /></Link>
     </div>
     {summary.error ? <div className="memory-empty" role="alert">
       <p>Your meals couldn’t load.</p><button type="button" className="btn btn-outline" onClick={summary.retry}>Try again</button>
     </div> : !summary.data ? <p className="memory-empty" role="status">Loading your meals…</p>
-      : !photos.length ? <Link to="/log-food" className="memory-empty">
+      : !photos.length ? <Link to="/log-food?scan=1" className="memory-empty">
         <Camera size={25} aria-hidden="true" /><strong>Log a meal photo</strong>
         <span>Today’s photos will appear here.</span>
       </Link> : <div className="memory-stack" data-count={photos.length}>

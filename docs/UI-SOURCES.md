@@ -9,4 +9,6 @@ The redesign adapts free component sources to React 18, NutriScan's plain CSS to
 
 - React Bits [Shiny Text](https://reactbits.dev/text-animations/shiny-text), [Magnet](https://reactbits.dev/animations/magnet) and [Pill Nav](https://reactbits.dev/components/pill-nav) inform the heading sweep, magnetic stickers and dock. These are local adaptations using CSS and the existing Motion runtime, with original SVG artwork.
 
+- [React Bits Tech Text](https://github.com/DavidHDev/react-bits/tree/main/src/content/TextAnimations/TechText) by David Haz, integrated with inline markup and sizing for NutriScan. [MIT + Commons Clause](../client/public/react-bits-license.txt). [Pill Nav](https://reactbits.dev/components/pill-nav) and [Dock](https://reactbits.dev/components/dock) inspired the local gesture and selection effects.
+
 All data, authentication, photo analysis, and health profile behavior remains in NutriScan's existing application. The preview server uses synthetic data and never connects to production accounts.

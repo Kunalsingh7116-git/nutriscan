@@ -1,0 +1,91 @@
+.app-layout .page.sky-tab {
+  --gutter: clamp(15px, 4vw, 30px);
+  --ink: #153f31;
+  --shadow: 0 3px 5px #193c3104, 0 10px 26px #234e3910;
+  padding: 0 var(--gutter) var(--workspace-dock-clearance, 46px);
+  max-width: none;
+  color: var(--ink);
+  min-height: calc(100dvh - 68px);
+  background: linear-gradient(#fff 155px, #f5f9f6 460px);
+}
+.sky-tab .tab-sky { margin-bottom: 4px; }
+.tab-sky .sky-art { display: grid; place-items: center; height: clamp(148px, 40vw, 194px); width: min(100%, 720px); }
+.tab-sky .sky-clouds { pointer-events: none; }
+.tab-sky .sticker-avocado { top: 13%; left: 5%; width: min(13%, 76px); }
+.tab-sky .sticker-berry { top: 60%; left: 11%; width: min(9%, 50px); }
+.tab-sky .sticker-bowl { top: 53%; right: 6%; width: min(14%, 75px); }
+.tab-sky .sticker-fire { top: 11%; right: 11%; width: min(10%, 56px); }
+.tab-intro { width: 63%; position: relative; text-align: center; overflow-wrap: anywhere; padding-block: 14px; }
+.tab-intro p { font-size: clamp(13px, 3.6vw, 16px); color: #17455b; font-weight: 700; }
+.tab-intro h1 { font: 800 clamp(25px, 7.6vw, 42px)/1.16 var(--heading); letter-spacing: -.045em; color: #0a3950; }
+.sky-badge {
+  display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 50px;
+  font-size: 12px; font-weight: 750; color: #174f40; margin-top: 9px;
+  background: #ffffffed; box-shadow: 0 3px 8px #22495e12;
+}
+.tab-tech { display: inline-block; max-width: 100%; position: relative; vertical-align: bottom; }
+.tab-tech .tech-label { opacity: 0; }
+.tab-tech .tech-text { position: absolute; inset: 0; }
+@media (forced-colors: active), print {
+  .tab-tech .tech-label { opacity: 1; }
+  .tab-tech .tech-text { display: none; }
+}
+.sky-tab h2 { font-size: clamp(18px, 4.9vw, 23px); line-height: 1.2; font-weight: 800; letter-spacing: -.04em; }
+.tab-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 20px 0 12px; flex-wrap: wrap; }
+.tab-head p, .tab-note { color: #5b7066; font-size: 13px; line-height: 1.5; }
+.sky-tab .btn { border-radius: 999px; }
+.tab-card, .sky-tab .card { background: white; border: 1px solid #e7eee8; border-radius: 23px; box-shadow: var(--shadow); }
+.tab-card { padding: clamp(14px, 3.5vw, 24px); }
+.tab-empty { display: grid; gap: 10px; place-items: center; text-align: center; padding: 30px 16px; }
+.tab-empty > svg { color: #39815d; }
+.tab-empty p { font-size: 14px; color: #577063; max-width: 38ch; }
+.tab-pills {
+  position: relative; display: flex; align-items: center; gap: 7px; padding: 5px 0;
+  overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; margin: 10px 0;
+}
+.tab-pills::-webkit-scrollbar { display: none; }
+.tab-pills button {
+  flex: none; min-height: 44px; background: #eaf2ed; color: #39594a;
+  font: 700 13px var(--heading); position: relative; isolation: isolate; border: none;
+  border-radius: 999px; padding: 9px 15px; cursor: pointer; white-space: nowrap;
+}
+.tab-pills button:focus-visible { outline-offset: -3px; outline-color: #70b897; }
+.tab-pills button[aria-pressed=true] { color: white; }
+.pill-fill { position: absolute; inset: 0; border-radius: inherit; background: #225e42; z-index: -1; box-shadow: 0 3px 6px #20523624; }
+.tab-art, .stored-meal-photo.tab-art { display: grid; place-items: center; overflow: hidden; width: 100%; height: 100%; border-radius: inherit; }
+.tab-art img { min-width: 0; min-height: 0; }
+.tab-art > svg { max-width: 72%; max-height: 76%; transform: rotate(-8deg); filter: drop-shadow(0 4px 3px #26423615); }
+.art-berry { background: linear-gradient(125deg,#ffe2eb,#ffb9aa); }
+.art-avocado { background: linear-gradient(125deg,#e3f9ce,#9de6b6); }
+.art-fire { background: linear-gradient(125deg,#fff2ab,#ffc591); }
+.art-bowl { background: linear-gradient(125deg,#e5eaff,#c3dcfc); }
+.food-pills { display: flex; flex-wrap: wrap; gap: 5px; }
+.food-pills > span, .tab-chip { font-size: 11px; font-weight: 700; border-radius: 99px; padding: 5px 8px; line-height: 1.2; color: #435a69; background: #edf3f6; }
+.food-pills .pill-protein, .chip-green { color: #17614c; background: #dcf6e9; }
+.food-pills .pill-carbs, .chip-purple { color: #604890; background: #f0e8ff; }
+.food-pills .pill-fat, .chip-gold { color: #86510c; background: #fff0cc; }
+html[data-motion=full] .sky-tab :is(a, button, summary, .tap-card) {
+  transition: scale .35s var(--motion-spring), box-shadow .2s ease, background-color .2s ease, color .2s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+@supports (transition-timing-function: linear(0, 1)) {
+  html[data-motion=full] .sky-tab :is(a, button, summary, .tap-card) {
+    transition-timing-function: linear(0,.25 11%,.68 22%,1 37%,1.06 50%,.99 79%,1),ease,ease,ease;
+  }
+}
+html[data-motion=full] .sky-tab :is(button:enabled, a, summary):active { scale: .965; }
+@media (hover: hover) {
+  html[data-motion=full] .sky-tab :is(.tap-card,.btn):hover { scale: 1.012; box-shadow: 0 10px 24px #2648361f; }
+  .tab-pills button:not([aria-pressed=true]):hover { background: #d6eadb; }
+}
+@media (min-width: 861px) {
+  .app-layout .page.sky-tab { margin: 24px auto; border-radius: 28px; width: calc(100% - 48px); max-width: 1030px; }
+  .tab-sky { border-radius: 28px 28px 0 0; }
+}
+@media (max-width: 860px) {
+  .app-layout:has(.sky-tab) .mobile-bottom-nav { background: #fcfffaf7; backdrop-filter: none; -webkit-backdrop-filter: none; }
+}
+@media (max-width: 360px) {
+  .tab-pills button { padding-inline: 11px; font-size: 12px; }
+  .tab-intro h1 { font-size: 23px; }
+}

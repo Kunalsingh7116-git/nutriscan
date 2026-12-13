@@ -75,11 +75,12 @@ function validAvatar(value) {
 }
 
 router.put('/me', auth, async (req, res) => {
-  const { first_name, last_name, phone_number, avatar, displayName, profileAge, calorieGoal, motionPreference } = req.body || {};
+  const { first_name, last_name, phone_number, avatar, displayName, profileAge, calorieGoal, motionPreference, mealReminder } = req.body || {};
   if ((first_name !== undefined && !text(first_name, 80)) || (last_name !== undefined && !text(last_name, 80))
     || (phone_number !== undefined && phone_number !== '' && !text(phone_number, 32))
     || (displayName !== undefined && !text(displayName, 80))
     || (motionPreference !== undefined && !['full', 'reduced', 'system'].includes(motionPreference))
+    || (mealReminder != null && (typeof mealReminder !== 'string' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(mealReminder)))
     || (profileAge != null && (!Number.isInteger(profileAge) || profileAge < 0 || profileAge > 130))
     || (calorieGoal != null && (!Number.isInteger(calorieGoal) || calorieGoal < 1 || calorieGoal > 20000))) {
     return res.status(400).json({ message: 'Enter valid profile details.' });
@@ -95,6 +96,7 @@ router.put('/me', auth, async (req, res) => {
   if (avatar !== undefined) update.avatar = avatar;
   if (displayName !== undefined) update.displayName = displayName.trim();
   if (profileAge !== undefined) update.profileAge = profileAge;
+  if (mealReminder !== undefined) update.mealReminder = mealReminder;
   if (calorieGoal !== undefined) update.calorieGoal = calorieGoal;
   if (motionPreference !== undefined) update.motionPreference = motionPreference;
   const userId = req.user.userId;
