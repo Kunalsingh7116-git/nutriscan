@@ -54,16 +54,22 @@ async function waterEffects(page) {
   await page.getByRole('button', { name: 'Enable tilt & shake' }).tap();
   await page.waitForSelector('.water-permission', { state: 'detached' });
   assert.equal(await page.evaluate(() => window.permissionCount), 1);
-  await page.evaluate(() => {
-    const event = new Event('devicemotion');
-    event.accelerationIncludingGravity = { x: 7, y: 0, z: 7 };
-    event.acceleration = { x: 0, y: 0, z: 0 };
-    window.dispatchEvent(event);
+  const tilt = await page.evaluate(async () => {
+    const angle = (screen.orientation?.angle || window.orientation || 0) * Math.PI / 180;
+    const path = document.querySelector('.water-glass g path:last-of-type');
+    let slope = 0;
+    for (let i = 0; i < 36; i++) {
+      const event = new Event('devicemotion');
+      event.accelerationIncludingGravity = { x: 7 * Math.cos(angle), y: -7 * Math.sin(angle), z: 7 };
+      event.acceleration = { x: 0, y: 0, z: 0 };
+      window.dispatchEvent(event);
+      await new Promise(requestAnimationFrame);
+      const [left, right] = path.getAttribute('d').split('L160 ');
+      slope = Math.max(slope, Math.abs(parseFloat(left.slice(3)) - parseFloat(right)));
+    }
+    return { slope, angle, wave: path.getAttribute('d').slice(0, 30) };
   });
-  await page.waitForFunction(() => {
-    const [left, right] = document.querySelector('.water-glass g path:last-of-type').getAttribute('d').split('L160 ');
-    return Math.abs(parseFloat(left.slice(3)) - parseFloat(right)) > 15;
-  });
+  assert.ok(tilt.slope > 15, JSON.stringify(tilt));
   await page.evaluate(() => {
     const event = new Event('devicemotion');
     event.accelerationIncludingGravity = { x: -14, y: 2, z: -6 };

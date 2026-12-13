@@ -40,7 +40,8 @@ async function check() {
       if (url.pathname === '/api/auth/password-reset') return route.fulfill({ status: 204 });
       const responses = {
         '/api/auth/google/config': { origin },
-        '/api/users/me': { user_id: 'fixture', displayName: 'Sam Green', isGuest: guest, calorieGoal: guest ? undefined : 1800 },
+        '/api/users/me': { user_id: 'fixture', displayName: 'Sam Green', isGuest: guest, calorieGoal: guest ? undefined : 1800,
+          ...(guest ? {} : { name: { first: 'Sam', last: 'Green' }, email: 'sam@example.test' }) },
         '/api/alerts/meta/unread': { count: 3 },
         '/api/health-profiles': { lifestyle_type: 'Active' },
         '/api/consumption/profile': { total: 17, streak: 3, calories: 900, protein: 40, photos },

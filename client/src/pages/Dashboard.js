@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { motion, useMotionValue, useSpring, useTransform } from 'motion/react';
 import { Beef, CalendarDays, Camera, ChevronLeft, ChevronRight, CircleCheck, Droplet, Flame, Minus, Plus, Utensils, Wheat, Nut } from 'lucide-react';
@@ -82,7 +82,13 @@ export default function Dashboard() {
   const [splash, setSplash] = useState(0);
   const [waterError, setWaterError] = useState('');
   const waterMotion = useWaterMotion();
+  const waterControls = useRef(null);
   const reduced = useReducedMotion();
+  useEffect(() => {
+    if (detail === 'water') {
+      waterControls.current?.scrollIntoView({ block: 'nearest', behavior: reduced ? 'instant' : 'smooth' });
+    }
+  }, [detail, reduced]);
   useEffect(() => {
     const controller = new AbortController();
     api.get('/consumption/profile', { signal: controller.signal, params: { date: today } })
@@ -213,7 +219,7 @@ export default function Dashboard() {
           })}
         </div>
       </div>
-      {selectedMetric && <motion.div key={detail} className="metric-detail"
+      {selectedMetric && <motion.div key={detail} className="metric-detail" ref={waterControls}
         initial={reduced ? false : { y: -4, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={spring}>
         {detail === 'water' ? <>
           <div className="water-controls">

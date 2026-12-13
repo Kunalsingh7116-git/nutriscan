@@ -122,6 +122,7 @@ export default function EditProfile() {
         <fieldset className="profile-edit-fields" disabled={saving}>
           <fieldset className="profile-field-group profile-personal-fields">
             <legend>Personal information</legend>
+            {!user?.isGuest && user?.email && <p className="profile-edit-email">{user.email}</p>}
             <label>Display name<input className="form-input" value={account.displayName ?? ''} autoComplete="nickname" maxLength={80} required
               onChange={event => setPersonal(values => ({ ...values, displayName: event.target.value }))} /></label>
             {!user?.isGuest && <>
@@ -132,7 +133,6 @@ export default function EditProfile() {
                   onChange={event => setPersonal(values => ({ ...values, [field]: event.target.value }))} /></label>
               ))}
             </div>
-            <label>Email<input className="form-input" type="email" value={user?.email ?? ''} readOnly autoComplete="email" /></label>
             <label><span>Phone number <small>Optional</small></span><input className="form-input" type="tel" value={account.phone_number}
               autoComplete="tel" maxLength={32} onChange={event => setPersonal(values => ({ ...values, phone_number: event.target.value }))} /></label>
             </>}

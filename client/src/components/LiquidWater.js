@@ -81,16 +81,20 @@ export default function LiquidWater({ progress, granted }) {
     function sense(event) {
       const sample = event.accelerationIncludingGravity;
       const acceleration = event.acceleration;
+      if (!sample && !acceleration) return;
       const angle = (window.screen.orientation?.angle ?? window.orientation ?? 0) * Math.PI / 180;
       const lateral = v => (v?.x || 0) * Math.cos(angle) - (v?.y || 0) * Math.sin(angle);
       const across = lateral(sample);
       // Prefer gravity-free acceleration. Older devices only supply the combined vector.
-      const ax = lateral(acceleration) || (lastSample ? across - lateral(lastSample) : 0);
-      const strength = acceleration && [acceleration.x, acceleration.y, acceleration.z].some(Number.isFinite)
-        ? Math.hypot(acceleration.x, acceleration.y, acceleration.z)
-        : lastSample && sample ? Math.hypot(sample.x - lastSample.x, sample.y - lastSample.y, sample.z - lastSample.z) : 0;
+      const hasLinear = acceleration && [acceleration.x, acceleration.y, acceleration.z].some(Number.isFinite);
+      const ax = hasLinear ? lateral(acceleration) : lastSample ? across - lateral(lastSample) : 0;
+      const strength = hasLinear ? Math.hypot(acceleration.x || 0, acceleration.y || 0, acceleration.z || 0)
+        : lastSample && sample ? Math.hypot(across - lateral(lastSample), (sample.y || 0) - (lastSample.y || 0),
+          (sample.z || 0) - (lastSample.z || 0)) : 0;
       lastSample = sample;
-      gravity = clamp((across - lateral(acceleration)) * 2.3, 21);
+      if (Number.isFinite(sample?.x) || Number.isFinite(sample?.y)) {
+        gravity = clamp((across - lateral(acceleration)) * 2.3, 21);
+      }
       if (strength > .6) {
         ripple = Math.min(9, Math.max(ripple, strength * .7));
         velocity = clamp(velocity + clamp(ax * 2.7, 45), 155);
