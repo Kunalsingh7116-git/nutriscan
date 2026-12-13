@@ -9,7 +9,7 @@ import { getAll } from '../utils/paginatedApi';
 import useReducedMotion from '../hooks/useReducedMotion';
 import { FoodArt, FoodSticker, number, whole, SkyHeader, spring, Tech, useToday } from '../components/TabKit';
 import ShimmerSkeleton from '../components/ui/ShimmerSkeleton';
-import LiquidWater, { useWaterMotion } from '../components/LiquidWater';
+import LiquidWater from '../components/LiquidWater';
 import './Overview.css';
 
 const WeeklyChart = lazy(() => import('../components/WeeklyChart'));
@@ -81,7 +81,7 @@ export default function Dashboard() {
   const [saving, setSaving] = useState(false);
   const [splash, setSplash] = useState(0);
   const [waterError, setWaterError] = useState('');
-  const waterMotion = useWaterMotion();
+  const waterRipple = useRef(null);
   const waterControls = useRef(null);
   const reduced = useReducedMotion();
   useEffect(() => {
@@ -155,8 +155,18 @@ export default function Dashboard() {
   const logLink = '/log-food?date=' + date;
   const scanLink = '/log-food?scan=1&date=' + date;
 
+  function waterButton(delta) {
+    return {
+      onPointerEnter: event => {
+        if (event.pointerType !== 'touch' && !event.currentTarget.disabled) waterRipple.current?.(Math.sign(delta), 2.8);
+      },
+      onClick: () => changeWater(delta),
+    };
+  }
+
   async function changeWater(delta) {
     if (saving || !activeData) return;
+    waterRipple.current?.(Math.sign(delta), 5);
     setSaving(true);
     setWaterError('');
     try {
@@ -202,7 +212,7 @@ export default function Dashboard() {
               <motion.button type="button" className={'fuel-tile tap-card fuel-' + key}
               whileTap={reduced ? undefined : { scale: .95 }} transition={spring}
               aria-expanded={detail === key} onClick={() => setDetail(detail === key ? null : key)}>
-              {key === 'water' && <LiquidWater progress={progress} granted={waterMotion.granted} />}
+              {key === 'water' && <LiquidWater progress={progress} rippleRef={waterRipple} />}
               <span className="fuel-label"><Icon size={16} />{name}</span>
               <span className="fuel-total"><strong>{activeData ? <Tech counter key={value}>{key === 'carbs' && incompleteCarbs ? '≥' + number.format(value) : number.format(value)}</Tech> : '—'}</strong> / {whole.format(goal)} {unit}</span>
               <span className="fuel-rail"><motion.span initial={reduced ? false : { scaleX: 0 }} animate={{ scaleX: progress }}
@@ -210,7 +220,7 @@ export default function Dashboard() {
             </motion.button>
             {key === 'water' && <>
               <motion.button disabled={saving || !activeData || refreshing} className="water-quick" aria-label="Quick add 250 ml of water"
-                onClick={() => changeWater(250)} whileTap={reduced ? undefined : { scale: .76, rotate: 25 }} transition={spring}>
+                {...waterButton(250)} whileTap={reduced ? undefined : { scale: .76, rotate: 25 }} transition={spring}>
                 <Plus size={16} strokeWidth={2.8} />
               </motion.button>
               {splash > 0 && !reduced && <motion.span className="water-splash" key={splash} aria-hidden="true"
@@ -225,11 +235,10 @@ export default function Dashboard() {
         initial={reduced ? false : { y: -4, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={spring}>
         {detail === 'water' ? <>
           <div className="water-controls">
-            <button aria-label="Remove 250 ml" disabled={saving || !activeData || refreshing || !water} onClick={() => changeWater(-250)}><Minus size={18} /></button>
+            <button aria-label="Remove 250 ml" disabled={saving || !activeData || refreshing || !water} {...waterButton(-250)}><Minus size={18} /></button>
             <span aria-live="polite">{saving ? 'Saving…' : whole.format(water) + ' ml logged'}</span>
-            <button aria-label="Add 250 ml" disabled={saving || !activeData || refreshing} onClick={() => changeWater(250)}><Plus size={16} />250 ml</button>
+            <button aria-label="Add 250 ml" disabled={saving || !activeData || refreshing} {...waterButton(250)}><Plus size={16} />250 ml</button>
           </div>
-          {waterMotion.prompt}
           {waterError && <p role="alert">{waterError}</p>}
         </> : <>
           <strong>{selectedMetric.name} by meal</strong>

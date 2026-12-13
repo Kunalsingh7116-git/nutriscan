@@ -5,9 +5,12 @@ const { waterEffects, review } = require('./check-mobile.cjs');
 module.exports = async function checkTabs(page, origin) {
   await page.addInitScript(() => {
     window.permissionCount = 0;
-    Object.defineProperty(window, 'DeviceMotionEvent', { configurable: true, value: {
+    const sensors = location.search === '?auto' ? {} : {
       requestPermission: async () => { window.permissionCount++; return location.search === '?deny' ? 'denied' : 'granted'; },
-    } });
+    };
+    for (const name of ['DeviceMotionEvent', 'DeviceOrientationEvent']) {
+      Object.defineProperty(window, name, { configurable: true, value: sensors });
+    }
   });
   const today = await page.evaluate(() => {
     localStorage.removeItem('ns_motion');
@@ -93,7 +96,9 @@ module.exports = async function checkTabs(page, origin) {
     await check('overview');
     if (width === 390) {
       await page.waitForSelector('.fuel-ring canvas');
+      assert.equal(await page.evaluate(() => window.permissionCount), 0);
       await page.locator('.fuel-ring').tap();
+      assert.equal(await page.evaluate(() => window.permissionCount), 1);
       await page.getByText('Calories by meal').waitFor();
       await page.locator('.fuel-water').tap();
       await page.getByRole('button', { name: 'Add 250 ml', exact: true }).tap();
