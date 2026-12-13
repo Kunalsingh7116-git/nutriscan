@@ -1,0 +1,103 @@
+// Run against client/build with playwright-core and @sparticuz/chromium installed for testing.
+// All accounts, photos and API responses are fixtures. No external requests are allowed.
+const assert = require('node:assert/strict');
+const path = require('node:path');
+const express = require('express');
+const { chromium } = require('playwright-core');
+const browserBinary = require('@sparticuz/chromium');
+
+async function check() {
+  const app = express();
+  const root = path.join(__dirname, '../client/build');
+  app.use(express.static(root));
+  app.get('*', (_, res) => res.sendFile(path.join(root, 'index.html')));
+  const server = app.listen(0, '127.0.0.1');
+  await new Promise(resolve => server.once('listening', resolve));
+  const origin = 'http://127.0.0.1:' + server.address().port;
+  let browser;
+  try {
+    browser = await chromium.launch({ executablePath: await browserBinary.executablePath(), args: browserBinary.args, headless: true });
+    const page = await browser.newPage({ viewport: { width: 360, height: 800 }, hasTouch: true, isMobile: true });
+    page.setDefaultTimeout(6500);
+    const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    let guest = true;
+    const photos = ['Toast', 'Rice bowl', 'Salad'].map((meal_name, i) =>
+      ({ meal_name, record_id: String(i), photo_id: String(i + 1), time: '12:10' }));
+    await page.route('**/*', async route => {
+      const url = new URL(route.request().url());
+      if (url.origin !== origin) return route.abort();
+      if (!url.pathname.startsWith('/api/')) return route.continue();
+      if (url.pathname.startsWith('/api/meal-photos/')) return route.fulfill({
+        contentType: 'image/webp', path: path.join(__dirname, '../client/src/assets/meal-bowl.webp'),
+      });
+      if (url.pathname === '/api/auth/password-reset/code') {
+        await new Promise(resolve => setTimeout(resolve, 480));
+        return route.fulfill({ status: 202, json: { message: 'Sent' } });
+      }
+      if (url.pathname === '/api/auth/password-reset') return route.fulfill({ status: 204 });
+      const responses = {
+        '/api/auth/google/config': { origin },
+        '/api/users/me': { user_id: 'fixture', displayName: 'Sam Green', isGuest: guest, calorieGoal: guest ? undefined : 1800 },
+        '/api/alerts/meta/unread': { count: 3 },
+        '/api/health-profiles': { lifestyle_type: 'Active' },
+        '/api/consumption/profile': { total: 17, streak: 3, calories: 900, protein: 40, photos },
+      };
+      return route.fulfill({ json: responses[url.pathname] || {} });
+    });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto(origin + '/login');
+    await page.waitForSelector('.login-guest-button');
+    assert.equal(await page.locator('.login-theme-switch, #login-guest-help').count(), 0);
+    await page.locator('.auth-forgot').click();
+    await page.fill('#login-email', 'sam@example.test');
+    await page.locator('.auth-submit').click();
+    await page.waitForSelector('.auth-submit[aria-busy=true] .spinner');
+    await page.fill('#reset-code', '12345678');
+    await page.fill('#login-password', 'Synthetic password 1');
+    await page.locator('.auth-submit').click();
+    await page.getByText(/password was changed/).waitFor();
+    console.log('PASS sign-in cleanup, sending spinner, code form and password confirmation');
+    await page.evaluate(() => localStorage.setItem('ns_token', 'fixture'));
+    for (const width of [320, 390, 768, 1280]) {
+      guest = width === 320 || width === 768;
+      await page.setViewportSize({ width, height: 840 });
+      await page.goto(origin + '/profile');
+      await page.waitForSelector('.memory-print img');
+      assert.equal(await page.locator('.memory-print').count(), 3);
+      assert.equal(await page.locator('.story-sync').count(), Number(guest));
+      assert.equal(await page.locator('.story-stats dd').last().innerText(), guest ? '45%' : '50%');
+      if (width === 390) await page.emulateMedia({ reducedMotion: 'no-preference' });
+      await page.locator('.memory-print').first().tap();
+      await page.waitForTimeout(450);
+      assert.equal(await page.locator('.memory-print[aria-pressed=true]').count(), 1);
+      const layout = await page.evaluate(() => {
+        const el = document.querySelector('.profile-sky');
+        const avatar = el.querySelector('.profile-avatar').getBoundingClientRect();
+        const sky = el.getBoundingClientRect();
+        return { overflow: document.documentElement.scrollWidth - innerWidth,
+          centered: Math.abs(avatar.left + avatar.width / 2 - sky.left - sky.width / 2) < 1,
+          sky: Math.round(sky.width), viewport: innerWidth };
+      });
+      console.log('Profile layout', width, JSON.stringify(layout));
+      assert.equal(layout.overflow, 0);
+      assert.ok(layout.centered);
+      if (width < 861) assert.equal(layout.sky, layout.viewport);
+      if (width === 390) {
+        await page.locator('.sky-settings').click();
+        await page.getByRole('switch', { name: 'Unread alert badges' }).click();
+        await page.waitForSelector('.nav-count', { state: 'detached' });
+        await page.getByRole('switch', { name: 'Reduce motion' }).click();
+        await page.waitForSelector('html[data-motion=reduced]');
+        console.log('PASS badge setting and reduced motion');
+      }
+    }
+    assert.deepEqual(errors, []);
+    console.log('PASS guest and member profiles, 4 viewports, no page errors');
+  } finally {
+    await browser?.close();
+    server.close();
+    server.closeAllConnections();
+  }
+}
+check().catch(error => { console.error(error); process.exitCode = 1; });
