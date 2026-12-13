@@ -4,11 +4,13 @@ import useReducedMotion from '../hooks/useReducedMotion';
 
 const clamp = (v, bound) => Math.max(-bound, Math.min(bound, v));
 const still = 'M0 0H160V110H0Z';
+let motionGranted = false;
 
 // On iOS this call must come directly from a user gesture. Logging water never prompts.
 export function useWaterMotion() {
   const [access, setAccess] = useState(() => {
     if (!window.isSecureContext || !window.DeviceMotionEvent) return 'unavailable';
+    if (motionGranted) return 'granted';
     return typeof window.DeviceMotionEvent.requestPermission === 'function' ? 'ask' : 'granted';
   });
   const reduced = useReducedMotion();
@@ -16,7 +18,8 @@ export function useWaterMotion() {
     try {
       setAccess('asking');
       const result = await window.DeviceMotionEvent.requestPermission();
-      setAccess(result === 'granted' ? 'granted' : 'denied');
+      motionGranted = result === 'granted';
+      setAccess(motionGranted ? 'granted' : 'denied');
     } catch { setAccess('denied'); }
   }
   const prompt = !reduced && (access === 'ask' || access === 'asking')
@@ -67,7 +70,7 @@ export default function LiquidWater({ progress, granted }) {
       rear.current.setAttribute('d', still);
       return;
     }
-    let visible = true, running = false, animation = 0, previousTime = 0;
+    let active = true, visible = true, running = false, animation = 0, previousTime = 0;
     let phase = 0, lift = 0, tilt = 0, velocity = 0, ripple = 0;
     let pointer = 0, gravity = 0, lastSample = null;
 
@@ -89,7 +92,7 @@ export default function LiquidWater({ progress, granted }) {
       const hasLinear = acceleration && [acceleration.x, acceleration.y, acceleration.z].some(Number.isFinite);
       const ax = hasLinear ? lateral(acceleration) : lastSample ? across - lateral(lastSample) : 0;
       const strength = hasLinear ? Math.hypot(acceleration.x || 0, acceleration.y || 0, acceleration.z || 0)
-        : lastSample && sample ? Math.hypot(across - lateral(lastSample), (sample.y || 0) - (lastSample.y || 0),
+        : lastSample && sample ? Math.hypot((sample.x || 0) - (lastSample.x || 0), (sample.y || 0) - (lastSample.y || 0),
           (sample.z || 0) - (lastSample.z || 0)) : 0;
       lastSample = sample;
       if (Number.isFinite(sample?.x) || Number.isFinite(sample?.y)) {
@@ -117,7 +120,7 @@ export default function LiquidWater({ progress, granted }) {
       phase += dt * (1.8 + ripple * .7);
       const height = Math.min(100, Math.max(0, level.current * 100));
       const edge = Math.min(1, height / 10, (100 - height) / 10);
-      const amplitude = (1.9 + ripple + Math.min(3, Math.abs(lift) * 4)) * edge;
+      const amplitude = (2.8 + ripple + Math.min(3, Math.abs(lift) * 4)) * edge;
       const slope = clamp(tilt, Math.min(28, height * .82, (100 - height) * .82));
       surface.setAttribute('transform', 'translate(0 ' + (100 - height).toFixed(2) + ')');
       rear.current.setAttribute('d', wave(phase * -.8 + 2, slope, amplitude * 1.15));
@@ -135,7 +138,7 @@ export default function LiquidWater({ progress, granted }) {
       frame.classList.remove('water-moving');
     }
     function start() {
-      if (!visible || document.hidden) { stop(); return; }
+      if (!active || !visible || document.hidden) { stop(); return; }
       if (running || (!target.current && !level.current)) return;
       running = true;
       previousTime = performance.now();
@@ -155,6 +158,7 @@ export default function LiquidWater({ progress, granted }) {
     card.addEventListener('pointerdown', splash);
     start();
     return () => {
+      active = false;
       stop();
       wake.current = null;
       observer?.disconnect();
@@ -172,10 +176,10 @@ export default function LiquidWater({ progress, granted }) {
       </linearGradient>
     </defs>
     <g ref={water} transform={'translate(0 ' + (reduced ? 100 - 100 * fill : 100) + ')'}>
-      <path ref={rear} d={still} fill="#65caff" opacity=".62" />
+      <path ref={rear} d={still} fill="#52c4fd" opacity=".72" />
       <path ref={front} d={still} fill={'url(#' + gradient + ')'} stroke="#ffffffb5" strokeWidth="1.25" />
       {!reduced && [13, 122, 46, 146, 95, 70].map((x, i) =>
-        <circle key={x} cx={x} cy="0" r={1.35 + i % 3 * .73} className="water-bubble"
+        <circle key={x} cx={x} cy="0" r={1.55 + i % 3 * .83} className="water-bubble"
           style={{ animationDelay: -i * 1.3 + 's', animationDuration: 4 + i % 3 + 's' }} />)}
     </g>
   </svg>;

@@ -117,8 +117,9 @@ button.fuel-ring { background: none; border: 0; color: inherit; border-radius: 5
 .metric-detail .inline-link { display:inline-flex; padding-block: 10px 2px; }
 
 .fuel-cell .fuel-water { position: relative; isolation: isolate; overflow: hidden; color: #073957; }
+.metric-detail:has(.water-controls) { scroll-margin-bottom: 86px; }
 .water-glass { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; }
-.water-bubble { opacity: 0; stroke: white; fill: #ffffff52; stroke-width: .8; animation: bubble-rise linear infinite paused; }
+.water-bubble { opacity: 0; stroke: white; fill: #ffffff52; stroke-width: 1; animation: bubble-rise linear infinite paused; }
 .water-moving .water-bubble { animation-play-state: running; }
 @keyframes bubble-rise {
   0% { transform: translate(0,102px); opacity: 0; }

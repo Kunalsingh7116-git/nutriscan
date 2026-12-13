@@ -1,12 +1,12 @@
 const assert = require('node:assert/strict');
 
-const { waterEffects, review, sample } = require('./check-mobile.cjs');
+const { waterEffects, review } = require('./check-mobile.cjs');
 
 module.exports = async function checkTabs(page, origin) {
   await page.addInitScript(() => {
     window.permissionCount = 0;
     Object.defineProperty(window, 'DeviceMotionEvent', { configurable: true, value: {
-      requestPermission: async () => { window.permissionCount++; return 'granted'; },
+      requestPermission: async () => { window.permissionCount++; return location.search === '?deny' ? 'denied' : 'granted'; },
     } });
   });
   const today = await page.evaluate(() => {
@@ -102,7 +102,7 @@ module.exports = async function checkTabs(page, origin) {
       await page.locator('.water-quick').tap();
       await page.getByText('1,250 ml logged').waitFor();
       assert.equal(water, 1250);
-      await waterEffects(page);
+      await waterEffects(page, origin);
       await page.locator('.fuel-scan').tap();
       await page.waitForSelector('.log-scanner');
       await page.getByRole('button', { name: 'Try an example scan' }).tap();
@@ -150,7 +150,6 @@ module.exports = async function checkTabs(page, origin) {
       assert.equal(changes.length, 0);
       await category.tap();
       await page.waitForTimeout(520);
-      await sample(page, 'category');
       await option('Snacks').tap();
       await page.waitForFunction(() => document.querySelectorAll('.log-summary').length === 1);
       assert.deepEqual(changes, [['/api/consumption/1/type', 'Snacks']]);
@@ -159,7 +158,6 @@ module.exports = async function checkTabs(page, origin) {
       const remove = page.locator('.remove-meal').first();
       await remove.tap();
       await page.waitForTimeout(550);
-      await sample(page, 'remove');
       await option('Cancel').tap();
       await page.waitForSelector('.action-dialog', { state: 'detached' });
       assert.equal(deletes.length, 0);

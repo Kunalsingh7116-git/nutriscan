@@ -85,9 +85,11 @@ export default function Dashboard() {
   const waterControls = useRef(null);
   const reduced = useReducedMotion();
   useEffect(() => {
-    if (detail === 'water') {
+    if (detail !== 'water') return;
+    const frame = requestAnimationFrame(() => {
       waterControls.current?.scrollIntoView({ block: 'nearest', behavior: reduced ? 'instant' : 'smooth' });
-    }
+    });
+    return () => cancelAnimationFrame(frame);
   }, [detail, reduced]);
   useEffect(() => {
     const controller = new AbortController();
@@ -212,7 +214,7 @@ export default function Dashboard() {
                 <Plus size={16} strokeWidth={2.8} />
               </motion.button>
               {splash > 0 && !reduced && <motion.span className="water-splash" key={splash} aria-hidden="true"
-                initial={{ opacity: 0, y: 0, scale: .85 }} animate={{ opacity: [0,1,1,0], y: -42, scale: 1.05 }}
+                initial={{ opacity: 0, y: 0, scale: .85 }} animate={{ opacity: [0,1,1,0], y: -19, scale: 1.05 }}
                 transition={{ duration: .82 }}>+250 ml</motion.span>}
             </>}
             </div>;

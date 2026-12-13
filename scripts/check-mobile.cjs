@@ -1,11 +1,5 @@
 const assert = require('node:assert/strict');
 
-async function sample(page, name) {
-  if (!process.env.VERCEL_GIT_COMMIT_MESSAGE?.includes('[capture-qa]')) return;
-  const data = (await page.screenshot({ type: 'jpeg', quality: 62 })).toString('base64');
-  for (let i = 0; i < data.length; i += 1800) console.log('SAMPLE-' + name + '-' + i + ' ' + data.slice(i, i + 1800));
-}
-
 async function clearOfDock(page, selector) {
   const { top, bottom, dock } = await page.evaluate(selector => {
     const { top, bottom } = document.querySelector(selector).getBoundingClientRect();
@@ -20,7 +14,6 @@ async function editor(page, origin, width) {
   await page.waitForSelector('.profile-editor');
   await page.waitForSelector('.session-pages[inert]', { state: 'detached' });
   await page.waitForTimeout(650);
-  if (width === 390) await sample(page, 'profile');
   const result = await page.evaluate(() => {
     const html = document.documentElement;
     html.style.setProperty('--sky-safe-top', '34px');
@@ -46,11 +39,10 @@ async function editor(page, origin, width) {
   }
 }
 
-async function waterEffects(page) {
+async function waterEffects(page, origin) {
   const surface = '.water-glass > g';
   await page.waitForFunction(selector => document.querySelector(selector).getAttribute('transform').startsWith('translate(0 37.50'), surface);
   assert.equal(await page.evaluate(() => window.permissionCount), 0);
-  await sample(page, 'water');
   await page.getByRole('button', { name: 'Enable tilt & shake' }).tap();
   await page.waitForSelector('.water-permission', { state: 'detached' });
   assert.equal(await page.evaluate(() => window.permissionCount), 1);
@@ -82,7 +74,23 @@ async function waterEffects(page) {
   await page.waitForSelector('.water-bubble', { state: 'detached' });
   assert.equal(await page.locator(surface).getAttribute('transform'), 'translate(0 37.5)');
   await page.emulateMedia({ reducedMotion: 'no-preference' });
-  console.log('PASS measured water level, opt-in, simulated tilt, shake and reduced motion');
+  await page.goto(origin + '/dashboard?deny');
+  await page.waitForSelector('.reel-item');
+  await page.waitForSelector('.session-pages[inert]', { state: 'detached' });
+  await page.locator('.fuel-water').tap();
+  await page.waitForTimeout(550);
+  await clearOfDock(page, '.water-permission');
+  await page.locator('.water-permission').tap();
+  await page.waitForSelector('.water-unavailable');
+  await page.waitForSelector('.water-glass.water-moving');
+  const box = await page.locator('.fuel-water').boundingBox();
+  await page.mouse.move(box.x + 8, box.y + box.height / 2);
+  await page.waitForFunction(() => {
+    const [left, right] = document.querySelector('.water-glass g path:last-of-type').getAttribute('d').split('L160 ');
+    return parseFloat(left.slice(3)) - parseFloat(right) > 6;
+  });
+  assert.equal(await page.locator('.water-quick').isEnabled(), true);
+  console.log('PASS water level, simulated tilt, shake, reduced motion, permission denial and pointer fallback');
 }
 
 async function review(page, origin) {
@@ -95,7 +103,6 @@ async function review(page, origin) {
     assert.equal(await page.locator('.scan-links').count(), 0);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
     await clearOfDock(page, '.review-actions');
-    if (width === 390) await sample(page, 'review');
     const last = page.locator('.review-foods details').last();
     await last.locator('summary').evaluate(node => node.parentElement.open = true);
     await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior:'instant' }));
@@ -110,4 +117,4 @@ async function review(page, origin) {
   await page.setViewportSize({ width: 390, height: 840 });
   console.log('PASS saved meal review, portion controls and sticky save button clear the mobile dock');
 }
-module.exports = { editor, waterEffects, review, sample };
+module.exports = { editor, waterEffects, review };
