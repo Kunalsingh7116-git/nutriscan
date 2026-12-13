@@ -1,0 +1,115 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { randomBytes, randomUUID } = require('node:crypto');
+const User = require('./models/User');
+const Consumption = require('./models/ConsumptionRecord');
+const Product = require('./models/FoodProduct');
+const Details = require('./models/NutritionDetails');
+const Intake = require('./models/DailyIntake');
+const Alert = require('./models/Alert');
+const { sessionFor, RevokedSession, RateBucket } = require('./security');
+
+test('food log, hydration and reminder endpoints use the authenticated workspace', async t => {
+  process.env.JWT_SECRET = randomBytes(32).toString('hex');
+  const user_id = 'fixture';
+  const owner = { user_id, isGuest: true };
+  const date = '2026-03-01';
+  const query = value => ({ select() { return this; }, session() { return this; }, lean: async () => value });
+  t.mock.method(require('./transactions'), 'withUserWrite', (id, task) => {
+    assert.equal(id, user_id);
+    return task(null);
+  });
+  t.mock.method(User, 'findOne', () => query(owner));
+  t.mock.method(RevokedSession, 'exists', async () => false);
+  t.mock.method(RateBucket, 'findOneAndUpdate', async () => ({ count: 1 }));
+  const server = require('./app').listen(0, '127.0.0.1');
+  await new Promise(resolve => server.once('listening', resolve));
+  t.after(() => { server.close(); server.closeAllConnections(); });
+  const base = 'http://127.0.0.1:' + server.address().port + '/api';
+  const headers = { Authorization: 'Bearer ' + sessionFor(owner), 'Content-Type': 'application/json' };
+  const api = (method, path, body) => fetch(base + path, { method, headers, body: JSON.stringify(body) });
+
+  await t.test('water changes preserve nutrients and reject invalid writes', async () => {
+    assert.equal((await fetch(base + '/daily-intake/water', { method: 'PUT' })).status, 401);
+    assert.equal((await api('PUT', '/daily-intake/water', { date, water_ml: -100 })).status, 400);
+    t.mock.method(Intake, 'findOneAndUpdate', (filter, update) => {
+      assert.deepEqual(filter, { user_id, date });
+      assert.deepEqual(update.$set, { water_ml: 250 });
+      return query({ date, water_ml: 250 });
+    });
+    const response = await api('PUT', '/daily-intake/water', { user_id: 'other', date, water_ml: 250 });
+    assert.deepEqual(await response.json(), { date, water_ml: 250 });
+  });
+
+  await t.test('Quick Add retries reuse the record and recalculate totals and milestones', async () => {
+    const product_id = 'paneer';
+    const id = randomUUID();
+    const records = new Map();
+    const messages = new Set();
+    t.mock.method(Product, 'exists', () => ({ session: async () => true }));
+    t.mock.method(Details, 'find', () => query([{ product_id, protein: 50, carbs: 8 }]));
+    t.mock.method(Consumption, 'findOneAndUpdate', (filter, update, options) => {
+      assert.deepEqual(filter, { user_id, record_id: user_id + '-' + id, date, product_id });
+      assert.equal(options.upsert, true);
+      if (!records.has(filter.record_id)) records.set(filter.record_id, { ...filter, ...update.$setOnInsert });
+      return records.get(filter.record_id);
+    });
+    t.mock.method(Consumption, 'find', () => query([...records.values()]));
+    t.mock.method(Consumption, 'aggregate', () => ({ session: async () => [date, '2026-02-28', '2026-02-27'].map(_id => ({ _id })) }));
+    t.mock.method(Intake, 'updateOne', async (filter, change) => {
+      assert.deepEqual(filter, { user_id, date });
+      assert.equal(change.$set.total_protein, 50);
+      assert.equal(change.$set.total_carbs, 8);
+      assert.equal(change.$set.water_ml, undefined);
+    });
+    t.mock.method(Alert, 'updateOne', async filter => messages.add(filter.alert_type));
+    for (let i = 0; i < 2; i++) {
+      const result = await api('POST', '/consumption', { date, product_id, time: '09:35', id, quantity: 1 });
+      assert.equal(result.status, 201);
+      assert.equal((await result.json()).user_id, undefined);
+    }
+    assert.equal(records.size, 1);
+    assert.deepEqual([...messages].sort(), ['Logging streak', 'Protein goal']);
+  });
+
+  await t.test('meal type validation and a private 30-day ranking', async () => {
+    t.mock.method(Consumption, 'updateOne', async (filter, change) => {
+      assert.deepEqual(filter, { user_id, record_id: 'demo' });
+      assert.equal(change.$set.meal_type, 'Lunch');
+      return { matchedCount: 1 };
+    });
+    assert.equal((await api('PATCH', '/consumption/demo/type', { meal_type: 'Other' })).status, 400);
+    assert.equal((await api('PATCH', '/consumption/demo/type', { meal_type: 'Lunch' })).status, 200);
+    t.mock.method(Consumption, 'aggregate', async stages => {
+      assert.deepEqual(stages[0].$match, { user_id, date: { $gte: '2026-01-31', $lte: date } });
+      return [{ _id: { product: 'p1' }, count: 4 }];
+    });
+    const trending = await api('GET', '/consumption/trending?date=' + date);
+    assert.deepEqual(await trending.json(), [{ product: 'p1', count: 4 }]);
+  });
+
+  await t.test('reminders require opt-in and use one daily upsert key', async () => {
+    assert.equal((await api('PUT', '/users/me', { mealReminder: '25:30' })).status, 400);
+    assert.equal((await api('POST', '/alerts/reminder', { offset: -1000 })).status, 400);
+    assert.equal((await api('POST', '/alerts/reminder', { offset: 0 })).status, 204);
+    t.mock.method(User, 'findOneAndUpdate', (filter, update) => ({
+      select: () => Object.assign(owner, update.$set),
+    }));
+    const updated = await api('PUT', '/users/me', { mealReminder: '00:00' });
+    assert.equal((await updated.json()).mealReminder, '00:00');
+    let key;
+    t.mock.method(Alert, 'updateOne', async (filter, update, options) => {
+      assert.equal(filter.user_id, user_id);
+      assert.equal(filter.alert_type, 'Meal reminder');
+      assert.equal(options.upsert, true);
+      assert.equal(update.$setOnInsert.status, 'Unread');
+      if (key) { assert.deepEqual(filter, key); return { upsertedCount: 0 }; }
+      key = filter;
+      return { upsertedCount: 1 };
+    });
+    for (const created of [true, false]) {
+      const response = await api('POST', '/alerts/reminder', { offset: 0 });
+      assert.deepEqual(await response.json(), { created });
+    }
+  });
+});

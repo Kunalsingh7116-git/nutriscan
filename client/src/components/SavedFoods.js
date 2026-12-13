@@ -8,6 +8,7 @@ import { dateKey, timeKey } from '../utils/mealDate';
 import api from '../utils/api';
 import { FoodArt, NutrientPills, whole, spring } from './TabKit';
 import './SavedFoods.css';
+import './SavedFoods.css';
 
 function QuickAdd({ food, onAdded }) {
   const { workspaceCache } = useAuth();

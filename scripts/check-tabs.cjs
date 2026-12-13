@@ -55,12 +55,12 @@ module.exports = async function checkTabs(page, origin) {
     const navigate = path => page.locator((width < 861 ? '.mobile-nav-item' : '.sidebar-nav a') + '[href="' + path + '"]').tap();
     const pill = (label, name) => page.getByRole('group', { name: label }).getByRole('button', { name, exact: true }).tap();
     async function check(name) {
-      await page.waitForTimeout(width === 390 ? 850 : 90);
+      await page.waitForTimeout(width === 390 ? 1050 : 90);
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
       console.log('Layout', name, width, 'overflow', overflow);
       if (width === 390 && process.env.VERCEL_GIT_COMMIT_MESSAGE?.includes('[visual-check]')) {
         const data = (await page.screenshot({ type: 'jpeg', quality: 62 })).toString('base64');
-        for (let i = 0; i < data.length; i += 4000) console.log('SAMPLE-' + name + '-' + i + ' ' + data.slice(i, i + 4000));
+        for (let i = 0; i < data.length; i += 1800) console.log('SAMPLE-' + name + '-' + i + ' ' + data.slice(i, i + 1800));
       }
       assert.equal(overflow, 0, name + ' overflow at ' + width);
     }
@@ -68,6 +68,8 @@ module.exports = async function checkTabs(page, origin) {
     await page.emulateMedia({ reducedMotion: width === 390 ? 'no-preference' : 'reduce' });
     await page.goto(origin + '/dashboard');
     await page.waitForSelector('.reel-item');
+    await page.waitForSelector('.session-pages[inert]', { state: 'detached' });
+    if (width === 390) await page.waitForTimeout(1400);
     await check('overview');
     if (width === 390) {
       await page.waitForSelector('.fuel-ring canvas');
@@ -83,10 +85,19 @@ module.exports = async function checkTabs(page, origin) {
     await check('log');
     if (width === 390) {
       assert.equal(await page.locator('.log-summary').count(), 3);
+      const frames = page.evaluate(() => new Promise(resolve => {
+        const start = performance.now();
+        let count = 0;
+        requestAnimationFrame(function tick(stamp) {
+          if (stamp - start < 800) { count++; requestAnimationFrame(tick); }
+          else resolve(Math.round(1000 * count / (stamp - start)));
+        });
+      }));
       await pill('Meal filters', 'Breakfast');
       assert.equal(await page.locator('.log-summary').count(), 2);
       await page.locator('.log-summary').first().tap();
       await page.waitForSelector('.log-disclosure .pill-sodium');
+      console.log('390px headless frame callback rate during filtering and expansion', await frames);
       await page.locator('.log-tools select').selectOption('Snacks');
       await page.waitForFunction(() => document.querySelectorAll('.log-summary').length === 1);
       await pill('Meal filters', 'All');
@@ -128,6 +139,16 @@ module.exports = async function checkTabs(page, origin) {
       await page.waitForSelector('.notification:not(.fresh)');
       await pill('Alert categories', 'Meal Reminders');
       await page.getByRole('heading', { name: 'Meal reminder', exact: true }).waitFor();
+      const card = page.locator('.notification');
+      await card.scrollIntoViewIfNeeded();
+      const box = await card.boundingBox();
+      const x = box.x + box.width - 32;
+      const y = box.y + 28;
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x - 132, y, { steps: 12 });
+      await page.mouse.up();
+      await page.waitForSelector('.notification:not(.fresh)');
       await pill('Alert categories', 'Tips');
       await page.getByRole('heading', { name: 'High Sodium' }).waitFor();
       await page.getByRole('button', { name: 'Mark all as read' }).tap();

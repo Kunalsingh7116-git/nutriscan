@@ -17,6 +17,7 @@ const customFoodNutrients = [
 ];
 
 function LogCustomFoodModal({ onClose }) {
+  const { workspaceCache } = useAuth();
   const navigate = useNavigate();
   const dialog = useRef(null);
   const entry = useRef(null);
@@ -60,6 +61,8 @@ function LogCustomFoodModal({ onClose }) {
           ...Object.fromEntries(customFoodNutrients.map(([key]) => [key, Number(data.get(key))])),
         }],
       });
+      workspaceCache.current.clear();
+      window.dispatchEvent(new Event('nutriscan:alerts-updated'));
       navigate('/dashboard', { state: { loggedDate: entry.current.date } });
     } catch (err) {
       setError(err.response?.data?.message || 'Couldn’t log this food. Try again.');

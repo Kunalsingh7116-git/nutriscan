@@ -8,6 +8,7 @@ import MealCamera, { readMealPhoto } from '../components/MealCamera';
 import StoredMealPhoto from '../components/StoredMealPhoto';
 import examplePhoto from '../assets/meal-bowl.webp';
 import api from '../utils/api';
+import { useAuth } from '../context/AuthContext';
 import { exampleMeal } from '../utils/exampleMeal';
 import { logDate, timeKey } from '../utils/mealDate';
 import useReducedMotion from '../hooks/useReducedMotion';
@@ -64,6 +65,7 @@ export default function PhotoLog() {
 }
 
 function Scanner() {
+  const { workspaceCache } = useAuth();
   const navigate = useNavigate();
   const reducedMotion = useReducedMotion();
   const location = useLocation();
@@ -272,6 +274,8 @@ function Scanner() {
         ...saveIdentity.current, title, items, saveToLibrary,
         ...(savedFood ? { savedFoodId: savedFood._id } : { photoId: uploadedPhoto.current }),
       });
+      workspaceCache.current.clear();
+      window.dispatchEvent(new Event('nutriscan:alerts-updated'));
       navigate('/dashboard', { state: { loggedDate: saveIdentity.current.date, savedToLibrary: saveToLibrary } });
     } catch (err) {
       setError(err.response?.data?.message || 'Your meal couldn’t be saved. Try again.');
