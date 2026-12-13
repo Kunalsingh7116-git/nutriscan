@@ -67,7 +67,19 @@ async function check() {
       assert.equal(await page.locator('.memory-print').count(), 3);
       assert.equal(await page.locator('.story-sync').count(), Number(guest));
       assert.equal(await page.locator('.story-stats dd').last().innerText(), guest ? '45%' : '50%');
-      if (width === 390) await page.emulateMedia({ reducedMotion: 'no-preference' });
+      if (width === 390) {
+        await page.emulateMedia({ reducedMotion: 'no-preference' });
+        await page.waitForSelector('html[data-motion=full]');
+        await page.evaluate(() => {
+          window.samples = [];
+          const start = performance.now();
+          function frame(now) {
+            window.samples.push(now);
+            if (now - start < 500) requestAnimationFrame(frame);
+          }
+          requestAnimationFrame(frame);
+        });
+      }
       await page.locator('.memory-print').first().tap();
       await page.waitForTimeout(450);
       assert.equal(await page.locator('.memory-print[aria-pressed=true]').count(), 1);
@@ -84,12 +96,23 @@ async function check() {
       assert.ok(layout.centered);
       if (width < 861) assert.equal(layout.sky, layout.viewport);
       if (width === 390) {
+        await page.waitForTimeout(100);
+        const sample = await page.evaluate(() => {
+          const frames = window.samples;
+          return Math.round(1000 * (frames.length - 1) / (frames[frames.length - 1] - frames[0]));
+        });
+        console.log('390px headless frame callback rate during photo interaction', sample);
         await page.locator('.sky-settings').click();
         await page.getByRole('switch', { name: 'Unread alert badges' }).click();
         await page.waitForSelector('.nav-count', { state: 'detached' });
         await page.getByRole('switch', { name: 'Reduce motion' }).click();
         await page.waitForSelector('html[data-motion=reduced]');
-        console.log('PASS badge setting and reduced motion');
+        await page.getByRole('link', { name: 'Personal information' }).click();
+        await page.locator('.profile-options label').first().click();
+        assert.equal(await page.locator('.profile-options input').first().isChecked(), true);
+        await page.locator('.mobile-nav-item[href="/profile"]').tap();
+        await page.waitForSelector('.story-bio');
+        console.log('PASS badge setting, reduced motion, activity pills and dock');
       }
     }
     assert.deepEqual(errors, []);

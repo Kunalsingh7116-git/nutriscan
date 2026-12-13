@@ -1,7 +1,7 @@
-.page.profile-story {
+.app-layout .page.profile-story {
   --gutter: clamp(16px, 4vw, 32px);
-  padding: 0 var(--gutter) max(42px, calc(var(--workspace-dock-height, 0px) + 36px));
-  max-width: 800px;
+  padding: 0 var(--gutter) var(--workspace-dock-clearance, 42px);
+  max-width: none;
   background: white;
 }
 .profile-sky {
@@ -118,13 +118,14 @@
 .memory-print:focus-visible { z-index: 5 !important; }
 .memory-print .stored-meal-photo { display: grid; width: 100%; height: auto; aspect-ratio: 4 / 5; border-radius: 13px; }
 .memory-print .stored-meal-photo img { min-width: 0; min-height: 0; }
+.memory-print[aria-pressed="true"] .memory-caption { white-space: normal; overflow-wrap: anywhere; }
 .memory-caption { display: block; padding: 8px 4px 5px; font: 700 clamp(11px, 3vw, 14px)/1.2 var(--heading); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 @media (min-width: 601px) {
   .sky-clouds { mask-image: linear-gradient(to right, transparent, black 12%, black 88%, transparent); }
   .profile-sky { background: linear-gradient(#55bdff, #a8eaff 48%, white 96%); }
 }
 @media (min-width: 861px) {
-  .page.profile-story { margin-block: 24px; border-radius: 28px; width: calc(100% - 48px); box-shadow: 0 12px 50px #255c400d; }
+  .app-layout .page.profile-story { max-width: 800px; margin-block: 24px; border-radius: 28px; width: calc(100% - 48px); box-shadow: 0 12px 50px #255c400d; }
   .profile-sky { border-radius: 28px 28px 0 0; }
   .story-sync { max-width: 520px; }
 }

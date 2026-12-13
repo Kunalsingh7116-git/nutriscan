@@ -51,7 +51,7 @@ function Sticker({ name, reduced }) {
   }
   return <div className={'sky-sticker sticker-' + name} aria-hidden="true"
     onPointerMove={attract} onPointerLeave={() => { x.set(0); y.set(0); }}>
-    <motion.svg viewBox="0 0 100 100" style={reduced ? undefined : { x, y }}
+    <motion.svg tabIndex={-1} viewBox="0 0 100 100" style={reduced ? undefined : { x, y }}
       initial={false} whileHover={reduced ? undefined : { scale: 1.14, rotate: 9 }}
       whileTap={reduced ? undefined : { scale: .82, rotate: -12 }} transition={{ type: 'spring', ...spring }}>
       <g filter="url(#sticker-edge)">{stickers[name]}</g>
