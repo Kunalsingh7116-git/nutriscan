@@ -44,7 +44,7 @@ export const Tech = memo(function Tech({ children, counter = false }) {
 export function SkyHeader({ title, eyebrow, badge, children }) {
   return <Sky className="tab-sky">
     <div className="tab-intro">
-      {eyebrow && <p>{eyebrow}</p>}
+      {eyebrow && <p><Tech>{eyebrow}</Tech></p>}
       <h1><Tech>{title}</Tech></h1>
       {badge && <div className="sky-badge">{badge}</div>}
     </div>

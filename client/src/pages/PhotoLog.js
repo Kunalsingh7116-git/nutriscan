@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import { ArrowLeft, Camera, Check, ChevronDown, CircleHelp, ImagePlus, ScanLine } from 'lucide-react';
@@ -56,8 +56,11 @@ function mealTitle(scan, items, answers, excluded) {
 
 export default function PhotoLog() {
   const [params] = useSearchParams();
-  return params.has('saved') || params.has('scan') || params.has('camera')
-    ? <Scanner /> : <MealTimeline />;
+  const scanning = params.has('saved') || params.has('scan') || params.has('camera');
+  useLayoutEffect(() => {
+    if (scanning) window.scrollTo({ top: 0, behavior: 'instant' });
+  }, [scanning]);
+  return scanning ? <Scanner /> : <MealTimeline />;
 }
 
 function Scanner() {

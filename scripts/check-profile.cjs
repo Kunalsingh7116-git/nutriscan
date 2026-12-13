@@ -11,7 +11,7 @@ async function check() {
   const root = path.join(__dirname, '../client/build');
   app.get('/_vercel/insights/script.js', (_, res) => res.type('js').send(''));
   app.use(express.static(root));
-  app.get(['/login', '/profile', '/profile/*'], (_, res) => res.sendFile(path.join(root, 'index.html')));
+  app.get(['/login', '/profile', '/profile/*', '/dashboard', '/log-food', '/log-food/*', '/food-products', '/alerts'], (_, res) => res.sendFile(path.join(root, 'index.html')));
   const server = app.listen(0, '127.0.0.1');
   await new Promise(resolve => server.once('listening', resolve));
   const origin = 'http://127.0.0.1:' + server.address().port;
@@ -119,8 +119,9 @@ async function check() {
         console.log('PASS badge setting, reduced motion, activity pills and dock');
       }
     }
+    await require('./check-tabs.cjs')(page, origin);
     assert.deepEqual(errors, []);
-    console.log('PASS guest and member profiles, 4 viewports, no page errors');
+    console.log('PASS guest and member profiles and all tabs, 4 viewports, no page errors');
   } finally {
     await browser?.close();
     server.close();
