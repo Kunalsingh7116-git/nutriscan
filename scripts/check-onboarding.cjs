@@ -112,8 +112,12 @@ module.exports = async function checkOnboarding(page, origin) {
   await overview();
   signedIn = false;
   await page.goto(origin + '/login');
-  await page.fill('#login-email', 'sam@example.test');
-  await page.fill('#login-password', 'Synthetic password 1');
+  for (const [field, value] of [['email', 'sam@example.test'], ['password', 'Synthetic password 1']]) {
+    const input = page.locator('#login-' + field);
+    await input.click();
+    await input.pressSequentially(value);
+    assert.equal(await input.inputValue(), value);
+  }
   await page.getByRole('button', { name: 'Sign In', exact: true }).click();
   await overview();
   console.log('PASS email registration, protected route, header skip and subsequent login');
