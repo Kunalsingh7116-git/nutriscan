@@ -5,7 +5,7 @@ const ConsumptionRecord = require('../models/ConsumptionRecord');
 const FoodProduct = require('../models/FoodProduct');
 const NutritionDetails = require('../models/NutritionDetails');
 const DailyIntake = require('../models/DailyIntake');
-const Alert = require('../models/Alert');
+const recordAlerts = require('../recordAlerts');
 const MealPhoto = require('../models/MealPhoto');
 const SavedFood = require('../models/SavedFood');
 const { nutrients, validMealItem } = require('../models/mealItem');
@@ -13,18 +13,12 @@ const { resourceId, date: validDate, text, page, pageResponse } = require('../in
 const { withUserWrite } = require('../transactions');
 const { event } = require('../security');
 const User = require('../models/User');
-const macroGoals = require('../../client/src/utils/macroGoals');
+const { milestones } = require('../alertRules');
 const { dayStreak } = require('../profileStats');
 
 const validTime = value => typeof value === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
 const publicFields = 'record_id product_id meal_type meal_name meal_items quantity time date photo_id save_to_library createdAt';
 
-const limits = [
-  { key: 'calories', label: 'Calories', value: 2000, unit: 'kcal' },
-  { key: 'sugar', label: 'Sugar', value: 50, unit: 'g' },
-  { key: 'sodium', label: 'Sodium', value: 2300, unit: 'mg' },
-  { key: 'fat', label: 'Fat', value: 65, unit: 'g' },
-];
 const pending = new Map();
 
 async function updateDay(userId, date, mutate) {
@@ -72,37 +66,14 @@ async function recalculate(userId, date, session) {
   );
 
   const account = await User.findOne({ user_id: userId }, 'macroPlan calorieGoal', { session }).lean();
-  const plan = account?.macroPlan && account.calorieGoal >= 100 ? macroGoals(account.calorieGoal) : null;
-  const proteinGoal = plan?.protein ?? 50;
-  if (totals.protein >= proteinGoal) {
-    await Alert.updateOne({ user_id: userId, date, alert_type: 'Protein goal' },
-      { $setOnInsert: { alert_id: randomUUID(), status: 'Unread',
-        message: plan ? `You reached your daily protein goal of ${proteinGoal} g.` : 'Your meals reached the daily protein reference of 50 g.' } }, { upsert: true, session });
-  }
+  let streak = 0;
   if (records.length === 1) {
     const days = await ConsumptionRecord.aggregate([
       { $match: { user_id: userId, date: { $lte: date } } }, { $group: { _id: '$date' } },
     ]).session(session);
-    const streak = dayStreak(days.map(day => day._id), date);
-    if ([3, 7, 14].includes(streak) || (streak > 0 && streak % 30 === 0)) {
-      await Alert.updateOne({ user_id: userId, date, alert_type: 'Logging streak' },
-        { $setOnInsert: { alert_id: randomUUID(), status: 'Unread',
-          message: 'You logged meals for ' + streak + ' days in a row.' } }, { upsert: true, session });
-    }
+    streak = dayStreak(days.map(day => day._id), date);
   }
-  for (const { key, label, value: reference, unit } of limits) {
-    const value = key === 'calories' ? account?.calorieGoal || reference : plan?.[key] || reference;
-    if (totals[key] <= value) continue;
-    const alert_type = 'High ' + label;
-    await Alert.updateOne(
-      { user_id: userId, date, alert_type },
-      { $setOnInsert: {
-        alert_id: randomUUID(), status: 'Unread',
-        message: `${label} reached ${Math.round(totals[key])} ${unit} (daily ${value === reference ? 'reference' : 'goal'} ${value} ${unit}).`,
-      } },
-      { upsert: true, session }
-    );
-  }
+  await recordAlerts(userId, date, milestones(totals, account, streak), session);
 }
 
 router.post('/meal', auth, async (req, res) => {

@@ -36,6 +36,7 @@ test('request permission only on opt-in, schedule automatically, test push and u
   expect(api.put).toHaveBeenCalledWith('/push', { endpoint, zone: expect.any(String) });
   expect(navigator.serviceWorker.register).toHaveBeenCalledWith('/sw.js');
   expect(showNotification).toHaveBeenCalledWith(expect.stringContaining('Active'), expect.objectContaining({ tag: 'meal-welcome' }));
+  expect(screen.queryByText(/Allow exact alarms/)).toBeNull();
   fireEvent.click(test);
   await waitFor(() => expect(toggle).toBeEnabled());
   expect(api.post).toHaveBeenCalledWith('/push/test', { endpoint });
@@ -47,16 +48,24 @@ test('request permission only on opt-in, schedule automatically, test push and u
 test('Android bridge schedules, restores and cancels without any web notification APIs', async () => {
   delete window.Notification;
   let enabled = false;
+  let exact = false;
   window.NutriScanReminders = { send: jest.fn(action => {
+    if (action === 'exact') exact = true;
     if (action === 'enable') enabled = true;
     if (action === 'disable') enabled = false;
-    window.dispatchEvent(new CustomEvent('nutriscan:alarm', { detail: { enabled, action, allowed: true, exact: false } }));
+    window.dispatchEvent(new CustomEvent('nutriscan:alarm', { detail: { enabled, action, allowed: true, exact } }));
   }) };
   const page = render(<Reminder />);
   const toggle = screen.getByRole('switch');
   await waitFor(() => expect(toggle).toBeEnabled());
   fireEvent.click(toggle);
   await screen.findByText(/Allow exact alarms/);
+  fireEvent.click(screen.getByText('Test notification'));
+  await waitFor(() => expect(toggle).toBeEnabled());
+  expect(window.NutriScanReminders.send).toHaveBeenCalledWith('test');
+  fireEvent.click(screen.getByText('Allow exact alarms'));
+  await waitFor(() => expect(screen.queryByText('Allow exact alarms')).toBeNull());
+  expect(window.NutriScanReminders.send).toHaveBeenCalledWith('exact');
   expect(toggle).toHaveAttribute('aria-checked', 'true');
   page.unmount();
   render(<Reminder />);

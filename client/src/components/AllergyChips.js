@@ -51,7 +51,7 @@ export default function AllergyChips({ selected, onChange }) {
             animate={{ rotate: active && !reduced ? -12 : 0, scale: active && !reduced ? 1.22 : 1 }}
             transition={{ ...spring, damping: 12 }}>{icon}</motion.span>
           <span>{label}</span>
-          {active && <Check aria-hidden="true" size={14} strokeWidth={3} />}
+          {active && <Check aria-hidden="true" className="allergy-check" size={16} strokeWidth={3} />}
         </motion.button>;
       })}
       <button type="button" ref={button} className="other-chip" aria-expanded={open}

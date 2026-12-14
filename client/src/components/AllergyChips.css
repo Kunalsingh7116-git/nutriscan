@@ -7,7 +7,7 @@
 }
 .allergy-chips { flex-wrap: wrap; }
 .allergy-chips button {
-  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 7px;
   max-width: 100%; min-height: 44px; padding: 6px 13px 6px 9px; border-radius: 99px;
   font: 700 13px/1.25 var(--heading); color: #1b4d3e; cursor: pointer;
   background: linear-gradient(#fff, #f4faf9); border: 1px solid #d8e9e6;
@@ -21,6 +21,10 @@
 }
 .allergy-chips button[aria-pressed=true] {
   background: #e0f6ed; border-color: #1b4d3e; box-shadow: inset 0 0 0 .5px #1b4d3e;
+}
+.allergy-check {
+  position: absolute; top: -3px; right: 0; padding: 2px;
+  background: #1b4d3e; color: white; border-radius: 50%; box-shadow: 0 0 0 2px white;
 }
 .allergy-chips .other-chip { background: #eef8ff; border: 1px dashed #88b5c7; padding-inline: 15px; }
 .food-allergies form input { min-width: 0; flex: 1; }

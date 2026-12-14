@@ -75,7 +75,7 @@ module.exports = async function checkTabs(page, origin) {
     if (url.pathname === '/api/saved-foods') return send([{ _id: 's1', title: 'Rice bowl', photo_id: '1',
       items: [{ ...values, name: 'Rice', grams: 180 }] }]);
     if (url.pathname === '/api/alerts') return send(alerts);
-    if (url.pathname === '/api/alerts/reminder') return send({ created: false });
+    if (url.pathname === '/api/alerts/daily' || url.pathname === '/api/alerts/reminder') return send({ created: false });
     if (url.pathname.startsWith('/api/alerts/') && method === 'PATCH') return send({});
     return route.fallback();
   });
@@ -256,6 +256,26 @@ module.exports = async function checkTabs(page, origin) {
     await navigate('/alerts');
     await page.waitForSelector('.notification');
     await check('alerts');
+    if (width !== 390) {
+      await page.evaluate(() => {
+        window.NutriScanReminders = { send(action) {
+          window.dispatchEvent(new CustomEvent('nutriscan:alarm', {
+            detail: { action, allowed: true, exact: false, enabled: true },
+          }));
+        } };
+        window.dispatchEvent(new Event('nutriscan:bridge-ready'));
+      });
+      await page.waitForSelector('.reminder-exact');
+      const fit = await page.evaluate(() => {
+        const left = document.querySelector('.reminder-test').getBoundingClientRect();
+        const right = document.querySelector('.reminder-exact').getBoundingClientRect();
+        return left.right + 7 <= right.left && right.right <= innerWidth &&
+          [...document.querySelectorAll('.reminder-actions button, .alerts-wrap > .tab-pills button')]
+            .every(button => button.scrollWidth <= button.clientWidth + 1);
+      });
+      assert.ok(fit, 'Reminder actions and category labels fit at ' + width);
+      console.log('PASS Android reminder button spacing', width);
+    }
     if (width === 390) {
       assert.equal(await page.locator('.notification').count(), 5);
       await page.locator('.more-alerts').tap();
@@ -265,7 +285,8 @@ module.exports = async function checkTabs(page, origin) {
       assert.equal(await page.locator('.notification').count(), 3);
       await page.locator('.filter-date').tap();
       assert.equal(await page.locator('.clock-pill, .reminder-panel input[type=time]').count(), 0);
-      await page.getByText(/Breakfast at 9 AM/).waitFor();
+      assert.equal(await page.locator('.reminder-times li').count(), 4);
+      assert.equal(await page.locator('.reminder-times time').first().textContent(), '9:00 AM');
       // Simulate an explicit denial, independent of the runner's notification policy.
       await page.evaluate(() => {
         Object.defineProperty(window, 'Notification', { configurable: true,
@@ -275,8 +296,9 @@ module.exports = async function checkTabs(page, origin) {
       await page.getByText(/Allow notifications in your device/).waitFor();
       assert.equal(await page.locator('.reminder-switch').getAttribute('aria-checked'), 'false');
       await pill('Alert categories', 'Goals & Streaks');
-      assert.equal(await page.locator('.notification').count(), 1);
-      await page.locator('.alert-action').tap();
+      assert.equal(await page.locator('.notification').count(), 2);
+      await page.getByRole('heading', { name: 'High Sodium' }).waitFor();
+      await page.locator('.alert-action').first().tap();
       await page.waitForSelector('.notification:not(.fresh)');
       await pill('Alert categories', 'Meal Reminders');
       await page.getByRole('heading', { name: 'Meal reminder', exact: true }).waitFor();
@@ -291,7 +313,8 @@ module.exports = async function checkTabs(page, origin) {
       await page.mouse.up();
       await page.waitForSelector('.notification:not(.fresh)');
       await pill('Alert categories', 'Tips');
-      await page.getByRole('heading', { name: 'High Sodium' }).waitFor();
+      assert.equal(await page.getByRole('heading', { name: 'High Sodium' }).count(), 0);
+      assert.equal(await page.locator('.notification').count(), 4);
       await page.getByRole('button', { name: 'Mark all as read' }).tap();
       await page.waitForSelector('.alert-action', { state: 'detached' });
       console.log('PASS counter, water, scanner, dates, filters, macros, meal type, search, Quick Add, reminders, swipe and read actions');
