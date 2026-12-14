@@ -39,6 +39,7 @@ async function check() {
       }
       if (url.pathname === '/api/auth/password-reset') return route.fulfill({ status: 204 });
       const responses = {
+        '/api/auth/guest': { needsName: true },
         '/api/auth/google/config': { origin },
         '/api/users/me': { user_id: 'fixture', displayName: 'Sam Green', isGuest: guest, calorieGoal: guest ? undefined : 1800,
           ...(guest ? {} : { name: { first: 'Sam', last: 'Green' }, email: 'sam@example.test' }) },
@@ -48,6 +49,36 @@ async function check() {
       };
       return route.fulfill({ json: responses[url.pathname] || {} });
     });
+    for (const [width, height] of [[320, 640], [390, 844], [1280, 800]]) {
+      await page.setViewportSize({ width, height });
+      await page.emulateMedia({ reducedMotion: width === 320 ? 'reduce' : 'no-preference' });
+      await page.goto(origin + '/');
+      await page.waitForSelector('.tour-scan img');
+      assert.equal(await page.locator('.session-pages[inert]').count(), 0);
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
+      await page.locator('.tour-next').tap();
+      await page.waitForSelector('.tour-drink .water-glass');
+      await page.locator('.tour-next').tap();
+      await page.waitForSelector('.tour-fan');
+      assert.equal(await page.locator('.tour-print').count(), 3);
+      assert.equal(await page.locator('.tour-next').textContent().then(text => text.trim()), 'Get Started');
+      await page.locator('.tour-next').tap();
+      await page.waitForSelector('#register-password');
+      await page.locator('.login-password-toggle').tap();
+      assert.equal(await page.locator('#register-password').getAttribute('type'), 'text');
+      await page.locator('a[href="/login"]').last().tap();
+      await page.waitForSelector('#login-email');
+      await page.goto(origin + '/');
+      await page.locator('.tour-guest').tap();
+      await page.waitForSelector('#guest-name');
+      await page.getByRole('button', { name: 'Back to sign-in' }).tap();
+      await page.waitForSelector('#login-password');
+    }
+    await page.goto(origin + '/');
+    await page.locator('.tour-login').tap();
+    await page.waitForSelector('#login-email');
+    console.log('PASS onboarding, guest name, registration and login at 320, 390 and 1280px');
+    await page.setViewportSize({ width: 360, height: 800 });
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto(origin + '/login');
     await page.waitForSelector('.login-guest-button');

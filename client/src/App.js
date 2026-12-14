@@ -7,7 +7,7 @@ import Login from './pages/Login';
 import SessionWelcome from './components/SessionWelcome';
 import { useMotionPreference } from './hooks/useReducedMotion';
 import { routeLoaders } from './utils/routeLoaders';
-const Register = lazy(routeLoaders.register);
+import Register from './pages/Register';
 const Dashboard = lazy(routeLoaders.dashboard);
 const FoodProducts = lazy(routeLoaders.library);
 const LogFood = lazy(routeLoaders.manual);
@@ -34,7 +34,7 @@ function PrivateRoute({ children }) {
 function PublicRoute({ children, allowGuest = false }) {
   const { user, loading } = useAuth();
   if (loading) return <SessionStatus />;
-  return user && !(allowGuest && user.isGuest) ? <Navigate to="/dashboard" /> : children;
+  return user && !(allowGuest && user.isGuest) ? <Navigate to="/dashboard" replace /> : children;
 }
 
 function GoogleCallback() {
@@ -61,14 +61,14 @@ export default function App() {
     <AuthProvider>
       <AccountMotion />
       <BrowserRouter>
-        <SessionWelcome>
+        <SessionWelcome skip={['/', '/login', '/register', '/auth/google'].includes(window.location.pathname)}>
         <Suspense fallback={<div className="loading" role="status"><div className="spinner" />Loading...</div>}>
         <Routes>
+          <Route path="/" element={<PublicRoute><Login key="welcome" welcome /></PublicRoute>} />
           <Route path="/login" element={<PublicRoute><Login /></PublicRoute>} />
           <Route path="/auth/google" element={<PublicRoute allowGuest><GoogleCallback /></PublicRoute>} />
           <Route path="/register" element={<PublicRoute allowGuest><Register /></PublicRoute>} />
-          <Route path="/" element={<PrivateRoute><Layout /></PrivateRoute>}>
-            <Route index element={<Navigate to="/dashboard" />} />
+          <Route element={<PrivateRoute><Layout /></PrivateRoute>}>
             <Route path="dashboard" element={<Dashboard />} />
             <Route path="food-products" element={<FoodProducts />} />
             <Route path="log-food" element={<PhotoLog />} />

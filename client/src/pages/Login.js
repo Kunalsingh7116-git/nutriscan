@@ -4,6 +4,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import api from '../utils/api';
 import AuthExperience from '../components/AuthExperience';
+import Welcome from '../components/Welcome';
 import GoogleSignIn from '../components/GoogleSignIn';
 import SmoothButton from '../components/ui/SmoothButton';
 import { useMotionPreference } from '../hooks/useReducedMotion';
@@ -36,7 +37,7 @@ function requestError(error, action) {
   return error.response.data?.message || 'Something went wrong. Try again.';
 }
 
-export default function Login() {
+export default function Login({ welcome = false }) {
   const [form, setForm] = useState({ email: '', password: '' });
   const [error, setError] = useState('');
   const [pending, setPending] = useState('');
@@ -99,7 +100,7 @@ export default function Login() {
   };
 
   useLayoutEffect(() => {
-    if (shouldFocusTitle.current) title.current.focus({ preventScroll: true });
+    if (shouldFocusTitle.current) title.current?.focus({ preventScroll: true });
     shouldFocusTitle.current = false;
   }, [resetStep, namingGuest]);
 
@@ -174,6 +175,10 @@ export default function Login() {
     return fieldErrors[id] && <p id={`${id}-error`} className="login-field-error" role="alert">{fieldErrors[id]}</p>;
   }
 
+  if (welcome && !namingGuest) {
+    return <Welcome onGuest={() => run('guest')} busy={busy} error={error} ready={Boolean(success)} />;
+  }
+
   const formPending = pending && pending !== 'guest';
 
   return (
@@ -181,7 +186,11 @@ export default function Login() {
       <AuthExperience headingRef={title}
         title={namingGuest ? 'What should we call you?' : resetStep === 2 ? 'Enter your recovery code' : resetStep === 1 ? 'Reset your password' : 'Welcome back'}
         action={(resetStep > 0 || namingGuest) && <button type="button" className="cloud-back" aria-label="Back to sign-in" disabled={busy}
-          onClick={() => { if (namingGuest) setGuestName(null); changeStep(0); }}>
+          onClick={() => {
+            if (welcome) navigate('/login', { replace: true });
+            setGuestName(null);
+            changeStep(0);
+          }}>
           <ArrowLeft size={16} aria-hidden="true" />Back
         </button>}>
         <div className="auth-card">

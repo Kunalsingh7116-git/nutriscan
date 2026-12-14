@@ -1,0 +1,10 @@
+.water-glass { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; }
+.water-bubble { opacity: 0; stroke: white; fill: #ffffff52; stroke-width: 1; animation: bubble-rise linear infinite paused; }
+.water-moving .water-bubble { animation-play-state: running; }
+@keyframes bubble-rise {
+  0% { transform: translate(0,102px); opacity: 0; }
+  24% { opacity: .6; }
+  55% { transform: translate(4px,48px); }
+  85% { opacity: .76; }
+  100% { transform: translate(-3px,4px); opacity: 0; }
+}

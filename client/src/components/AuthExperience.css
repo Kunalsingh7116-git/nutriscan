@@ -1,13 +1,53 @@
-/* Keep the original auth card styling from index.css. */
-.auth-shell { width: min(100%, 430px); }
-.auth-shell, .auth-card { min-width: 0; }
-.auth-experience .auth-experience-content {
-  padding-inline:max(var(--auth-gutter,20px),env(safe-area-inset-left,0px)) max(var(--auth-gutter,20px),env(safe-area-inset-right,0px));
-  padding-block:max(var(--auth-space,38px),env(safe-area-inset-top,0px)) max(var(--auth-space,38px),env(safe-area-inset-bottom,0px));
+.entry-sky.cloud-auth { display: grid; place-items: center; }
+.auth-shell { width: min(100%, 432px); min-width: 0; }
+.entry-mast {
+  display: grid;
+  position: relative;
+  place-items: center;
+  padding: 6px 0 25px;
 }
-@media(max-width:650px) { .auth-experience .auth-experience-content { --auth-gutter:18px; --auth-space:24px; } }
-.auth-legal-links { display:flex; justify-content:center; flex-wrap:wrap; gap:10px 16px; margin-top:20px; }
-.auth-legal-links a { color:#4b6255; font-size:14px; text-decoration:underline; text-underline-offset:3px; }
+.entry-mast .entry-avocado { left: -32%; top: 125%; width: 24%; }
+.entry-mast .entry-fire { right: -23%; top: 65%; width: 17%; }
+.entry-mast .entry-berry { left: -21%; top: 425%; width: 16%; }
+.entry-mast .entry-bowl { right: -33%; top: 355%; width: 26%; }
+.entry-panel {
+  border-radius: 30px;
+  border: 1px solid #fff;
+  padding: clamp(20px, 5vw, 30px);
+  background: #fffffffa;
+  box-shadow: 0 24px 68px -12px #1448682b, 0 3px 8px #0b4a5110;
+}
+.entry-form .tab-intro { width: 100%; padding: 0 0 16px; }
+.entry-form .tab-intro h1 { color: #103e34; font-size: clamp(25px, 7vw, 32px); text-wrap: balance; }
+.entry-form .tab-tech { white-space: nowrap; }
+.entry-form > .cloud-back {
+  display: inline-flex; align-items: center; gap: 5px;
+  min-height: 38px; margin: -6px 0 10px; padding: 0 14px;
+  border-radius: 24px; color: var(--pine); background: #ebf7f3; border: 0;
+  text-decoration: none; font-weight: 700; cursor: pointer;
+}
+.cloud-auth .entry-form .auth-card {
+  padding: 0; background: none; box-shadow: none;
+  border: 0; border-radius: 0; min-width: 0; overflow-wrap: anywhere;
+}
+.entry-form .auth-logo p { font-size: 14px; text-wrap: balance; }
+.entry-form .auth-card .form-input { min-height: 46px; border-radius: 16px; font-size: 16px; }
+.entry-form .auth-card .btn:not(.auth-flow-link) { border-radius: 999px; min-height: 48px; font-size: 15px; }
+.entry-form .auth-card .auth-submit { width: 100%; }
+.cloud-auth .entry-form .auth-card .btn-primary { background: var(--pine); }
+.cloud-auth .entry-form .auth-card .btn-primary:hover:not(:disabled) { background: #123e31; }
+.entry-form .login-divider { margin: 10px auto; }
+.entry-form .auth-card .form-group:has(.auth-forgot) { margin-bottom: 6px; }
+.entry-form #register-code { margin: 6px 0 12px; }
+@media(max-width: 780px) {
+  .entry-mast { height: 96px; }
+  .entry-mast .entry-avocado { width: 14%; left: 1%; top: 0; }
+  .entry-mast .entry-berry { width: 9%; left: 13%; top: 53%; }
+  .entry-mast .entry-bowl { width: 15%; right: 1%; top: 35%; }
+  .entry-mast .entry-fire { width: 10%; right: 12%; top: 0; }
+  .entry-mast .brand { font-size: clamp(18px, 5.4vw, 23px); }
+  .entry-mast .brand-mark { width: 33px; height: 33px; border-radius: 11px; margin-right: 6px; }
+}
 .auth-card .auth-flow-link {
   min-height: 44px;
   padding: 6px 0;
