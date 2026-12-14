@@ -2,10 +2,12 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { motion } from 'motion/react';
 import {
-  ArrowLeft, ArrowRight, Check, Minus, Plus, X, Flower2, Droplet, Activity, HeartPulse,
+  ArrowLeft, ArrowRight, Check, Flower2, Droplet, Activity, HeartPulse,
   Leaf, Target, Dumbbell, Footprints, Carrot, Drumstick, Egg, Sprout, Salad, Armchair, Bike, Stethoscope,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import Ruler from '../components/MeasurementRuler';
+import AllergyChips from '../components/AllergyChips';
 import Brand from '../components/Brand';
 import { rememberGuestHealth } from '../utils/healthOnboarding';
 import { FoodSticker, PillRow, SkyHeader, spring, Tech, whole } from '../components/TabKit';
@@ -24,7 +26,6 @@ const concerns = [
 const goals = [['Weight Loss', Target], ['Muscle Gain', Dumbbell], ['Just Staying Fit', Footprints]];
 const diets = [['Veg', Carrot], ['Non-Veg', Drumstick], ['Eggetarian', Egg], ['Vegan', Sprout], ['Jain', Salad]];
 const activities = [[Armchair, 'Mostly seated'], [Footprints, 'Regular walks'], [Bike, 'Frequent exercise']];
-const allergies = ['Milk', 'Peanuts', 'Wheat', 'Soy', 'Eggs', 'Fish', 'Tree nuts', 'Sesame'];
 const stayFit = 'Just Staying Fit';
 
 function Choice({ icon: Icon, label, active, note, onClick }) {
@@ -40,31 +41,9 @@ function Choice({ icon: Icon, label, active, note, onClick }) {
   </motion.button>;
 }
 
-function Ruler({ label, unit, value, min, max, step = 1, start, change, clearable = false }) {
-  const shown = value ?? start;
-  const low = Math.min(min, shown);
-  const high = Math.max(max, shown);
-  const adjust = delta => change(+Math.max(low, Math.min(high, shown + delta)).toFixed(1));
-  return <div className="health-ruler">
-    <div className="ruler-label"><strong>{label}</strong>
-      {value == null ? <button type="button" className="ruler-suggestion" onClick={() => change(shown)}>Set {shown} {unit}</button>
-        : <span>{shown} <small>{unit}</small>{clearable && <button aria-label={'Clear ' + label} onClick={() => change(null)}><X size={14} /></button>}</span>}
-    </div>
-    <div className="ruler-track">
-      <button type="button" aria-label={'Decrease ' + label} onClick={() => adjust(-step)} disabled={shown <= low}><Minus size={15} /></button>
-      <input type="range" aria-label={label} aria-valuetext={value == null ? 'Not set' : shown + ' ' + unit}
-        min={low} max={high} step={step} value={shown} onChange={e => change(Number(e.target.value))}
-        onClick={event => { if (value == null) change(Number(event.currentTarget.value)); }}
-        style={{ '--position': (shown - low) / (high - low) * 100 + '%' }} />
-      <button type="button" aria-label={'Increase ' + label} onClick={() => adjust(step)} disabled={shown >= high}><Plus size={15} /></button>
-    </div>
-  </div>;
-}
-
 const toggle = (items, item) => items.includes(item) ? items.filter(value => value !== item) : [...items, item];
 
 function Preferences({ form, patch }) {
-  const [other, setOther] = useState('');
   const conditions = form.medical_conditions;
   const selected = form.wellness_goals;
   const extras = conditions.filter(name => !concerns.some(([label]) => label === name));
@@ -80,42 +59,26 @@ function Preferences({ form, patch }) {
   }
   return <>
     <h2>What matters to you?</h2>
-    <p className="setup-tip">Pick any that apply, or skip this step.</p>
+    <p className="setup-tip">Choose any that apply. You can leave this blank.</p>
     <div className="choice-matrix" role="group" aria-label="Health concerns and goals">
       {[...concerns, ...extras.map(label => [label, Stethoscope])].map(([name, icon]) =>
         <Choice key={name} icon={icon} label={name} active={conditions.includes(name)} onClick={() => setCondition(name)} />)}
       {goals.map(([name, icon]) => <Choice key={name} icon={icon} label={name === stayFit ? 'None / Just Staying Fit' : name}
         active={selected.includes(name)} onClick={() => setGoal(name)} />)}
     </div>
-    <details className="allergy-details">
-      <summary>Allergies {form.allergies.length ? '(' + form.allergies.length + ')' : '· Optional'}</summary>
-      <div className="allergy-pills">
-        {[...new Set([...allergies, ...form.allergies])].map(name =>
-          <button type="button" key={name} aria-pressed={form.allergies.includes(name)}
-            onClick={() => patch({ allergies: toggle(form.allergies, name) })}>{name}</button>)}
-      </div>
-      <form onSubmit={event => {
-        event.preventDefault();
-        if (other.trim()) patch({ allergies: [...new Set([...form.allergies, other.trim()])] });
-        setOther('');
-      }}>
-        <input className="form-input" aria-label="Other allergy" placeholder="Other allergy" maxLength={120}
-          value={other} onChange={event => setOther(event.target.value)} />
-        <button className="btn btn-outline" disabled={!other.trim()}>Add</button>
-      </form>
-    </details>
+    <AllergyChips selected={form.allergies} onChange={allergies => patch({ allergies })} />
   </>;
 }
 
 function Numbers({ form, patch }) {
   return <>
     <h2>Measurements</h2>
-    <p className="setup-tip">Slide to adjust, or tap + and − for small changes.</p>
+    <p className="setup-tip">Swipe a ruler or tap + or −. Tap Set to use a suggested value.</p>
     <Ruler label="Age" unit="yr" value={form.age} min={1} max={130} start={25} change={age => patch({ age })} />
     <Ruler label="Height" unit="cm" value={form.height} min={50} max={240} start={170} change={height => patch({ height })} />
     <Ruler label="Weight" unit="kg" value={form.weight} min={10} max={250} step={.5} start={65} change={weight => patch({ weight })} />
     <Ruler label="Target weight" unit="kg" value={form.target_weight} min={10} max={250} step={.5}
-      start={form.weight ?? 65} clearable change={target_weight => patch({ target_weight })} />
+      start={60} clearable change={target_weight => patch({ target_weight })} />
     <p className="setup-tip">Target weight is optional. It won’t change your calories.</p>
   </>;
 }
@@ -202,18 +165,6 @@ function Wizard({ profile }) {
     setStep(next);
   }
 
-  function skipStep() {
-    if (step === 3) return save({ skipTargets: true });
-    const groups = [
-      ['medical_conditions', 'wellness_goals', 'allergies'],
-      ['age', 'height', 'weight', 'target_weight'],
-      ['lifestyle_type', 'diet_preference'],
-    ];
-    patch(Object.fromEntries(groups[step].map(key => [key, initial[key]])));
-    if (step === 2) setMode(user.calorieGoal ? 'My own' : 'Reference');
-    go(step + 1);
-  }
-
   function advance() {
     if (busy) return;
     if (!onboarding && step === 1 && (!form.age || !form.height || !form.weight)) {
@@ -233,7 +184,7 @@ function Wizard({ profile }) {
     save();
   }
 
-  async function save({ skipAll = false, skipTargets = false } = {}) {
+  async function save({ skipAll = false } = {}) {
     if (busy) return;
     setBusy(true);
     setError('');
@@ -244,7 +195,7 @@ function Wizard({ profile }) {
         : await api.put('/health-profiles/setup', {
           profile: fields, ...(age != null && user.age !== age ? { age } : {}),
           ...(onboarding ? { partial: true } : {}),
-          calories: skipTargets ? user.calorieGoal ?? null : calories,
+          calories,
         });
       if (data.user.user_id !== user.user_id) throw new Error('Session changed');
       rememberGuestHealth(data.user);
@@ -290,15 +241,11 @@ function Wizard({ profile }) {
         {error && <p className="alert-box alert-error" role="alert">{error}</p>}
         <div className="setup-actions">
           {step > 0 ? <button className="btn btn-outline" disabled={busy} onClick={() => go(step - 1)}><ArrowLeft size={16} />Back</button>
-            : onboarding ? <button className="btn btn-outline" disabled={busy} onClick={skipAll}>Skip for now</button>
-              : <Link to={back} className="btn btn-outline">Cancel</Link>}
+            : !onboarding && <Link to={back} className="btn btn-outline">Cancel</Link>}
           <motion.button className="btn btn-primary" disabled={busy} onClick={advance} whileTap={reduced ? undefined : { scale: .96 }} transition={spring}>
             {busy ? 'Saving…' : step === 3 ? 'Save health profile' : 'Continue'}{step !== 3 && <ArrowRight size={17} />}
           </motion.button>
         </div>
-        {onboarding && <button className="setup-skip-step" disabled={busy} onClick={skipStep}>
-          {step === 3 ? 'Skip this step and finish' : 'Skip this step'}
-        </button>}
       </section>
     </div>
   </>;
