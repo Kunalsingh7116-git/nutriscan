@@ -142,13 +142,18 @@ module.exports = async function checkTabs(page, origin) {
     await check('log');
     await page.locator('.pick-log-day').tap();
     if (width === 390) {
+      const touch = await page.context().newCDPSession(page);
       async function swipe(selector, direction) {
         const box = await page.locator(selector).boundingBox();
-        const start = box.x + box.width * .5;
-        await page.mouse.move(start, box.y + 22);
-        await page.mouse.down();
-        await page.mouse.move(start + direction * 90, box.y + 22, { steps: 8 });
-        await page.mouse.up();
+        // Real touch sequences expose browser scroll interception that mouse drags miss.
+        for (let i = 0; i <= 8; i++) {
+          const x = box.x + box.width * (.5 + direction * (i - 4) * .075);
+          await touch.send('Input.dispatchTouchEvent', {
+            type: i === 0 ? 'touchStart' : 'touchMove',
+            touchPoints: [{ x, y: box.y + box.height * .38 }],
+          });
+        }
+        await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
         await page.waitForTimeout(600);
       }
       const current = await page.locator('.month-capsule strong').textContent();
@@ -159,11 +164,13 @@ module.exports = async function checkTabs(page, origin) {
       await page.locator('.ns-calendar [aria-label="Close calendar"]').tap();
       assert.equal(await page.locator('.pick-log-day').evaluate(el => getComputedStyle(el).outlineStyle), 'none');
       await swipe('.log-calendar .date-viewport', 1);
-      assert.ok(new URL(page.url()).searchParams.get('date') < today);
+      const past = new URL(page.url()).searchParams.get('date');
+      assert.ok(past && past < today);
       await swipe('.log-calendar .date-viewport', -1);
       await page.waitForSelector('.log-summary');
       await page.locator('.pick-log-day').tap();
-      console.log('PASS month and week swipes, focus restoration');
+      await touch.detach();
+      console.log('PASS touch month and week swipes, focus restoration');
     }
     await page.locator('.ns-month button[aria-current=date]').tap();
     if (width === 390) {
