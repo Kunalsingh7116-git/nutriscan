@@ -18,12 +18,20 @@ export default function Register() {
   const [error, setError] = useState('');
   const [emailUnavailable, setEmailUnavailable] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [googlePending, setGooglePending] = useState(false);
+  function clearFeedback(event) {
+    if (event.target.closest('input,button,a')) {
+      setError('');
+      setEmailUnavailable(false);
+    }
+  }
   const [codeSent, setCodeSent] = useState(false);
   const [code, setCode] = useState('');
   const navigate = useNavigate();
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (googlePending || loading) return;
     setError(''); setEmailUnavailable(false); setLoading(true);
     try {
       if (!codeSent) {
@@ -48,7 +56,7 @@ export default function Register() {
   return (
     <AuthExperience title={codeSent ? 'Check your email' : 'Create your account'}
       action={<Link className="cloud-back" to={upgrade ? '/profile' : '/login'}>Back</Link>}>
-      <div className="auth-card">
+      <div className="auth-card" onClickCapture={clearFeedback} onInputCapture={clearFeedback}>
         {error && <div className="alert-box alert-error" role="alert">{error}
           {emailUnavailable && <> <a href="/about#contact">Contact support</a> if the problem continues.</>}
         </div>}
@@ -95,11 +103,11 @@ export default function Register() {
             <button type="button" className="btn btn-outline" disabled={loading}
               onClick={() => { setCodeSent(false); setCode(''); setError(''); }}>Change email or request a new code</button>
           </div>}
-          <SmoothButton type="submit" loading={loading} className="btn btn-primary auth-submit">
+          <SmoothButton type="submit" disabled={googlePending} loading={loading} className="btn btn-primary auth-submit">
             {codeSent ? 'Create account' : 'Send verification code'}
           </SmoothButton>
         </form>
-        <GoogleSignIn disabled={loading} upgrade={upgrade} />
+        <GoogleSignIn disabled={loading} upgrade={upgrade} onPendingChange={setGooglePending} />
         <p style={{ textAlign: 'center', marginTop: 20, fontSize: '0.85rem', color: 'var(--text-muted)' }}>
           {upgrade ? <Link to="/profile">Back to your guest profile</Link> : <>Have an account? <Link to="/login" style={{ color: 'var(--accent)', textDecoration: 'none', fontWeight: 700 }}>Sign In</Link></>}
         </p>

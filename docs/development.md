@@ -8,7 +8,7 @@
 | --- | --- |
 | [Web client](../client/src/) | React 18, Rsbuild, React Router, Motion, Recharts, Axios and Lucide icons. The client sends requests to `/api`. |
 | [Server](../server/) | Express handles sign-in, photo analysis, meal logs, profiles and reminders. Mongoose stores account data, meals and photos in MongoDB. |
-| [Android](../android/) | A Java WebView loads the hosted web app and adds camera access, file selection and a native Google account picker. |
+| [Android](../android/) | A Java WebView loads the hosted web app and adds camera access, file selection and an external browser for Google sign-in. |
 | [Vercel](../vercel.json) | Vercel serves the React build and routes API requests to [the Express handler](../api/handler.js). A [queue consumer](../api/meal-reminders.js) sends scheduled reminders. |
 
 ## Development commands
@@ -46,9 +46,11 @@ Install `android/app/build/outputs/apk/debug/app-debug.apk` on an Android phone 
 
 ## Optional Google sign-in
 
-1. Create a Google OAuth web client. Register the exact callback URL for the server, such as `http://localhost:5000/api/auth/google/callback` for a local single-origin build.
-2. Set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `GOOGLE_REDIRECT_URI` on the server.
-3. For the native Android picker, create an Android OAuth client in the same project for `com.nutriscan.mobile` and the signing certificate’s SHA-1 fingerprint. Keep the web client ID on the backend.
+1. Use a Google OAuth web client. In production register exactly `https://nutriscan-six-theta.vercel.app/api/auth/google/callback`. For local development with the client proxy, register `http://localhost:3000/api/auth/google/callback` separately and open the app at `http://localhost:3000`.
+2. Set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and the matching `GOOGLE_REDIRECT_URI` on the server. The client must use the callback's origin. Keep credentials out of the app.
+3. Browsers (including iOS Safari) use a same-tab redirect and a per-tab claim. The shipped Android WebView opens Google's HTTPS URL in the system browser. Return through `nutriscan-mobile://google-sign-in` or switch back manually. The scheme carries no credentials and is never a Google redirect URI. Only the app with the matching one-time cookie and state can finish the exchange.
+4. For an optional Capacitor host serving the same HTTPS origin, install and sync `@capacitor/browser`, register the return scheme in the host and allow the app to resume. A Cordova host needs `cordova-plugin-inappbrowser`. There is no native iOS target in this repo.
+5. Test both sign-in and guest conversion. Try double-tapping, Back, denied consent, switching apps during selection, and returning to the APK after Android restarts it. Only a verified session should open the dashboard.
 
 ## Deploy on Vercel
 

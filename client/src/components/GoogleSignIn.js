@@ -2,133 +2,165 @@ import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import api from '../utils/api';
+import { forgetFlow, googleHost, openGoogle, pendingAppState, readClaim } from '../utils/googleFlow';
 import googleLogo from '../assets/google-logo.svg';
-import SmoothButton from './ui/SmoothButton';
 
-const storageKey = 'ns_google_claim';
-const android = navigator.userAgent.includes('NutriScanAndroid');
-const nativeGoogle = navigator.userAgent.includes('NutriScanNativeGoogle');
-
-export default function GoogleSignIn({ disabled, onAuthenticated, onPendingChange, reduceMotion, upgrade }) {
+export default function GoogleSignIn({ disabled, onAuthenticated, onPendingChange, upgrade }) {
   const { login } = useAuth();
   const navigate = useNavigate();
   const { pathname } = useLocation();
+  const callback = pathname === '/auth/google';
+  const host = googleHost();
+  const external = host !== 'web';
+  const unsupported = host === 'embedded' || (host === 'capacitor' && !window.Capacitor.Plugins?.Browser?.open)
+    || (host === 'cordova' && !window.cordova.InAppBrowser?.open);
   const [available, setAvailable] = useState(null);
   const [starting, setStarting] = useState(false);
-  const nativeNonce = useRef(null);
-  const [claim, setClaim] = useState(() => (android && !nativeGoogle) || pathname === '/auth/google'
-    ? sessionStorage.getItem(storageKey) : null);
-  const [error, setError] = useState(() => pathname === '/auth/google' && !claim
-    ? 'This Google sign-in has expired. Start again.' : '');
+  const [claim, setClaim] = useState(() => external ? pendingAppState() : callback && readClaim());
+  const [error, setError] = useState(() => callback && !claim ? 'This sign-in has expired. Please try again.' : '');
+  const [notice, setNotice] = useState(() => !external && !callback && Boolean(readClaim()));
+  const request = useRef(null);
+  const container = useRef(null);
   const pending = Boolean(claim || starting);
+
   useEffect(() => {
     onPendingChange?.(pending);
     return () => onPendingChange?.(false);
   }, [onPendingChange, pending]);
 
   useEffect(() => {
+    if (!external && !callback) forgetFlow(false); // Back from the account chooser.
     const controller = new AbortController();
     api.get('/auth/google/config', { signal: controller.signal })
       .then(({ data }) => setAvailable(data.origin === window.location.origin))
       .catch(() => { if (!controller.signal.aborted) setAvailable(false); });
-    return () => controller.abort();
-  }, []);
+    return () => { controller.abort(); request.current?.abort(); };
+  }, [external, callback]);
+
+  useEffect(() => {
+    if (!error && !notice) return;
+    const form = container.current?.closest('.auth-card') || container.current;
+    function clear(event) {
+      if (event.target.closest('button,input,a,select,textarea')) {
+        setError('');
+        setNotice(false);
+      }
+    }
+    form.addEventListener('click', clear, true);
+    form.addEventListener('input', clear, true);
+    return () => {
+      form.removeEventListener('click', clear, true);
+      form.removeEventListener('input', clear, true);
+    };
+  }, [error, notice]);
 
   useEffect(() => {
     if (!claim) return;
-    let stopped = false;
+    const controller = new AbortController();
+    const { signal } = controller;
     let timer;
+    let checking = false;
+    let failures = 0;
+    function schedule(delay) {
+      clearTimeout(timer);
+      timer = setTimeout(finish, delay);
+    }
     async function finish() {
+      if (checking || signal.aborted || document.hidden) return;
+      checking = true;
       try {
-        const { status, data } = await api.post('/auth/google/claim', { claim });
-        if (stopped) return;
+        const body = external ? { externalState: claim } : { claim };
+        const { status, data } = await api.post('/auth/google/claim', body, { signal });
+        if (signal.aborted) return;
+        failures = 0;
         if (status === 202) {
-          timer = setTimeout(finish, 2000);
+          schedule(3000);
           return;
         }
-        sessionStorage.removeItem(storageKey);
+        if (!data?.user) throw new Error('Missing user');
+        forgetFlow(external);
+        if (host === 'capacitor') window.Capacitor.Plugins.Browser.close?.().catch(() => {});
         if (onAuthenticated) onAuthenticated(data);
         else {
           login(data.user);
           navigate('/dashboard', { replace: true });
         }
       } catch (err) {
-        if (stopped) return;
-        sessionStorage.removeItem(storageKey);
+        if (signal.aborted) return;
+        if ((!err.response || err.response.status >= 500) && ++failures <= 2) {
+          schedule(1500 * failures);
+          return;
+        }
+        forgetFlow(external);
         setClaim(null);
-        setError(err.response?.data?.message || 'Couldn’t finish Google sign-in. Try again.');
-      }
-    }
-    timer = setTimeout(finish, 250);
-    return () => { stopped = true; clearTimeout(timer); };
-  }, [claim, login, navigate, onAuthenticated]);
-
-  useEffect(() => {
-    if (!nativeGoogle) return;
-    const controller = new AbortController();
-    async function complete(event) {
-      const { nonce, token, error } = event.detail || {};
-      if (!nativeNonce.current || nonce !== nativeNonce.current) return;
-      nativeNonce.current = null;
-      try {
-        if (error) { setError(error); return; }
-        const { data } = await api.post('/auth/google/native/finish', { nonce, idToken: token }, { signal: controller.signal });
-        if (onAuthenticated) onAuthenticated(data);
-        else {
-          login(data.user);
-          navigate('/dashboard', { replace: true });
-        }
-      } catch (err) {
-        if (!controller.signal.aborted) setError(err.response?.data?.message || 'Couldn’t finish Google sign-in. Try again.');
+        if (err.response?.data?.code === 'GOOGLE_DECLINED') setNotice(true);
+        else setError(err.response?.data?.message || 'Couldn’t finish Google sign-in. Try again.');
       } finally {
-        if (!controller.signal.aborted) setStarting(false);
+        checking = false;
       }
     }
-    window.addEventListener('nutriscan:google', complete);
-    return () => { controller.abort(); window.removeEventListener('nutriscan:google', complete); };
-  }, [login, navigate, onAuthenticated]);
+    // A focus change only wakes verification. It never decides the result.
+    const resume = () => { if (!document.hidden && !checking) schedule(50); };
+    document.addEventListener('visibilitychange', resume);
+    window.addEventListener('focus', resume);
+    schedule(100);
+    return () => {
+      controller.abort();
+      clearTimeout(timer);
+      document.removeEventListener('visibilitychange', resume);
+      window.removeEventListener('focus', resume);
+    };
+  }, [claim, external, host, login, navigate, onAuthenticated]);
 
   async function start() {
+    if (request.current || pending || disabled || !available || unsupported) return;
+    const controller = new AbortController();
+    request.current = controller;
     setStarting(true);
     setError('');
+    setNotice(false);
     try {
-      if (nativeGoogle) {
-        const { data } = await api.post('/auth/google/native/start', upgrade ? { upgrade: true } : undefined);
-        nativeNonce.current = data.nonce;
-        const query = new URLSearchParams({ nonce: data.nonce, client_id: data.clientId });
-        window.location.assign('/android/google-sign-in?' + query);
-        return;
+      const body = { external, ...(upgrade ? { upgrade: true } : {}) };
+      const { data } = await api.post('/auth/google/start', body, { signal: controller.signal });
+      if (controller.signal.aborted) return;
+      await openGoogle(host, data);
+      if (external && !controller.signal.aborted) {
+        setClaim(data.state);
+        setStarting(false);
       }
-      const { data } = await api.post('/auth/google/start', { android, ...(upgrade ? { upgrade: true } : {}) });
-      sessionStorage.setItem(storageKey, data.claim);
-      if (android) setClaim(data.claim);
-      window.location.assign(data.url);
+      // Web stays disabled until navigation. The callback mounts a fresh component.
     } catch (err) {
-      setError(err.response?.data?.message || 'Couldn’t start Google sign-in. Try again.');
+      if (controller.signal.aborted) return;
+      forgetFlow(external);
+      setStarting(false);
+      setError(err.response?.data?.message || 'Couldn’t open Google. Check your browser and try again.');
     } finally {
-      if (!nativeNonce.current) setStarting(false);
+      request.current = null;
     }
   }
 
   return (
-    <div className="google-sign-in">
+    <div className="google-sign-in" ref={container}>
       {error && <p className="alert-box alert-error" role="alert">{error}</p>}
-      {claim ? <>
-        <p role="status">{onAuthenticated && !disabled && <span className="spinner login-google-spinner" aria-hidden="true" />}{android ? 'Complete sign-in in your browser, then return to NutriScan.' : 'Finishing Google sign-in…'}</p>
-        <button className="btn btn-outline" type="button" disabled={onAuthenticated && disabled} onClick={() => {
-          sessionStorage.removeItem(storageKey);
+      {notice && <p role="status">Google sign-in paused. You can try again anytime.{' '}
+        <button type="button" className="google-dismiss" onClick={() => setNotice(false)}>Dismiss</button>
+      </p>}
+      <button type="button" className="btn btn-outline" disabled={disabled || !available || pending || unsupported}
+        aria-busy={pending} aria-live="polite" onClick={start}>
+        {pending ? <><span className="spinner" aria-hidden="true" />
+          {claim && !external ? 'Verifying Google sign-in…' : 'Connecting to Google...'}</>
+          : <><img src={googleLogo} alt="" width="18" height="18" /> Continue with Google</>}
+      </button>
+      {external && claim && !disabled && <>
+        <p role="status">Finish in your browser, then return to NutriScan.</p>
+        <button className="google-dismiss" type="button" onClick={() => {
+          forgetFlow(true);
           setClaim(null);
-          if (pathname === '/auth/google') navigate(upgrade ? '/register' : '/login', { replace: true });
+          setNotice(true);
         }}>Cancel Google sign-in</button>
-      </> : <>
-        {onAuthenticated ? <SmoothButton className="btn btn-outline" disabled={disabled || !available} loading={starting} reduceMotion={reduceMotion} onClick={start}>
-          <img src={googleLogo} alt="" width="18" height="18" /> Continue with Google
-        </SmoothButton> : <button className="btn btn-outline" type="button" disabled={disabled || !available || starting} onClick={start}>
-          <img src={googleLogo} alt="" width="18" height="18" />
-          {starting ? 'Opening Google…' : 'Continue with Google'}
-        </button>}
-        {available === false && <p>Google sign-in is unavailable on this server address.</p>}
       </>}
+      {unsupported ? <p>Open NutriScan in Safari or Chrome to sign in with Google.</p>
+        : available === false && !pending && <p>Google sign-in is unavailable on this server address.</p>}
     </div>
   );
 }

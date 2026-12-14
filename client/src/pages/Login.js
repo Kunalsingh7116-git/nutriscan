@@ -40,6 +40,13 @@ function requestError(error, action) {
 export default function Login({ welcome = false }) {
   const [form, setForm] = useState({ email: '', password: '' });
   const [error, setError] = useState('');
+  const [dismissed, setDismissed] = useState(false);
+  function clearFeedback(event) {
+    if (!event.target.closest('input,button,a')) return;
+    setDismissed(true);
+    setError('');
+    setEmailUnavailable(false);
+  }
   const [pending, setPending] = useState('');
   const [googlePending, setGooglePending] = useState(false);
   const [success, setSuccess] = useState(null);
@@ -182,7 +189,7 @@ export default function Login({ welcome = false }) {
   const formPending = pending && pending !== 'guest';
 
   return (
-    <div ref={page} className="login-experience">
+    <div ref={page} className="login-experience" onClickCapture={clearFeedback} onInputCapture={clearFeedback}>
       <AuthExperience headingRef={title}
         title={namingGuest ? 'What should we call you?' : resetStep === 2 ? 'Enter your recovery code' : resetStep === 1 ? 'Reset your password' : 'Welcome back'}
         action={(resetStep > 0 || namingGuest) && <button type="button" className="cloud-back" aria-label="Back to sign-in" disabled={busy}
@@ -205,7 +212,7 @@ export default function Login({ welcome = false }) {
           {success && <p className="alert-box alert-success login-success" role="status"><Check size={18} aria-hidden="true" />
             {success.user.isGuest ? 'Guest session ready.' : 'Signed in successfully.'}</p>}
           {!resetStep && !notice && state?.accountDeleted && <p className="alert-box alert-success" role="status">Your NutriScan account was deleted.</p>}
-          {!resetStep && !notice && state?.logoutFailed && <p className="alert-box alert-error" role="alert">Signed out on this device. The server could not end this session.</p>}
+          {!resetStep && !notice && !dismissed && state?.logoutFailed && <p className="alert-box alert-error" role="alert">Signed out on this device. The server could not end this session.</p>}
           {namingGuest ? <form onSubmit={event => {
             event.preventDefault();
             if (!guestName.trim()) {
@@ -270,9 +277,9 @@ export default function Login({ welcome = false }) {
               disabled={busy} reduceMotion={reducedMotion}
               onClick={() => run('guest')}>Continue as Guest</SmoothButton>
             <GoogleSignIn disabled={Boolean(pending || success)} onAuthenticated={onGoogleSuccess}
-              onPendingChange={setGooglePending} reduceMotion={reducedMotion} />
+              onPendingChange={setGooglePending} />
             <p className="auth-register-prompt">
-              No account? <Link to="/register">Register</Link>
+              No account? {busy ? 'Register' : <Link to="/register">Register</Link>}
             </p></>}
         </div>
       </AuthExperience>
