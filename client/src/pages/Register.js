@@ -33,7 +33,7 @@ export default function Register() {
         return;
       }
       const r = await api.post('/auth/register', { ...form, code, ...(upgrade ? { upgrade: true } : {}) });
-      login(r.data.token, r.data.user);
+      login(r.data.user);
       navigate('/dashboard');
     } catch (err) {
       const unavailable = !codeSent && err.response?.status === 503;

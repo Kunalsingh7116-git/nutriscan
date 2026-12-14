@@ -108,7 +108,7 @@ async function recalculate(userId, date, session) {
 router.post('/meal', auth, async (req, res) => {
   const { id, title, items, date, time, photoId, savedFoodId, saveToLibrary } = req.body || {};
   if (typeof id !== 'string' || !/^[a-f0-9-]{36}$/i.test(id)
-    || typeof title !== 'string' || !title.trim() || title.length > 100
+    || !text(title, 100)
     || !Array.isArray(items) || items.length < 1 || items.length > 12 || !items.every(validMealItem)
     || !validDate(date) || !validTime(time)
     || (photoId !== undefined && !resourceId(photoId))

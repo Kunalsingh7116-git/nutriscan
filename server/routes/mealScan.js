@@ -45,7 +45,7 @@ async function requestGemini(photo, instructions, task, timeout) {
 }
 
 const scanLimit = limit('scan', { ip: 150, account: 20, seconds: 86400 });
-router.post('/', auth, scanLimit, express.json({ limit: '3mb' }), async (req, res) => {
+router.post('/', auth, scanLimit, express.json({ limit: '3mb', inflate: false }), require('../httpSecurity').validateBody, async (req, res) => {
   const { photo } = req.body || {};
   if (typeof photo !== 'string' || !photoPattern.test(photo)
     || inspectPhoto(Buffer.from(photo.slice(photo.indexOf(',') + 1), 'base64')) !== photo.slice(5, photo.indexOf(';'))) {

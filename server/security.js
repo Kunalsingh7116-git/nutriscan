@@ -30,7 +30,7 @@ async function lockScan(userId) {
 }
 
 function event(name) {
-  console.warn(JSON.stringify({ event: name }));
+  console.warn(JSON.stringify({ event: name, time: new Date().toISOString(), component: 'security' }));
 }
 
 function hash(value) {
@@ -41,6 +41,18 @@ function sessionFor(user) {
   return jwt.sign({ userId: user.user_id, sv: user.sessionVersion || 0 }, process.env.JWT_SECRET, {
     algorithm: 'HS256', expiresIn: '7d', jwtid: randomUUID(),
   });
+}
+
+const sessionCookie = () => process.env.NODE_ENV === 'production' ? '__Host-ns_session' : 'ns_session';
+const options = () => ({ httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'lax', path: '/' });
+
+function issueSession(res, user) {
+  res.cookie(sessionCookie(), sessionFor(user), { ...options(), maxAge: 7 * 86400000 });
+  return res.set('Cache-Control', 'no-store');
+}
+
+function clearSession(res) {
+  res.clearCookie(sessionCookie(), options());
 }
 
 function signingKeyReady() {
@@ -88,4 +100,4 @@ function limit(name, { ip, account, seconds, identity = req => req.user?.userId 
   };
 }
 
-module.exports = { RevokedSession, RateBucket, event, hash, sessionFor, signingKeyReady, limit, lockScan };
+module.exports = { RevokedSession, RateBucket, sessionCookie, issueSession, clearSession, event, hash, sessionFor, signingKeyReady, limit, lockScan };

@@ -1,12 +1,14 @@
 const { execSync } = require('node:child_process');
 
 if (process.env.VERCEL_ENV === 'preview') {
-  execSync('node --check server/security.test.js && node --test server/recovery.test.js server/profileStats.test.js server/tabFlows.test.js', { stdio: 'inherit' });
+  execSync('node --test server/*.test.js', {
+    stdio: 'inherit', env: { ...process.env, NODE_ENV: 'test', VERCEL: '', NUTRISCAN_AUDIT_MONGO_PORT: '' },
+  });
 }
 
 execSync('npm run build', {
   stdio: 'inherit',
-  env: { ...process.env, REACT_APP_MAX_MEAL_PHOTO_MB: '4', GENERATE_SOURCEMAP: 'false' },
+  env: { ...process.env, REACT_APP_MAX_MEAL_PHOTO_MB: '4', GENERATE_SOURCEMAP: 'false', INLINE_RUNTIME_CHUNK: 'false' },
 });
 
 // Keep Chromium out of regular builds. Run this isolated smoke test only when requested.

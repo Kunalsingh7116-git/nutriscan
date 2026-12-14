@@ -10,14 +10,14 @@ jest.mock('axios', () => ({ defaults: { headers: { common: {} } }, get: jest.fn(
 const user = { name: { first: 'Demo' } };
 function TestPage() {
   const { user: current, login } = useAuth();
-  return current ? <h1>Dashboard</h1> : <button onClick={() => login('demo-token', user)}>Sign in</button>;
+  return current ? <h1>Dashboard</h1> : <button onClick={() => login(user)}>Sign in</button>;
 }
 function TestApp() { return <MotionProvider><AuthProvider><SessionWelcome><TestPage /></SessionWelcome></AuthProvider></MotionProvider>; }
 async function advance(ms) { await act(async () => jest.advanceTimersByTime(ms)); }
 beforeEach(() => {
   jest.useFakeTimers(); localStorage.clear(); sessionStorage.clear();
   window.matchMedia = () => ({ matches: false, addEventListener: jest.fn(), removeEventListener: jest.fn() });
-  axios.get.mockResolvedValue({ data: user });
+  axios.get.mockRejectedValue({ response: { status: 401 } });
   Element.prototype.animate = jest.fn((frames, options) => {
     let timer;
     const finished = new Promise(resolve => { timer = setTimeout(resolve, (options.delay || 0) + options.duration); });

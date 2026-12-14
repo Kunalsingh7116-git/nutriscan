@@ -1,6 +1,6 @@
 const router = require('express').Router();
 const { randomBytes, createHash } = require('node:crypto');
-const { event, limit, sessionFor } = require('../security');
+const { event, limit, issueSession } = require('../security');
 const { OAuth2Client } = require('google-auth-library');
 const User = require('../models/User');
 const GoogleSignIn = require('../models/GoogleSignIn');
@@ -20,7 +20,7 @@ function config() {
     const url = new URL(redirect);
     const local = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
     if (url.username || url.password || url.search || url.hash || url.pathname !== '/api/auth/google/callback'
-      || (url.protocol !== 'https:' && !(local && url.protocol === 'http:'))) return null;
+      || (url.protocol !== 'https:' && !(process.env.NODE_ENV !== 'production' && local && url.protocol === 'http:'))) return null;
     return { clientId, secret, redirect, origin: url.origin };
   } catch { return null; }
 }
@@ -37,6 +37,7 @@ const finishLimit = limit('google.finish', { ip: 120, seconds: 900 });
 const claimLimit = limit('google.claim', { ip: 180, seconds: 300 });
 
 function authorizeUpgrade(req, res, next) {
+  if (['upgrade', 'android'].some(key => req.body?.[key] !== undefined && typeof req.body[key] !== 'boolean')) return res.sendStatus(400);
   if (req.body?.upgrade !== true) return next();
   return auth(req, res, () => auth.requireGuest(req, res, next));
 }
@@ -250,7 +251,7 @@ router.post('/claim', claimLimit, async (req, res) => {
 });
 
 function sendSession(res, account) {
-  return res.json({ token: sessionFor(account), user: publicUser(account) });
+  return issueSession(res, account).json({ user: publicUser(account) });
 }
 
 module.exports = router;

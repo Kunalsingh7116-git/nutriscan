@@ -27,6 +27,7 @@ async function check() {
     let avatar = null;
     const photos = ['Toast', 'Rice bowl', 'Salad'].map((meal_name, i) =>
       ({ meal_name, record_id: String(i), photo_id: String(i + 1), time: '12:10' }));
+    let signedIn = false;
     await page.route('**/*', async route => {
       const url = new URL(route.request().url());
       if (url.origin !== origin) return route.abort();
@@ -39,6 +40,7 @@ async function check() {
         return route.fulfill({ status: 202, json: { message: 'Sent' } });
       }
       if (url.pathname === '/api/auth/password-reset') return route.fulfill({ status: 204 });
+      if (url.pathname === '/api/users/me' && !signedIn) return route.fulfill({ status: 401 });
       if (url.pathname === '/api/users/me' && route.request().method() === 'PUT') {
         const updates = route.request().postDataJSON();
         if (Object.hasOwn(updates, 'avatar')) avatar = updates.avatar;
@@ -102,7 +104,7 @@ async function check() {
     assert.equal(await page.locator('.cloud-auth .tab-intro h1').textContent(), 'Create your account');
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
     console.log('PASS registration header and phone layout');
-    await page.evaluate(() => localStorage.setItem('ns_token', 'fixture'));
+    signedIn = true;
     for (const width of [320, 390, 768, 1280]) {
       guest = width === 320 || width === 768;
       await page.setViewportSize({ width, height: 840 });
