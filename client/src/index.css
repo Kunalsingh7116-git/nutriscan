@@ -17,7 +17,10 @@
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
-body { min-height: 100vh; background: var(--bg); color: var(--text); font-family: 'DM Sans', system-ui, sans-serif; }
+html, body { background: #7CC4F8; }
+.session-pages:not([inert]) { min-height: 100vh; background: var(--bg); }
+.session-retry { min-height: 100vh; display: grid; place-content: center; justify-items: center; gap: 14px; background: linear-gradient(#7CC4F8, #e8f8ff 65%, white); }
+body { min-height: 100vh; color: var(--text); font-family: 'DM Sans', system-ui, sans-serif; }
 h1, h2, h3 { font-family: var(--heading); }
 button, input, select, textarea { font: inherit; }
 button:disabled { cursor: default; opacity: .5; }
@@ -147,7 +150,6 @@ select.form-input { cursor: pointer; }
 .auth-logo p { color: var(--text-muted); font-size: 14px; margin-top: 5px; }
 .google-sign-in { display: grid; gap: 8px; margin-top: 16px; }
 .google-sign-in > .btn img { flex: none; }
-.google-sign-in .spinner { flex: none; width: 17px; height: 17px; border-color: currentColor; border-inline-end-color: transparent; }
 .google-sign-in .google-dismiss { color: var(--accent); font: inherit; font-weight: 600; background: none; border: 0; padding: 6px; cursor: pointer; text-decoration: underline; }
 .library-sheet {
   position: fixed;
@@ -180,7 +182,6 @@ select.form-input { cursor: pointer; }
 .alert-box { padding: 10px 12px; border-radius: var(--radius-sm); margin-bottom: 12px; font-size: 14px; }
 .alert-error { background: #fcf0f0; border: 1px solid #f2d2d5; color: var(--danger); }
 .alert-success { background: #eaf4e7; color: var(--accent); }
-.loading { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 50px 15px; color: var(--text-muted); }
 .spinner { width: 26px; height: 26px; border: 2px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin .75s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 .nutrient-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--border); }

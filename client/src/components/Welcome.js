@@ -121,7 +121,6 @@ export default function Welcome({ onGuest, busy, ready, error }) {
       </motion.button>
       <motion.button type="button" className="tour-guest" disabled={busy} aria-busy={busy}
         whileTap={reduced ? undefined : { scale: .95 }} transition={spring} onClick={onGuest}>
-        {busy && !ready && <span className="spinner" aria-hidden="true" />}
         {ready ? 'Guest session ready.' : 'Continue as Guest'}
       </motion.button>
       {error && <p role="alert">{error}</p>}

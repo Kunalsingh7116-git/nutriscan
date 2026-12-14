@@ -25,7 +25,7 @@ function mount(path = '/login', props = {}) {
   </div></MemoryRouter>);
 }
 
-test('one web request per tap sequence, with a visible disabled spinner', async () => {
+test('one web request per tap sequence, with a disabled sign-in control', async () => {
   api.post.mockReturnValue(new Promise(() => {}));
   mount('/register', { upgrade: true });
   const button = screen.getByRole('button');
@@ -33,8 +33,8 @@ test('one web request per tap sequence, with a visible disabled spinner', async 
   fireEvent.click(button);
   fireEvent.click(button);
   expect(button).toBeDisabled();
-  expect(button).toHaveTextContent('Connecting to Google...');
-  expect(button.querySelector('.spinner')).toBeTruthy();
+  expect(button).toHaveTextContent('Connecting to Google…');
+  expect(button).toHaveAttribute('aria-busy', 'true');
   expect(api.post).toHaveBeenCalledTimes(1);
   expect(api.post).toHaveBeenCalledWith('/auth/google/start', { external: false, upgrade: true }, expect.anything());
 });

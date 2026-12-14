@@ -120,7 +120,6 @@ html[data-motion=full] .tour-beam { animation: entry-scan 2.6s ease-in-out infin
 }
 .tour-copy .tour-next { color: white; background: var(--pine); box-shadow: 0 7px 16px #164a3621; }
 .tour-copy .tour-guest { margin-top: 10px; border: 1px solid #ccded6; background: #ffffffdf; }
-.tour-copy .spinner { width: 16px; height: 16px; }
 .tour-next:hover { background: #123e31; }
 .tour-guest:hover, .tour-login:hover { background: #f3fcf6; }
 @media (max-width: 540px) {

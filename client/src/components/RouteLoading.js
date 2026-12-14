@@ -1,9 +1,19 @@
-import ShimmerSkeleton from './ui/ShimmerSkeleton';
+import { createContext, useContext, useLayoutEffect, useRef } from 'react';
 
-export default function RouteLoading() {
-  return <div className="page route-loading" role="status" aria-label="Opening page">
-    <div aria-hidden="true"><ShimmerSkeleton className="route-loading-title" label="Loading heading" />
-    <ShimmerSkeleton className="route-loading-subtitle" label="Loading description" />
-    <div className="route-loading-panels"><ShimmerSkeleton label="Loading page content" /><ShimmerSkeleton label="Loading page content" /></div></div>
-  </div>;
+export const SplashContext = createContext(null);
+
+// Each boundary owns one ticket. Releasing a route import cannot dismiss the
+// splash while the mounted page is still waiting on its initial data.
+export function useSplash(active, cancelLabel, onCancel) {
+  const register = useContext(SplashContext);
+  const cancel = useRef(onCancel);
+  useLayoutEffect(() => { cancel.current = onCancel; });
+  useLayoutEffect(() => {
+    if (active && register) return register(cancelLabel && { label: cancelLabel, run: () => cancel.current?.() });
+  }, [active, register, cancelLabel]);
+}
+
+export default function RouteLoading(props) {
+  useSplash(true, props.cancelLabel, props.onCancel);
+  return null;
 }

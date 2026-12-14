@@ -1,3 +1,4 @@
+import RouteLoading from '../components/RouteLoading';
 import Calendar, { DateSlide, useMealDays } from '../components/Calendar';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -151,7 +152,7 @@ export default function MealTimeline() {
       <h2>{date === today ? 'Today’s meals' : new Date(date + 'T12:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</h2>
       <Link className="inline-link" to={'/log-food/manual?date=' + date}>Log manually</Link>
     </div>
-    {!day ? <p role="status" className="loading">Loading meals…</p>
+    {!day ? <RouteLoading />
       : day.error ? <div className="tab-card tab-empty" role="alert">Couldn’t load meals.
         <button className="btn btn-outline" onClick={() => { setData(null); setAttempt(attempt + 1); }}>Try again</button>
       </div> : !shown.length ? <div className="tab-card tab-empty">

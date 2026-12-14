@@ -56,13 +56,14 @@ async function check() {
       };
       return route.fulfill({ json: responses[url.pathname] || {} });
     });
+    await require('./check-splash.cjs')(page, origin);
     await require('./check-onboarding.cjs')(page, origin);
     for (const [width, height] of [[320, 640], [390, 844], [1280, 800]]) {
       await page.setViewportSize({ width, height });
       await page.emulateMedia({ reducedMotion: width === 320 ? 'reduce' : 'no-preference' });
       await page.goto(origin + '/');
       await page.waitForSelector('.tour-scan img');
-      assert.equal(await page.locator('.session-pages[inert]').count(), 0);
+      await page.waitForSelector('.session-pages[inert]', { state: 'detached' });
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
       await page.locator('.tour-next').tap();
       await page.waitForSelector('.tour-drink .water-glass');
