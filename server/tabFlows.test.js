@@ -110,6 +110,32 @@ test('food log, hydration and reminder endpoints use the authenticated workspace
     assert.deepEqual(written, { calorieGoal: null, macroPlan: false, hasCompletedOrSkippedHealthProfile: true });
   });
 
+  await t.test('daily tips and goals use the session, preserve read state and reject invalid offsets', async child => {
+    assert.equal((await api('POST', '/alerts/daily', { offset: 950 })).status, 400);
+    child.mock.method(Intake, 'findOne', () => query({ total_protein: 54, water_ml: 2000 }));
+    child.mock.method(HealthProfile, 'findOne', () => query({ wellness_goals: ['Muscle Gain'] }));
+    child.mock.method(Consumption, 'findOne', () => ({ ...query(null), sort() { return this; } }));
+    const rows = new Map();
+    child.mock.method(Alert, 'bulkWrite', async operations => {
+      let upsertedCount = 0;
+      for (const { updateOne: { filter, update, upsert } } of operations) {
+        assert.equal(filter.user_id, user_id);
+        assert.ok(upsert);
+        assert.equal(update.$set?.status, undefined);
+        assert.equal(update.$setOnInsert.status, 'Unread');
+        if (!rows.has(filter.alert_type)) upsertedCount++;
+        rows.set(filter.alert_type, update.$set?.message || update.$setOnInsert.message);
+      }
+      return { upsertedCount };
+    });
+    for (const created of [true, false]) {
+      const result = await api('POST', '/alerts/daily', { user_id: 'other', offset: -330 });
+      assert.deepEqual(await result.json(), { created });
+    }
+    assert.deepEqual([...rows.keys()].sort(), ['Hydration tip', 'Nutrition tip', 'Protein goal', 'Water goal']);
+    assert.match(rows.get('Nutrition tip'), /protein/i);
+  });
+
   await t.test('water changes preserve nutrients and reject invalid writes', async () => {
     assert.equal((await fetch(base + '/daily-intake/water', { method: 'PUT', headers: { 'X-NutriScan': '1' } })).status, 401);
     assert.equal((await api('PUT', '/daily-intake/water', { date, water_ml: -100 })).status, 400);
@@ -143,7 +169,14 @@ test('food log, hydration and reminder endpoints use the authenticated workspace
       assert.equal(change.$set.total_carbs, 8);
       assert.equal(change.$set.water_ml, undefined);
     });
-    t.mock.method(Alert, 'updateOne', async filter => messages.add(filter.alert_type));
+    t.mock.method(Alert, 'bulkWrite', async operations => {
+      for (const { updateOne } of operations) {
+        assert.deepEqual(updateOne.filter, { user_id, date, alert_type: updateOne.filter.alert_type });
+        assert.ok(updateOne.upsert);
+        messages.add(updateOne.filter.alert_type);
+      }
+      return { upsertedCount: messages.size };
+    });
     for (let i = 0; i < 2; i++) {
       const result = await api('POST', '/consumption', { date, product_id, time: '09:35', id, quantity: 1 });
       assert.equal(result.status, 201);
