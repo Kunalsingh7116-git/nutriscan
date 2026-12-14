@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Eye, EyeOff } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import api from '../utils/api';
@@ -13,6 +14,7 @@ export default function Register() {
     first_name: upgrade ? user.name?.first ?? '' : '', last_name: upgrade ? user.name?.last ?? '' : '',
     email: '', password: '', phone_number: '', date_of_birth: '',
   }));
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [emailUnavailable, setEmailUnavailable] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -26,6 +28,7 @@ export default function Register() {
     try {
       if (!codeSent) {
         await api.post('/auth/register/code', { email: form.email });
+        setShowPassword(false);
         setCodeSent(true);
         return;
       }
@@ -67,7 +70,14 @@ export default function Register() {
           </div>
           <div className="form-group">
             <label className="form-label" htmlFor="register-password">Password</label>
-            <input id="register-password" autoComplete="new-password" className="form-input" type="password" value={form.password} onChange={e => f('password', e.target.value)} required minLength={12} />
+            <div className="login-password-field">
+              <input id="register-password" autoComplete="new-password" className="form-input" type={showPassword ? 'text' : 'password'} value={form.password} onChange={e => f('password', e.target.value)} required minLength={12} />
+              <button type="button" className="login-password-toggle" aria-controls="register-password"
+                aria-label={showPassword ? 'Hide password' : 'Show password'} onClick={() => setShowPassword(!showPassword)}>
+                {showPassword ? <EyeOff size={19} aria-hidden="true" /> : <Eye size={19} aria-hidden="true" />}
+              </button>
+            </div>
+            <p className="auth-field-help">Use at least 12 characters.</p>
           </div>
           <div className="form-group">
             <label className="form-label" htmlFor="register-phone">Phone number (optional)</label>

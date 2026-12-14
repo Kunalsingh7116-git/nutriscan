@@ -67,16 +67,20 @@ function Sticker({ name, reduced }) {
   </div>;
 }
 
-export function Sky({ children, action, className = '' }) {
-  const reduced = useReducedMotion();
-  return <header className={`profile-sky ${className}`}>
-    <div className="sky-art">
-      <svg viewBox="0 0 420 200" preserveAspectRatio="none" aria-hidden="true" className="sky-clouds">
+export function CloudWaves({ className = 'sky-clouds' }) {
+  return <svg viewBox="0 0 420 200" preserveAspectRatio="none" aria-hidden="true" className={className}>
         <path fill="#fff" opacity=".47" d="M0 55q18-1 20 17 34-11 37 17 23-5 29 14H0ZM420 40q-20-2-27 11-26-5-29 17-29-3-30 15h86Z"/>
         <path fill="#fff" opacity=".68" d="M0 128q36-29 63 5 42-25 60 13 31-8 50 22h73q15-32 47-23 14-32 44-23 21-32 52-9 14-10 31-9v96H0Z"/>
         <path fill="white" d="M0 153q32-20 59 8 30-12 52 8 29-5 39 14h120q17-24 52-14 19-26 51-12 16-23 47-20v63H0Z"/>
         <path fill="#fff" d="m132 31 3 9 9 3-9 3-3 9-3-9-9-3 9-3Zm149 32 3 10 10 3-10 3-3 10-3-10-10-3 10-3ZM56 114l2 6 6 2-6 2-2 6-2-6-6-2 6-2Zm314-17 2 6 6 2-6 2-2 6-2-6-6-2 6-2Z"/>
-      </svg>
+      </svg>;
+}
+
+export function Sky({ children, action, className = '' }) {
+  const reduced = useReducedMotion();
+  return <header className={`profile-sky ${className}`}>
+    <div className="sky-art">
+      <CloudWaves />
       {Object.keys(stickers).map(name => <Sticker key={name} name={name} reduced={reduced} />)}
       {children}
     </div>

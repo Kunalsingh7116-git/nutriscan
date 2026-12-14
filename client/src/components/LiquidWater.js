@@ -1,6 +1,8 @@
 import { useEffect, useId, useLayoutEffect, useRef } from 'react';
 import useReducedMotion from '../hooks/useReducedMotion';
 
+import './LiquidWater.css';
+
 const clamp = (v, bound) => Math.max(-bound, Math.min(bound, v));
 const still = 'M0 0H160V110H0Z';
 const screenAngle = () => (window.screen.orientation?.angle ?? window.orientation ?? 0) * Math.PI / 180;
@@ -57,7 +59,7 @@ function wave(phase, tilt, amplitude) {
   return path + 'V150H0Z';
 }
 
-export default function LiquidWater({ progress, rippleRef }) {
+export default function LiquidWater({ progress, rippleRef, sensors = true }) {
   const reduced = useReducedMotion();
   const svg = useRef(null);
   const water = useRef(null);
@@ -179,7 +181,7 @@ export default function LiquidWater({ progress, rippleRef }) {
       frame.classList.add('water-moving');
       animation = requestAnimationFrame(draw);
     }
-    const unsubscribe = listenForMotion(sense, orient);
+    const unsubscribe = sensors ? listenForMotion(sense, orient) : null;
     rippleRef.current = pulse;
     wake.current = () => pulse(0, 4);
     const observer = typeof IntersectionObserver === 'function' ? new IntersectionObserver(([entry]) => {
@@ -204,7 +206,7 @@ export default function LiquidWater({ progress, rippleRef }) {
       card.removeEventListener('pointerleave', release);
       card.removeEventListener('pointerdown', splash);
     };
-  }, [reduced, rippleRef]);
+  }, [reduced, rippleRef, sensors]);
 
   return <svg ref={svg} viewBox="0 0 160 100" preserveAspectRatio="none" aria-hidden="true" className="water-glass">
     <defs>

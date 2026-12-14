@@ -44,7 +44,7 @@ export const Tech = memo(function Tech({ children, counter = false }) {
   </span>;
 });
 
-function SkyTitle({ title }) {
+export function SkyTitle({ title }) {
   // Let long titles wrap at a phrase boundary instead of shrinking an entire canvas to phone width.
   const split = typeof title === 'string' && title.length > 16 ? title.indexOf(' ', Math.floor(title.length / 2) - 2) : -1;
   if (split < 0) return <Tech>{title}</Tech>;
