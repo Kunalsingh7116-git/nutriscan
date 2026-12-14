@@ -4,6 +4,7 @@ import { Analytics } from '@vercel/analytics/react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import Layout from './components/Layout';
 import Login from './pages/Login';
+import { googleHost, pendingAppState } from './utils/googleFlow';
 import SessionWelcome from './components/SessionWelcome';
 import { useMotionPreference } from './hooks/useReducedMotion';
 import { routeLoaders } from './utils/routeLoaders';
@@ -22,7 +23,7 @@ function SessionStatus() {
   const { authError, retryAuth } = useAuth();
   return <div className="loading" role="status">{authError
     ? <><p>Your session couldn’t load. Please try again.</p><button type="button" className="btn btn-primary" onClick={retryAuth}>Try again</button></>
-    : <><div className="spinner" />Loading...</>}</div>;
+    : <><div className="spinner" />{window.location.pathname === '/auth/google' ? 'Verifying Google sign-in…' : 'Loading...'}</>}</div>;
 }
 
 function PrivateRoute({ children }) {
@@ -34,6 +35,9 @@ function PrivateRoute({ children }) {
 function PublicRoute({ children, allowGuest = false }) {
   const { user, loading } = useAuth();
   if (loading) return <SessionStatus />;
+  // A cold start after the external picker loads the wrapper's home URL.
+  if (window.location.pathname === '/' && (!user || user.isGuest)
+    && googleHost() !== 'web' && pendingAppState()) return <Navigate to="/auth/google" replace />;
   return user && !(allowGuest && user.isGuest) ? <Navigate to="/dashboard" replace /> : children;
 }
 

@@ -147,6 +147,8 @@ select.form-input { cursor: pointer; }
 .auth-logo p { color: var(--text-muted); font-size: 14px; margin-top: 5px; }
 .google-sign-in { display: grid; gap: 8px; margin-top: 16px; }
 .google-sign-in > .btn img { flex: none; }
+.google-sign-in .spinner { flex: none; width: 17px; height: 17px; border-color: currentColor; border-inline-end-color: transparent; }
+.google-sign-in .google-dismiss { color: var(--accent); font: inherit; font-weight: 600; background: none; border: 0; padding: 6px; cursor: pointer; text-decoration: underline; }
 .library-sheet {
   position: fixed;
   inset: auto 0 0;

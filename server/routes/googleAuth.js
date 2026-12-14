@@ -14,7 +14,9 @@ const validToken = value => typeof value === 'string' && /^[A-Za-z0-9_-]{43}$/.t
 const googleClient = new OAuth2Client();
 
 function config() {
-  const { GOOGLE_CLIENT_ID: clientId, GOOGLE_CLIENT_SECRET: secret, GOOGLE_REDIRECT_URI: redirect } = process.env;
+  const clientId = process.env.GOOGLE_CLIENT_ID?.trim();
+  const secret = process.env.GOOGLE_CLIENT_SECRET?.trim();
+  const redirect = process.env.GOOGLE_REDIRECT_URI?.trim();
   if (!clientId || !secret || !redirect) return null;
   try {
     const url = new URL(redirect);
@@ -37,7 +39,7 @@ const finishLimit = limit('google.finish', { ip: 120, seconds: 900 });
 const claimLimit = limit('google.claim', { ip: 180, seconds: 300 });
 
 function authorizeUpgrade(req, res, next) {
-  if (['upgrade', 'android'].some(key => req.body?.[key] !== undefined && typeof req.body[key] !== 'boolean')) return res.sendStatus(400);
+  if (['upgrade', 'android', 'external'].some(key => req.body?.[key] !== undefined && typeof req.body[key] !== 'boolean')) return res.sendStatus(400);
   if (req.body?.upgrade !== true) return next();
   return auth(req, res, () => auth.requireGuest(req, res, next));
 }
@@ -126,17 +128,23 @@ router.post('/native/finish', finishLimit, async (req, res) => {
   }
 });
 
+// The external browser can only signal completion. Keep the one-time claim
+// in the originating WebView, including when Android reclaims its process.
+const returnCookie = () => process.env.NODE_ENV === 'production' ? '__Host-ns_google' : 'ns_google';
+const cookieOptions = () => ({ httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'strict', path: '/' });
+
 router.post('/start', startLimit, authorizeUpgrade, async (req, res) => {
   const settings = config();
   if (!settings || req.get('origin') !== settings.origin) {
     return res.status(503).json({ message: 'Google sign-in isn’t available on this server address.' });
   }
   const state = random();
+  const external = req.body?.external === true;
   const claim = random();
   const verifier = random();
   try {
     await GoogleSignIn.create({
-      state, claimHash: hash(claim), verifier, android: req.body?.android === true, ...boundGuest(req),
+      state, claimHash: hash(claim), verifier, android: external || req.body?.android === true, ...boundGuest(req),
       status: 'pending', expiresAt: new Date(Date.now() + 10 * 60 * 1000),
     });
     const params = new URLSearchParams({
@@ -144,7 +152,12 @@ router.post('/start', startLimit, authorizeUpgrade, async (req, res) => {
       scope: 'openid email profile', state, code_challenge: hash(verifier), code_challenge_method: 'S256',
       prompt: 'select_account',
     });
-    res.json({ claim, url: 'https://accounts.google.com/o/oauth2/v2/auth?' + params });
+    const url = 'https://accounts.google.com/o/oauth2/v2/auth?' + params;
+    if (external) {
+      res.cookie(returnCookie(), claim, { ...cookieOptions(), maxAge: 600000 });
+      return res.json({ state, url });
+    }
+    res.json({ claim, url });
   } catch (error) {
     console.error('Could not start Google sign-in:', error.name);
     res.status(500).json({ message: 'Couldn’t start Google sign-in. Try again.' });
@@ -200,8 +213,10 @@ router.get('/callback', finishLimit, async (req, res) => {
     );
     if (!flow) return res.status(400).send('This sign-in has expired. Return to NutriScan and try again.');
 
-    let result = { status: 'failed', error: 'Google sign-in was cancelled.' };
-    if (typeof req.query.code === 'string' && !req.query.error) {
+    let result = req.query.error === 'access_denied'
+      ? { status: 'failed', error: 'access_denied' }
+      : { status: 'failed', error: 'Google couldn’t complete sign-in. Please try again.' };
+    if (typeof req.query.code === 'string' && req.query.code.trim() && req.query.error === undefined) {
       try {
         const identity = await googleIdentity(req.query.code, flow.verifier, settings);
         if (flow.guestSessionId) {
@@ -222,22 +237,46 @@ router.get('/callback', finishLimit, async (req, res) => {
     }
     await GoogleSignIn.updateOne({ _id: flow._id }, { $set: result });
     if (!flow.android) return res.redirect(303, '/auth/google');
-    res.type('html').send('<!doctype html><html lang="en"><meta name="viewport" content="width=device-width, initial-scale=1"><title>NutriScan</title><main><h1>Return to NutriScan</h1><p><a href="nutriscan-mobile://google-sign-in">Open NutriScan</a> to finish signing in.</p></main></html>');
+    // Keep provider codes and state out of the return page and custom scheme.
+    res.redirect(303, '/api/auth/google/return');
   } catch (error) {
     console.error('Could not complete Google sign-in:', error.name);
     res.status(500).send('Couldn’t complete Google sign-in. Return to NutriScan and try again.');
   }
 });
 
+router.get('/return', (req, res) => {
+  res.type('html').send(`<!doctype html><html lang="en"><meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Return to NutriScan</title>
+    <style>body{font:16px/1.5 system-ui;background:#f6faf5;color:#163c2b;text-align:center;margin:18vh 24px}
+    a{display:inline-block;padding:14px 24px;background:#0b4f32;color:white;border-radius:24px;text-decoration:none}</style>
+    <main><h1>Return to NutriScan</h1><p>Go back to the app to finish signing in.</p>
+    <a href="nutriscan-mobile://google-sign-in">Open NutriScan</a>
+    <p>If the app doesn’t open, switch back to it manually.</p></main></html>`);
+});
+
 router.post('/claim', claimLimit, async (req, res) => {
-  const { claim } = req.body || {};
+  let { claim, externalState } = req.body || {};
+  if (externalState !== undefined) {
+    if (!validToken(externalState)) return res.sendStatus(400);
+    const prefix = returnCookie() + '=';
+    const cookies = (req.get('cookie') || '').split(';').map(s => s.trim()).filter(s => s.startsWith(prefix));
+    claim = cookies.length === 1 && cookies[0].slice(prefix.length);
+    if (!claim) return res.status(410).json({ message: 'Open NutriScan on the original device and try again.' });
+  }
   if (!validToken(claim)) return res.status(400).json({ message: 'Invalid Google sign-in request.' });
   const query = { claimHash: hash(claim), expiresAt: { $gt: new Date() } };
+  if (externalState) Object.assign(query, { state: externalState, android: true });
   try {
     const flow = await GoogleSignIn.findOneAndDelete({ ...query, status: { $in: ['ready', 'failed'] } });
     if (!flow) {
       if (await GoogleSignIn.exists(query)) return res.status(202).json({ pending: true });
       return res.status(410).json({ message: 'This Google sign-in has expired. Start again.' });
+    }
+    if (externalState) res.clearCookie(returnCookie(), cookieOptions());
+    if (flow.status === 'failed' && flow.error === 'access_denied') {
+      return res.status(400).json({ code: 'GOOGLE_DECLINED', message: 'Google sign-in wasn’t completed.' });
     }
     if (flow.status === 'failed') return res.status(400).json({ message: flow.error });
     if (flow.guestSessionId) return completeGuest(req, res, flow, flow.googleSubject ? flow : null);
