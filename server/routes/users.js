@@ -63,7 +63,9 @@ router.get('/me/deletion-summary', auth, auth.requireAccount, limit('account.del
   }
 });
 
+const avatarNames = require('../../client/src/utils/avatarNames');
 function validAvatar(value) {
+  if (typeof value === 'string' && Object.hasOwn(avatarNames, value)) return true;
   const prefix = 'data:image/jpeg;base64,';
   if (typeof value !== 'string' || value.length > 48000 || !value.startsWith(prefix)) return false;
   const encoded = value.slice(prefix.length);

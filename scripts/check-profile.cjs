@@ -24,6 +24,7 @@ async function check() {
     const errors = [];
     page.on('pageerror', e => errors.push(e.stack || e.message));
     let guest = true;
+    let avatar = null;
     const photos = ['Toast', 'Rice bowl', 'Salad'].map((meal_name, i) =>
       ({ meal_name, record_id: String(i), photo_id: String(i + 1), time: '12:10' }));
     await page.route('**/*', async route => {
@@ -38,10 +39,14 @@ async function check() {
         return route.fulfill({ status: 202, json: { message: 'Sent' } });
       }
       if (url.pathname === '/api/auth/password-reset') return route.fulfill({ status: 204 });
+      if (url.pathname === '/api/users/me' && route.request().method() === 'PUT') {
+        const updates = route.request().postDataJSON();
+        if (Object.hasOwn(updates, 'avatar')) avatar = updates.avatar;
+      }
       const responses = {
         '/api/auth/guest': { needsName: true },
         '/api/auth/google/config': { origin },
-        '/api/users/me': { user_id: 'fixture', displayName: 'Sam Green', isGuest: guest, calorieGoal: guest ? undefined : 1800,
+        '/api/users/me': { user_id: 'fixture', displayName: 'Sam Green', avatar, isGuest: guest, calorieGoal: guest ? undefined : 1800,
           ...(guest ? {} : { name: { first: 'Sam', last: 'Green' }, email: 'sam@example.test' }) },
         '/api/alerts/meta/unread': { count: 3 },
         '/api/health-profiles': { lifestyle_type: 'Active' },
@@ -136,6 +141,27 @@ async function check() {
       assert.equal(layout.overflow, 0);
       assert.ok(layout.centered);
       if (width < 861) assert.equal(layout.sky, layout.viewport);
+      if (width === 320 || width === 1280) {
+        const nav = width === 320 ? '.mobile-nav-item.active' : '.sidebar-nav .active';
+        await page.locator('.portrait-launch').tap();
+        assert.equal(await page.locator('.avatar-tray button').count(), 6);
+        await page.getByRole('button', { name: 'Winking ramen bowl' }).tap();
+        await page.waitForSelector(nav + ' .face-ramen');
+        assert.equal(avatar, 'food:ramen');
+        await page.locator('.portrait-launch').tap();
+        await page.locator('.avatar-editor input[type=file]').setInputFiles(path.join(root, 'nutriscan-meal.webp'));
+        await page.locator('.crop-circle').waitFor();
+        await page.locator('.avatar-scale input').fill('2.25');
+        await page.locator('.crop-circle').press('ArrowRight');
+        await page.getByLabel('Rotate right').tap();
+        await page.getByRole('button', { name: 'Use photo' }).tap();
+        await page.waitForSelector(nav + ' .nav-avatar img');
+        assert.ok(avatar.startsWith('data:image/jpeg;base64,') && avatar.length <= 48000);
+        assert.equal(await page.locator(nav + ' .nav-avatar img').evaluate(async img => {
+          await img.decode(); return img.naturalWidth;
+        }), 192);
+        console.log('PASS avatar sticker, crop, zoom, pan, rotate and live navigation', width);
+      }
       if (width === 390) {
         await page.waitForTimeout(250);
         const sample = await page.evaluate(() => {
@@ -150,6 +176,11 @@ async function check() {
         await page.waitForSelector('html[data-motion=reduced]');
         await page.getByRole('link', { name: 'Personal information' }).click();
         await page.waitForSelector('.profile-editor');
+        await page.locator('.portrait-launch').tap();
+        await page.locator('.avatar-editor input[type=file]').setInputFiles(path.join(root, 'nutriscan-meal.webp'));
+        await page.locator('.crop-circle').waitFor();
+        await page.keyboard.press('Escape');
+        await page.locator('.avatar-editor').waitFor({ state: 'detached' });
         await page.getByRole('link', { name: /Health profile/ }).click();
         await page.getByRole('button', { name: /Muscle Gain/ }).click();
         assert.equal(await page.getByRole('button', { name: /Muscle Gain/ }).getAttribute('aria-pressed'), 'true');

@@ -42,18 +42,22 @@ function validSubscription(sub) {
   } catch { return false; }
 }
 
-function nextDue(time, zone, now = Date.now()) {
-  if (typeof time !== 'string' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(time) ||
-    typeof zone !== 'string' || !zone || zone.length > 80) throw new RangeError('Invalid schedule');
+const peaks = [
+  { time: '09:00', meal: 'breakfast', message: 'Subah ka nashta ho gaya? 🥞 Snap your breakfast before the day gets busy!' },
+  { time: '13:30', meal: 'lunch', message: 'Pet mein chuhe daud rahe hain? 🐭 Lunch ki photo lo, calories hum sambhal lenge!' },
+  { time: '17:30', meal: 'snacks', message: 'Chai ke saath kuch chatpata? ☕ Tap to scan your evening snack!' },
+  { time: '21:00', meal: 'dinner', message: 'Dinner time! 🍛 Log your last meal and keep your NutriScan streak shining.' },
+];
+
+function nextDue(zone, now = Date.now()) {
+  if (typeof zone !== 'string' || !zone || zone.length > 80) throw new RangeError('Invalid time zone');
   const local = Temporal.Instant.fromEpochMilliseconds(now).toZonedDateTimeISO(zone);
-  const clock = Temporal.PlainTime.from(time);
-  let date = local.toPlainDate();
-  let next = date.toZonedDateTime({ timeZone: zone, plainTime: clock });
-  if (next.epochMilliseconds <= now) {
-    date = date.add({ days: 1 });
-    next = date.toZonedDateTime({ timeZone: zone, plainTime: clock });
+  const date = local.toPlainDate();
+  for (const { time } of peaks) {
+    const next = date.toZonedDateTime({ timeZone: zone, plainTime: time });
+    if (next.epochMilliseconds > now) return next.epochMilliseconds;
   }
-  return next.epochMilliseconds;
+  return date.add({ days: 1 }).toZonedDateTime({ timeZone: zone, plainTime: peaks[0].time }).epochMilliseconds;
 }
 
 function copy(date, time) {
@@ -77,12 +81,12 @@ async function schedule(ticket, due) {
   });
 }
 
-async function notify(device, message, tag) {
+async function notify(device, message, tag, ttl = 1800) {
   const { publicKey, privateKey } = await credentials();
   return webpush.sendNotification({ endpoint: device.endpoint, keys: device.keys },
     JSON.stringify({ message, tag }), {
       vapidDetails: { subject: 'https://nutriscan-six-theta.vercel.app/about', publicKey, privateKey },
-      TTL: 1800, urgency: 'high', timeout: 10000,
+      TTL: ttl, urgency: 'high', timeout: 10000,
     });
 }
 
@@ -91,31 +95,38 @@ async function deliver({ ticket, due }) {
   const match = { ticket, due };
   const device = await Device.findOne(match).lean();
   if (!device) return; // cancelled, changed or already delivered
-  const { user_id, time, zone } = device;
+  const { user_id, zone } = device;
   const user = await User.findOne({ user_id, deletingAt: null }).select('+sessionVersion').lean();
   if (!user || (user.sessionVersion || 0) !== device.sessionVersion) return Device.deleteOne(match);
   const now = Date.now();
   if (now < due) throw new Error('Reminder is not due yet');
-  const date = Temporal.Instant.fromEpochMilliseconds(due).toZonedDateTimeISO(zone).toPlainDate().toString();
-  const next = nextDue(time, zone, now);
-  const message = copy(date, time);
+  const local = Temporal.Instant.fromEpochMilliseconds(due).toZonedDateTimeISO(zone);
+  const date = local.toPlainDate().toString();
+  const peak = peaks.find(slot => slot.time === local.toPlainTime().toString({ smallestUnit: 'minute' }));
+  const next = nextDue(zone, now);
+  const ttl = Math.floor((due + 30 * 60000 - now) / 1000);
+  const slot = peak && date + '-' + peak.meal;
   // A retry can safely repeat the enqueue. A stale ticket can never send a new notification.
   await schedule(ticket, next);
-  if (now - due <= 1800000 && device.lastDate !== date) {
+  // A queued legacy time outside our four slots advances without sending.
+  if (peak && ttl > 0 && device.lastSlot !== slot) {
+    const { message } = peak;
     await withUserWrite(user_id, session => Alert.updateOne(
-      { user_id, date, alert_type: 'Meal reminder' },
+      { user_id, date, alert_type: 'Meal reminder', mealSlot: peak.meal },
       { $setOnInsert: { alert_id: randomUUID(), createdAt: new Date(), updatedAt: new Date(), status: 'Unread', message } },
       { session, upsert: true, timestamps: false, setDefaultsOnInsert: true }
     ));
     if (!await Device.exists(match)) return;
     try {
-      await notify(device, message, 'meal-' + date);
+      await notify(device, message, 'meal-' + slot, ttl);
     } catch (err) {
       if ([404, 410].includes(err.statusCode)) return Device.deleteOne(match);
       throw new Error('Push delivery unavailable');
     }
   }
-  await Device.updateOne(match, { $set: { due: next, lastDate: date } });
+  await Device.updateOne(match, {
+    $set: { due: next, ...(slot ? { lastSlot: slot } : {}) }, $unset: { time: 1, lastDate: 1 },
+  });
 }
 
 module.exports = { credentials, validEndpoint, validSubscription, nextDue, copy, schedule, notify, deliver, queue };

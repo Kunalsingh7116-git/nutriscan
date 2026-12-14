@@ -26,15 +26,15 @@ function identify(req, res, next) {
 router.post('/status', identify, async (req, res) => {
   try {
     const device = await Device.findOne({ ...req.device, sessionVersion: req.user.sessionVersion }).select('time zone -_id').lean();
-    res.json(device || {});
+    res.json(device ? { enabled: true, zone: device.zone, legacy: Boolean(device.time) } : { enabled: false });
   } catch { res.sendStatus(503); }
 });
 
 router.put('/', limit('push.save', { account: 10, seconds: 60 }), identify, async (req, res) => {
-  const { time, zone, endpoint, keys } = req.body;
+  const { zone, endpoint, keys } = req.body;
   if (!push.validSubscription({ endpoint, keys })) return res.sendStatus(400);
   let due;
-  try { due = push.nextDue(time, zone); } catch { return res.sendStatus(400); }
+  try { due = push.nextDue(zone); } catch { return res.sendStatus(400); }
   const { userId, sessionId, sessionVersion } = req.user;
   const ticket = randomUUID();
   try {
@@ -42,12 +42,12 @@ router.put('/', limit('push.save', { account: 10, seconds: 60 }), identify, asyn
     await push.schedule(ticket, due);
     await withUserWrite(userId, async session => {
       await Device.updateOne(req.device, { $set: {
-        sessionId, sessionVersion, ticket, time, zone, due, endpoint,
+        sessionId, sessionVersion, ticket, zone, due, endpoint,
         keys: { auth: keys.auth, p256dh: keys.p256dh },
-      } }, { session, upsert: true });
+      }, $unset: { time: 1, lastDate: 1 } }, { session, upsert: true });
       await User.updateOne({ user_id: userId }, { $unset: { mealReminder: 1 } }, { session });
     });
-    return res.json({ time, zone, due });
+    return res.json({ enabled: true, zone, due });
   } catch (err) {
     return res.sendStatus(err.code === 11000 ? 409 : 503);
   }

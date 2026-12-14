@@ -5,12 +5,20 @@
 .ns-calendar {
   position: fixed; margin: 0; inset: auto; width: min(332px, 100vw - 24px); max-width: none;
   max-height: calc(100dvh - 24px); padding: 0; border: 1px solid white; border-radius: 24px;
-  background: white; box-shadow: 0 14px 48px #0b365536; color: #1b4d3e; font-size: 14px;
+  background: linear-gradient(170deg,#a5e1ff,#e0f5ff 31%,#f2fff8); box-shadow: 0 14px 48px #0b365536; color: #1b4d3e; font-size: 14px;
   overscroll-behavior: contain;
 }
 .ns-calendar::backdrop { background: #092e421f; }
 .ns-calendar header, .ns-calendar footer { display: flex; align-items: center; gap: 4px; padding: 6px 10px; }
-.ns-calendar header { background: linear-gradient(140deg,#ade4ff,#eaf8ff); }
+.ns-calendar header { padding: 12px 12px 4px; gap: 8px; }
+.month-capsule { display: flex; align-items: center; background: #ffffffe0; border-radius: 99px; flex: 1; padding: 3px; box-shadow: 0 4px 14px #18537612; }
+.ns-calendar .month-capsule button { background: #dcf4ff; }
+.date-viewport { display: grid; grid-template-columns: minmax(0,1fr); overflow: clip; touch-action: pan-y pinch-zoom; user-select: none; }
+.date-page { grid-area: 1/1; min-width: 0; }
+.date-page[inert] { pointer-events: none; }
+.ns-date-trigger { border-radius: 99px; -webkit-tap-highlight-color: transparent; }
+.ns-date-trigger:focus:not(:focus-visible) { outline: none; }
+.ns-date-trigger:focus-visible, .ns-calendar button:focus-visible { outline: 3px solid #23785f; outline-offset: 1px; }
 .ns-calendar strong { flex: 1; font: 800 16px var(--heading); text-align: center; }
 .ns-calendar button { border-radius: 999px; min-height: 38px; padding: 0 8px; }
 .ns-calendar header button { width: 38px; background: #fffc; }
@@ -18,10 +26,12 @@
 .ns-calendar button:enabled:hover { background: #e9f7ef; }
 .ns-month { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; padding: 12px; }
 .ns-month small { text-align: center; color: #667e77; padding-bottom: 5px; }
-.ns-month button { position: relative; padding: 0; }
+.ns-month button { position: relative; padding: 0; background: #ffffffa6; }
+.ns-month button:disabled { background: transparent; }
+.ns-month button[aria-pressed=true] { box-shadow: 0 4px 9px #1b4d3e33; }
 .ns-month button[aria-current] { box-shadow: inset 0 0 0 1px #65b69e; }
 .ns-month button[aria-pressed=true], .ns-month button[aria-pressed=true]:hover { background: #1b4d3e; color: white; }
-.ns-month i { position: absolute; width: 5px; height: 5px; bottom: 3px; border-radius: 50%; background: #30bda0; }
+.ns-month i { position: absolute; width: 5px; height: 5px; bottom: 3px; border-radius: 50%; background: #168958; }
 .ns-month button[aria-pressed=true] i { background: #affad8; }
 .ns-calendar footer { border-top: 1px solid #e8efec; font-size: 13px; }
 .ns-calendar footer span { margin-right: auto; color: #297760; padding-left: 5px; }

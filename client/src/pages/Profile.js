@@ -9,6 +9,7 @@ import { dateKey } from '../utils/mealDate';
 import { healthFields, lifestyles, useHealthProfile } from '../utils/healthProfile';
 import { preloadRoute } from '../utils/routeLoaders';
 import { Tech } from '../components/TabKit';
+import AvatarEditor, { Portrait } from '../components/AvatarEditor';
 import ProfileSky from '../components/ProfileSky';
 import StoredMealPhoto from '../components/StoredMealPhoto';
 import ShinyText from '../components/ui/ShinyText';
@@ -96,7 +97,12 @@ function MealMemories({ summary }) {
 }
 
 function ProfileStory({ user, summary, activity, diet }) {
-  const { logout } = useAuth();
+  const { logout, setUser } = useAuth();
+  const [editingAvatar, setEditingAvatar] = useState(false);
+  async function saveAvatar(avatar) {
+    const { data } = await api.put('/users/me', { avatar });
+    setUser(current => current?.user_id === user.user_id ? { ...current, avatar: data.avatar } : current);
+  }
   const navigate = useNavigate();
   const [leaving, setLeaving] = useState(false);
   const { state } = useLocation();
@@ -111,7 +117,10 @@ function ProfileStory({ user, summary, activity, diet }) {
   }
 
   return <>
-    <ProfileSky user={user} />
+    <ProfileSky user={user}>
+      <Portrait user={user} onOpen={() => setEditingAvatar(true)} />
+    </ProfileSky>
+    {editingAvatar && <AvatarEditor user={user} onClose={() => setEditingAvatar(false)} onApply={saveAvatar} />}
     <section className="story-bio" aria-label={user.isGuest ? 'Guest profile' : 'Your account'}>
       <h1><Tech>{accountName(user)}</Tech></h1>
       {!user.isGuest && user.email && <p className="story-email">{user.email}</p>}

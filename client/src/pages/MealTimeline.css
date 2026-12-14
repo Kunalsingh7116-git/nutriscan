@@ -6,7 +6,29 @@
 .log-calendar .tab-head { margin: 0 0 6px; gap: 4px; }
 .pick-log-day, .week-controls, .week-controls button { display: flex; align-items: center; gap: 5px; }
 .pick-log-day { position: relative; cursor: pointer; font-weight: 750; font-size: 14px; min-height: 40px; padding-left: 4px; }
-.pick-log-day:focus-within { outline: 2px solid var(--accent); }
+.meal-timeline .log-calendar.tab-card {
+  background: linear-gradient(155deg,#d2f1ff,#f3fffa); border: 1px solid white; border-radius: 26px;
+}
+.log-month { display: flex; align-items: center; background: white; padding: 2px; border-radius: 99px; box-shadow: 0 3px 9px #275c7614; }
+.log-month > button:not(.pick-log-day) {
+  display: grid; place-items: center; min-width: 34px; height: 36px; background: #e7f7ff;
+  border-radius: 50%; border: none; cursor: pointer; color: #1b4d3e;
+}
+.log-month .pick-log-day { padding: 0 6px; min-height: 37px; }
+.log-month .pick-log-day svg { display: none; }
+.log-calendar .tab-head { flex-wrap: wrap; justify-content: space-between; }
+.log-calendar .week-controls { background: #ffffffb8; padding: 0 2px; border-radius: 99px; }
+.log-calendar .day-strip button { border-radius: 99px; padding: 8px 0 14px; background: #ffffffbd; }
+.log-calendar .day-strip .pill-fill { background: #1b4d3e; }
+.logged-dot { position: absolute; left: calc(50% - 2.5px); bottom: 5px; width: 5px; height: 5px; border-radius: 50%; background: #188861; }
+.day-strip button[aria-pressed=true] .logged-dot { background: #adfbd4; }
+@media(max-width: 370px) {
+  .log-month .pick-log-day { padding: 0 3px; }
+  .log-month > button:not(.pick-log-day) { min-width: 29px; }
+  .log-calendar .week-controls button { min-width: 26px; font-size: 12px; }
+  .log-calendar .tab-head { justify-content: center; }
+  .week-controls button { padding: 0 3px; }
+}
 .week-controls { gap: 0; }
 .week-controls button { min-height: 40px; min-width: 32px; border: 0; color: var(--accent); background: none; font-size: 13px; font-weight: 700; justify-content: center; cursor: pointer; }
 .day-strip { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap: clamp(3px,1vw,9px); margin: 0; }

@@ -7,7 +7,7 @@ jest.mock('../utils/api', () => ({ get: jest.fn(), put: jest.fn(), post: jest.fn
 jest.mock('../context/AuthContext', () => ({ useAuth: () => ({ user: { user_id: 'demo' }, setUser: jest.fn() }) }));
 jest.mock('../hooks/useReducedMotion', () => () => true);
 
-test('request permission only on opt-in, save selected time, test push and unsubscribe', async () => {
+test('request permission only on opt-in, schedule automatically, test push and unsubscribe', async () => {
   const endpoint = 'https://fcm.googleapis.com/fcm/send/example';
   const sub = { endpoint, toJSON: () => ({ endpoint }), unsubscribe: jest.fn(async () => true) };
   const manager = { getSubscription: async () => null, subscribe: jest.fn(async () => sub) };
@@ -18,7 +18,7 @@ test('request permission only on opt-in, save selected time, test push and unsub
     register: jest.fn(), ready: Promise.resolve({ pushManager: manager }),
   } });
   api.get.mockResolvedValue({ data: { publicKey: 'AQID' } });
-  api.put.mockImplementation(async (_, { time, zone }) => ({ data: { time, zone } }));
+  api.put.mockImplementation(async (_, { zone }) => ({ data: { enabled: true, zone } }));
   render(<Reminder />);
   expect(Notification.requestPermission).not.toHaveBeenCalled();
   const toggle = screen.getByRole('switch');
@@ -26,13 +26,11 @@ test('request permission only on opt-in, save selected time, test push and unsub
   await screen.findByRole('alert');
   expect(toggle).toHaveAttribute('aria-checked', 'false');
   expect(api.put).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByLabelText(/Reminder time/));
-  fireEvent.click(screen.getByText('35'));
-  fireEvent.click(screen.getByText('Done'));
+  expect(screen.queryByLabelText(/Reminder time/)).not.toBeInTheDocument();
   fireEvent.click(toggle);
   const test = await screen.findByText('Test notification');
   expect(manager.subscribe).toHaveBeenCalledWith(expect.objectContaining({ userVisibleOnly: true }));
-  expect(api.put).toHaveBeenCalledWith('/push', expect.objectContaining({ endpoint, time: '13:35' }));
+  expect(api.put).toHaveBeenCalledWith('/push', { endpoint, zone: expect.any(String) });
   fireEvent.click(test);
   await waitFor(() => expect(toggle).toBeEnabled());
   expect(api.post).toHaveBeenCalledWith('/push/test', { endpoint });

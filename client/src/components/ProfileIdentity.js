@@ -1,3 +1,5 @@
+import avatarNames from '../utils/avatarNames';
+import FoodAvatar from './FoodAvatar';
 import { UserRound } from 'lucide-react';
 
 export function accountName(user) {
@@ -16,7 +18,7 @@ export function ProfileAvatar({ user, shared = false, className = 'profile-avata
   const initial = Array.from(name?.trim() || '')[0]?.toUpperCase();
   return (
     <span className={className + (shared ? ' profile-avatar-shared' : '')} aria-hidden="true">
-      {user?.avatar ? <img src={user.avatar} width="192" height="192" alt="" /> : initial || fallback || <UserRound size={27} />}
+      {Object.hasOwn(avatarNames, user?.avatar) ? <FoodAvatar avatar={user.avatar} /> : user?.avatar ? <img src={user.avatar} width="192" height="192" alt="" /> : initial || fallback || <UserRound size={27} />}
     </span>
   );
 }

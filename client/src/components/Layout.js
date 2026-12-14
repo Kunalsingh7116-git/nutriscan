@@ -1,10 +1,9 @@
 import { Suspense, useEffect, useLayoutEffect, useState } from 'react';
 import { motion } from 'motion/react';
 import { Outlet, NavLink, Link, useLocation } from 'react-router-dom';
-import { Bell, BookOpen, Camera, ChevronRight, LayoutGrid, Leaf, Plus, UserRound } from 'lucide-react';
+import { Bell, BookOpen, Camera, ChevronRight, LayoutGrid, Leaf, Plus } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import api from '../utils/api';
-import { dateKey, timeKey } from '../utils/mealDate';
 import { FoodSticker } from './ProfileSky';
 import Brand from './Brand';
 import { ProfileAvatar } from './ProfileIdentity';
@@ -13,12 +12,17 @@ import MobileNavigation from './MobileNavigation';
 import { preloadRoute } from '../utils/routeLoaders';
 import useReducedMotion from '../hooks/useReducedMotion';
 
+function NavigationAvatar() {
+  const { user } = useAuth();
+  return <ProfileAvatar user={user} className="nav-avatar" fallback="N" />;
+}
+
 const navItems = [
   { to: '/dashboard', Icon: LayoutGrid, label: 'Overview' },
   { to: '/log-food', Icon: Camera, label: 'Food log' },
   { to: '/food-products', Icon: BookOpen, label: 'Food library' },
   { to: '/alerts', Icon: Bell, label: 'Alerts' },
-  { to: '/profile', Icon: UserRound, label: 'Profile' },
+  { to: '/profile', Icon: NavigationAvatar, label: 'Profile' },
 ];
 
 export default function Layout() {
@@ -62,37 +66,6 @@ export default function Layout() {
   useLayoutEffect(() => {
     window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
   }, [pathname]);
-
-  useEffect(() => {
-    if (!user.mealReminder) return;
-    let delivered;
-    let busy = false;
-    let stopped = false;
-    async function checkReminder() {
-      const now = new Date();
-      if (document.hidden || busy || timeKey(now) < user.mealReminder || delivered === dateKey(now)) return;
-      busy = true;
-      try {
-        const { data } = await api.post('/alerts/reminder', { offset: now.getTimezoneOffset() });
-        if (stopped || !data) return;
-        delivered = dateKey(now);
-        if (data.created) {
-          window.dispatchEvent(new CustomEvent('nutriscan:toast', { detail: data.message || 'Time to log your meal!' }));
-          window.dispatchEvent(new Event('nutriscan:reminder'));
-          window.dispatchEvent(new Event('nutriscan:alerts-updated'));
-        }
-      } catch { /* Retry while the app is visible. */ }
-      finally { busy = false; }
-    }
-    checkReminder();
-    const interval = setInterval(checkReminder, 30000);
-    document.addEventListener('visibilitychange', checkReminder);
-    return () => {
-      stopped = true;
-      clearInterval(interval);
-      document.removeEventListener('visibilitychange', checkReminder);
-    };
-  }, [user.mealReminder, user.user_id]);
 
   useEffect(() => {
     if (!showBadges) {
@@ -148,7 +121,7 @@ export default function Layout() {
             <Link className="btn btn-primary" to="/log-food?scan=1"><Plus size={16} aria-hidden="true" />Log a meal</Link>
           )}
         </div>
-        <Link className="sidebar-account" to="/profile"><ProfileAvatar user={user} className="account-avatar" fallback="N" />
+        <Link className={'sidebar-account' + (pathname.startsWith('/profile') ? ' on-profile' : '')} to="/profile"><ProfileAvatar user={user} className="account-avatar" fallback="N" />
           <span><strong>{user?.displayName || user?.name?.first || 'My account'}</strong><small>Personal workspace</small></span><ChevronRight size={15} aria-hidden="true" /></Link>
       </aside>
       <div className="main-content">

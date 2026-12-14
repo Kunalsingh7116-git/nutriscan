@@ -141,6 +141,30 @@ module.exports = async function checkTabs(page, origin) {
     await page.waitForSelector('.log-summary');
     await check('log');
     await page.locator('.pick-log-day').tap();
+    if (width === 390) {
+      async function swipe(selector, direction) {
+        const box = await page.locator(selector).boundingBox();
+        const start = box.x + box.width * .5;
+        await page.mouse.move(start, box.y + 22);
+        await page.mouse.down();
+        await page.mouse.move(start + direction * 90, box.y + 22, { steps: 8 });
+        await page.mouse.up();
+        await page.waitForTimeout(600);
+      }
+      const current = await page.locator('.month-capsule strong').textContent();
+      await swipe('.ns-calendar .date-viewport', 1);
+      assert.notEqual(await page.locator('.month-capsule strong').textContent(), current);
+      await swipe('.ns-calendar .date-viewport', -1);
+      assert.equal(await page.locator('.month-capsule strong').textContent(), current);
+      await page.locator('.ns-calendar [aria-label="Close calendar"]').tap();
+      assert.equal(await page.locator('.pick-log-day').evaluate(el => getComputedStyle(el).outlineStyle), 'none');
+      await swipe('.log-calendar .date-viewport', 1);
+      assert.ok(new URL(page.url()).searchParams.get('date') < today);
+      await swipe('.log-calendar .date-viewport', -1);
+      await page.waitForSelector('.log-summary');
+      await page.locator('.pick-log-day').tap();
+      console.log('PASS month and week swipes, focus restoration');
+    }
     await page.locator('.ns-month button[aria-current=date]').tap();
     if (width === 390) {
       assert.equal(await page.locator('.log-summary').count(), 3);
@@ -233,16 +257,11 @@ module.exports = async function checkTabs(page, origin) {
       await page.locator('.ns-month [aria-current=date]').tap();
       assert.equal(await page.locator('.notification').count(), 3);
       await page.locator('.filter-date').tap();
-      await page.locator('.clock-pill').tap();
-      await page.getByRole('group', { name: 'Minute' }).getByText('15', { exact: true }).tap();
-      await page.getByText('Done', { exact: true }).tap();
+      assert.equal(await page.locator('.clock-pill, .reminder-panel input[type=time]').count(), 0);
+      await page.getByText(/Smart reminders sent automatically/).waitFor();
       await page.locator('.reminder-switch').tap();
-      if (await page.evaluate(() => Boolean(window.isSecureContext && navigator.serviceWorker && window.PushManager && window.Notification))) {
-        await page.locator('.reminder-panel [role=alert]').waitFor();
-        assert.equal(await page.locator('.reminder-switch').getAttribute('aria-checked'), 'false');
-      } else {
-        await page.waitForSelector('.reminder-switch[aria-checked=true]');
-      }
+      await page.locator('.reminder-panel [role=alert]').waitFor();
+      assert.equal(await page.locator('.reminder-switch').getAttribute('aria-checked'), 'false');
       await pill('Alert categories', 'Goals & Streaks');
       assert.equal(await page.locator('.notification').count(), 1);
       await page.locator('.alert-action').tap();
