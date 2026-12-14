@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import api from '../utils/api';
 import AuthExperience from '../components/AuthExperience';
@@ -27,7 +27,6 @@ export default function Register() {
   }
   const [codeSent, setCodeSent] = useState(false);
   const [code, setCode] = useState('');
-  const navigate = useNavigate();
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -42,7 +41,6 @@ export default function Register() {
       }
       const r = await api.post('/auth/register', { ...form, code, ...(upgrade ? { upgrade: true } : {}) });
       login(r.data.user);
-      navigate('/dashboard');
     } catch (err) {
       const unavailable = !codeSent && err.response?.status === 503;
       setEmailUnavailable(unavailable);

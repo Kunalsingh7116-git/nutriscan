@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import api from '../utils/api';
 import { forgetFlow, googleHost, openGoogle, pendingAppState, readClaim } from '../utils/googleFlow';
@@ -7,7 +7,6 @@ import googleLogo from '../assets/google-logo.svg';
 
 export default function GoogleSignIn({ disabled, onAuthenticated, onPendingChange, upgrade }) {
   const { login } = useAuth();
-  const navigate = useNavigate();
   const { pathname } = useLocation();
   const callback = pathname === '/auth/google';
   const host = googleHost();
@@ -81,10 +80,7 @@ export default function GoogleSignIn({ disabled, onAuthenticated, onPendingChang
         forgetFlow(external);
         if (host === 'capacitor') window.Capacitor.Plugins.Browser.close?.().catch(() => {});
         if (onAuthenticated) onAuthenticated(data);
-        else {
-          login(data.user);
-          navigate('/dashboard', { replace: true });
-        }
+        else login(data.user);
       } catch (err) {
         if (signal.aborted) return;
         if ((!err.response || err.response.status >= 500) && ++failures <= 2) {
@@ -110,7 +106,7 @@ export default function GoogleSignIn({ disabled, onAuthenticated, onPendingChang
       document.removeEventListener('visibilitychange', resume);
       window.removeEventListener('focus', resume);
     };
-  }, [claim, external, host, login, navigate, onAuthenticated]);
+  }, [claim, external, host, login, onAuthenticated]);
 
   async function start() {
     if (request.current || pending || disabled || !available || unsupported) return;

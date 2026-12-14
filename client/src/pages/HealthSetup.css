@@ -1,3 +1,13 @@
+.health-onboarding .main-content { margin-left: 0; }
+.health-onboarding .workspace-actions .setup-skip {
+  cursor: pointer; min-height: 42px; padding: 9px 20px; font: 750 14px var(--heading);
+}
+.setup-skip-step {
+  display: block; margin: 5px auto 0; min-height: 44px; padding: 8px 14px; cursor: pointer;
+  background: transparent; border: 0; border-radius: 22px; color: #12654f; font: 700 14px var(--heading);
+}
+.setup-skip-step:hover { background: #eff9f5; }
+.setup-skip:disabled, .setup-skip-step:disabled { cursor: wait; opacity: .65; }
 .app-layout .page.setup-page { max-width: 650px; }
 .setup-page .setup-panel { padding: clamp(15px,4vw,26px); position: relative; border-radius: 28px; }
 .setup-panel fieldset { padding: 0; border: 0; min-width: 0; margin: 0; }

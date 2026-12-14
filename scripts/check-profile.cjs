@@ -11,7 +11,7 @@ async function check() {
   const root = path.join(__dirname, '../client/build');
   app.get('/_vercel/insights/script.js', (_, res) => res.type('js').send(''));
   app.use(express.static(root));
-  app.get(['/login', '/register', '/profile', '/profile/*', '/dashboard', '/log-food', '/log-food/*', '/food-products', '/alerts'], (_, res) => res.sendFile(path.join(root, 'index.html')));
+  app.get(['/auth/google', '/login', '/register', '/profile', '/profile/*', '/dashboard', '/log-food', '/log-food/*', '/food-products', '/alerts'], (_, res) => res.sendFile(path.join(root, 'index.html')));
   const server = app.listen(0, '127.0.0.1');
   await new Promise(resolve => server.once('listening', resolve));
   const origin = 'http://127.0.0.1:' + server.address().port;
@@ -48,7 +48,7 @@ async function check() {
       const responses = {
         '/api/auth/guest': { needsName: true },
         '/api/auth/google/config': { origin },
-        '/api/users/me': { user_id: 'fixture', displayName: 'Sam Green', avatar, isGuest: guest, calorieGoal: guest ? undefined : 1800,
+        '/api/users/me': { user_id: 'fixture', displayName: 'Sam Green', hasCompletedOrSkippedHealthProfile: true, avatar, isGuest: guest, calorieGoal: guest ? undefined : 1800,
           ...(guest ? {} : { name: { first: 'Sam', last: 'Green' }, email: 'sam@example.test' }) },
         '/api/alerts/meta/unread': { count: 3 },
         '/api/health-profiles': { lifestyle_type: 'Active' },
@@ -56,6 +56,7 @@ async function check() {
       };
       return route.fulfill({ json: responses[url.pathname] || {} });
     });
+    await require('./check-onboarding.cjs')(page, origin);
     for (const [width, height] of [[320, 640], [390, 844], [1280, 800]]) {
       await page.setViewportSize({ width, height });
       await page.emulateMedia({ reducedMotion: width === 320 ? 'reduce' : 'no-preference' });

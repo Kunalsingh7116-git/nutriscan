@@ -1,7 +1,8 @@
 import React, { lazy, Suspense, useLayoutEffect } from 'react';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useMatch } from 'react-router-dom';
 import { Analytics } from '@vercel/analytics/react';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { postAuthPath } from './utils/healthOnboarding';
 import Layout from './components/Layout';
 import Login from './pages/Login';
 import { googleHost, pendingAppState } from './utils/googleFlow';
@@ -28,8 +29,11 @@ function SessionStatus() {
 
 function PrivateRoute({ children }) {
   const { user, loading } = useAuth();
+  const health = useMatch('/profile/health');
   if (loading) return <SessionStatus />;
-  return user ? children : <Navigate to="/login" />;
+  if (!user) return <Navigate to="/login" replace />;
+  if (!health && !user.hasCompletedOrSkippedHealthProfile) return <Navigate to={postAuthPath(user)} replace />;
+  return children;
 }
 
 function PublicRoute({ children, allowGuest = false }) {
@@ -38,7 +42,7 @@ function PublicRoute({ children, allowGuest = false }) {
   // A cold start after the external picker loads the wrapper's home URL.
   if (window.location.pathname === '/' && (!user || user.isGuest)
     && googleHost() !== 'web' && pendingAppState()) return <Navigate to="/auth/google" replace />;
-  return user && !(allowGuest && user.isGuest) ? <Navigate to="/dashboard" replace /> : children;
+  return user && !(allowGuest && user.isGuest) ? <Navigate to={postAuthPath(user)} replace /> : children;
 }
 
 function GoogleCallback() {

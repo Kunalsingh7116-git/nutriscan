@@ -73,7 +73,7 @@ function completeGuest(req, res, flow, identity) {
       }, { new: true }).select('+sessionVersion');
       if (!account) return res.status(409).json({ message: 'This guest session has changed. Sign in to continue.' });
       guestDevice.forget(res);
-      return sendSession(res, account);
+      return await sendSession(res, account);
     } catch (error) {
       if (error.code === 11000) return res.status(409).json({ message: conflictMessage });
       return res.status(500).json({ message: 'Couldn’t complete account conversion. Your guest profile is saved.' });
@@ -122,7 +122,7 @@ router.post('/native/finish', finishLimit, async (req, res) => {
     if (!account) return res.status(400).json({
       message: 'Couldn’t use this Google account. If you already use this email, sign in with your password.',
     });
-    return sendSession(res, account);
+    return await sendSession(res, account);
   } catch {
     return res.status(500).json({ message: 'Couldn’t finish Google sign-in. Try again.' });
   }
@@ -282,15 +282,16 @@ router.post('/claim', claimLimit, async (req, res) => {
     if (flow.guestSessionId) return completeGuest(req, res, flow, flow.googleSubject ? flow : null);
     const account = await User.findOne({ user_id: flow.userId, deletingAt: null }).select('+sessionVersion');
     if (!account) return res.status(410).json({ message: 'This Google sign-in has expired. Start again.' });
-    sendSession(res, account);
+    await sendSession(res, account);
   } catch (error) {
     console.error('Could not finish Google sign-in:', error.name);
     res.status(500).json({ message: 'Couldn’t finish Google sign-in. Try again.' });
   }
 });
 
-function sendSession(res, account) {
-  return issueSession(res, account).json({ user: publicUser(account) });
+async function sendSession(res, account) {
+  const user = await publicUser.forSession(account);
+  return issueSession(res, account).json({ user });
 }
 
 module.exports = router;

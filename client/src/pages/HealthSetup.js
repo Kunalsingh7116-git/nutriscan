@@ -6,6 +6,8 @@ import {
   Leaf, Target, Dumbbell, Footprints, Carrot, Drumstick, Egg, Sprout, Salad, Armchair, Bike, Stethoscope,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import Brand from '../components/Brand';
+import { rememberGuestHealth } from '../utils/healthOnboarding';
 import { FoodSticker, PillRow, SkyHeader, spring, Tech, whole } from '../components/TabKit';
 import useReducedMotion from '../hooks/useReducedMotion';
 import api from '../utils/api';
@@ -118,7 +120,7 @@ function Numbers({ form, patch }) {
   </>;
 }
 
-function Routine({ form, patch, mode, setMode }) {
+function Routine({ form, patch, mode, setMode, canEstimate }) {
   return <>
     <h2>Activity level</h2>
     <div className="choice-matrix activity-matrix" role="group" aria-label="Activity level">
@@ -131,18 +133,17 @@ function Routine({ form, patch, mode, setMode }) {
         active={form.diet_preference === label} onClick={() => patch({ diet_preference: form.diet_preference === label ? null : label })} />)}
     </div>
     <p className="setup-tip">Leave diet unselected if you have no preference.</p>
-    {form.age >= 19 && <div className="estimate-choice">
+    {canEstimate && <div className="estimate-choice">
       <h2>Estimate daily calories?</h2>
       <p className="setup-tip">Choose an adult maintenance equation for your summary. Skip during pregnancy, breastfeeding or a medical nutrition plan.</p>
-      <PillRow label="Choose an equation" options={['Skip', 'Female', 'Male']}
-        value={['Female', 'Male'].includes(mode) ? mode : 'Skip'} onChange={setMode} />
+      <PillRow label="Choose an equation" options={['Off', 'Female', 'Male']}
+        value={['Female', 'Male'].includes(mode) ? mode : 'Off'} onChange={setMode} />
     </div>}
   </>;
 }
 
-function Targets({ form, mode, setMode, custom, setCustom, calories }) {
+function Targets({ form, mode, setMode, custom, setCustom, calories, canEstimate }) {
   const macros = calories ? macroGoals(calories) : { protein: 50, carbs: 275, fat: 65 };
-  const adult = form.age >= 19;
   return <>
     <div className="health-summary">
       <span className="setup-bowl"><FoodSticker name="bowl" /></span>
@@ -151,14 +152,14 @@ function Targets({ form, mode, setMode, custom, setCustom, calories }) {
       <div>{Object.entries(macros).map(([key, value]) =>
         <span className={'plan-' + key} key={key}><b>{value} g</b>{key === 'fat' ? 'Fats' : key}</span>)}</div>
     </div>
-    <p className="setup-tip summary-details">{[form.lifestyle_type, form.diet_preference, form.height + ' cm',
-      form.weight + ' kg', form.target_weight && 'Target ' + form.target_weight + ' kg'].filter(Boolean).join(' · ')}</p>
+    <p className="setup-tip summary-details">{[form.lifestyle_type, form.diet_preference, form.height && form.height + ' cm',
+      form.weight && form.weight + ' kg', form.target_weight && 'Target ' + form.target_weight + ' kg'].filter(Boolean).join(' · ')}</p>
     <h2>Calorie goal</h2>
-    <PillRow label="Calorie goal" options={adult ? ['Reference', 'My own', 'Estimate'] : ['Reference', 'My own']}
+    <PillRow label="Calorie goal" options={canEstimate ? ['Reference', 'My own', 'Estimate'] : ['Reference', 'My own']}
       value={['Female', 'Male'].includes(mode) ? 'Estimate' : mode} onChange={setMode} />
     {mode === 'My own' && <Ruler label="Daily calories" unit="kcal" value={custom} min={1000} max={5000}
       step={10} start={2000} change={setCustom} />}
-    {adult && !['Reference', 'My own'].includes(mode) && <>
+    {canEstimate && !['Reference', 'My own'].includes(mode) && <>
       <p className="setup-tip">Adult maintenance equation. We don’t save your equation choice.</p>
       <PillRow label="Maintenance equation" options={['Female', 'Male']} value={mode} onChange={setMode} />
       <p className="setup-tip">Uses current measurements and activity. Skip this estimate during pregnancy or breastfeeding, or if you follow a medical nutrition plan. <a href="https://www.canada.ca/en/health-canada/services/food-nutrition/healthy-eating/dietary-reference-intakes/tables/equations-estimate-energy-requirement.html" target="_blank" rel="noreferrer">How it’s calculated</a></p>
@@ -177,15 +178,18 @@ function Wizard({ profile }) {
   const [step, setStep] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [form, setForm] = useState(() => ({
+  const onboarding = !user.hasCompletedOrSkippedHealthProfile;
+  const [initial] = useState(() => ({
     age: user.age || null, height: profile?.height, weight: profile?.weight, target_weight: profile?.target_weight ?? null,
     lifestyle_type: profile?.lifestyle_type, diet_preference: profile?.diet_preference ?? null,
     allergies: profile?.allergies || [], medical_conditions: profile?.medical_conditions || [], wellness_goals: profile?.wellness_goals || [],
   }));
+  const [form, setForm] = useState(initial);
   const patch = values => { setForm(previous => ({ ...previous, ...values })); setError(''); };
   const [custom, setCustom] = useState(user.calorieGoal || 2000);
   const [mode, setMode] = useState(user.calorieGoal ? 'My own' : 'Reference');
-  const targetMode = form.age < 19 && !['My own', 'Reference'].includes(mode) ? 'Reference' : mode;
+  const canEstimate = Boolean(form.age >= 19 && form.weight && form.height && form.lifestyle_type);
+  const targetMode = !canEstimate && !['My own', 'Reference'].includes(mode) ? 'Reference' : mode;
   const calories = targetMode === 'My own' ? custom : maintenance(form, targetMode);
   const back = state?.from === 'overview' ? '/dashboard' : state?.from === 'settings' ? '/profile/account' : state?.from === 'edit' ? '/profile/edit' : '/profile';
   useEffect(() => {
@@ -198,13 +202,25 @@ function Wizard({ profile }) {
     setStep(next);
   }
 
-  async function advance() {
+  function skipStep() {
+    if (step === 3) return save({ skipTargets: true });
+    const groups = [
+      ['medical_conditions', 'wellness_goals', 'allergies'],
+      ['age', 'height', 'weight', 'target_weight'],
+      ['lifestyle_type', 'diet_preference'],
+    ];
+    patch(Object.fromEntries(groups[step].map(key => [key, initial[key]])));
+    if (step === 2) setMode(user.calorieGoal ? 'My own' : 'Reference');
+    go(step + 1);
+  }
+
+  function advance() {
     if (busy) return;
-    if (step === 1 && (!form.age || !form.height || !form.weight)) {
+    if (!onboarding && step === 1 && (!form.age || !form.height || !form.weight)) {
       setError('Set your age, height and current weight to continue.');
       return;
     }
-    if (step === 2 && !form.lifestyle_type) {
+    if (!onboarding && step === 2 && !form.lifestyle_type) {
       setError('Choose your activity level to continue.');
       return;
     }
@@ -214,50 +230,87 @@ function Wizard({ profile }) {
       setError('No estimate available for these values. Check your entries or choose your own goal.');
       return;
     }
+    save();
+  }
+
+  async function save({ skipAll = false, skipTargets = false } = {}) {
+    if (busy) return;
     setBusy(true);
     setError('');
     try {
       const { age, ...fields } = form;
-      const { data } = await api.put('/health-profiles/setup', {
-        profile: fields, ...(user.age !== age ? { age } : {}), calories,
-      });
+      const { data } = skipAll
+        ? await api.put('/health-profiles/skip')
+        : await api.put('/health-profiles/setup', {
+          profile: fields, ...(age != null && user.age !== age ? { age } : {}),
+          ...(onboarding ? { partial: true } : {}),
+          calories: skipTargets ? user.calorieGoal ?? null : calories,
+        });
+      if (data.user.user_id !== user.user_id) throw new Error('Session changed');
+      rememberGuestHealth(data.user);
       setUser(previous => previous?.user_id === data.user.user_id ? { ...previous, ...data.user } : previous);
-      navigate(state?.from === 'overview' ? '/dashboard' : '/profile', { replace: true, state: { profileSaved: true } });
+      if (skipAll) window.dispatchEvent(new CustomEvent('nutriscan:toast', {
+        detail: 'You can customize your health goals anytime in Profile!',
+      }));
+      navigate(onboarding || state?.from === 'overview' ? '/dashboard' : '/profile', {
+        replace: true, state: skipAll ? null : { profileSaved: true },
+      });
     } catch (failure) {
       setError(failure.response?.data?.message || 'Couldn’t save your profile. Try again.');
       setBusy(false);
     }
   }
 
-  return <div className="page sky-tab sky-subpage setup-page">
-    <SkyHeader eyebrow="Health profile" title={titles[step]} headingRef={heading} badge={'Step ' + (step + 1) + ' of 4'} />
-    <section className="tab-card setup-panel">
-      <div className="setup-progress" role="progressbar" aria-label="Health setup" aria-valuenow={step + 1} aria-valuemin={0} aria-valuemax={4}>
-        <motion.div initial={false} animate={{ scaleX: (step + 1) / 4 }} transition={reduced ? { duration: 0 } : spring} />
+  const skipAll = () => save({ skipAll: true });
+  return <>
+    {onboarding && <header className="workspace-header">
+      <div className="app-bar">
+        <Brand />
+        <div className="workspace-actions">
+          <button type="button" className="tag setup-skip" disabled={busy} onClick={skipAll}>Skip</button>
+        </div>
       </div>
-      <fieldset disabled={busy}>
-        <motion.div key={step} initial={reduced ? false : { y: 10, opacity: .5 }} animate={{ y: 0, opacity: 1 }} transition={spring}>
-          {step === 0 && <Preferences form={form} patch={patch} />}
-          {step === 1 && <Numbers form={form} patch={patch} />}
-          {step === 2 && <Routine form={form} patch={patch} mode={targetMode}
-            setMode={value => setMode(value === 'Skip' ? user.calorieGoal ? 'My own' : 'Reference' : value)} />}
-          {step === 3 && <Targets form={form} calories={calories} mode={targetMode} custom={custom}
-            setMode={value => { setError(''); setMode(value); }} setCustom={setCustom} />}
-        </motion.div>
-      </fieldset>
-      {error && <p className="alert-box alert-error" role="alert">{error}</p>}
-      <div className="setup-actions">
-        {step === 0 ? <Link to={back} className="btn btn-outline">Cancel</Link>
-          : <button className="btn btn-outline" disabled={busy} onClick={() => go(step - 1)}><ArrowLeft size={16} />Back</button>}
-        <motion.button className="btn btn-primary" disabled={busy} onClick={advance} whileTap={reduced ? undefined : { scale: .96 }} transition={spring}>
-          {busy ? 'Saving…' : step === 3 ? 'Save health profile' : 'Continue'}{step !== 3 && <ArrowRight size={17} />}
-        </motion.button>
-      </div>
-    </section>
-  </div>;
+    </header>}
+    <div className="page sky-tab sky-subpage setup-page">
+      <SkyHeader eyebrow="Health profile" title={titles[step]} headingRef={heading} badge={'Step ' + (step + 1) + ' of 4'} />
+      <section className="tab-card setup-panel">
+        <div className="setup-progress" role="progressbar" aria-label="Health setup" aria-valuenow={step + 1} aria-valuemin={0} aria-valuemax={4}>
+          <motion.div initial={false} animate={{ scaleX: (step + 1) / 4 }} transition={reduced ? { duration: 0 } : spring} />
+        </div>
+        <fieldset disabled={busy}>
+          <motion.div key={step} initial={reduced ? false : { y: 10, opacity: .5 }} animate={{ y: 0, opacity: 1 }} transition={spring}>
+            {step === 0 && <Preferences form={form} patch={patch} />}
+            {step === 1 && <Numbers form={form} patch={patch} />}
+            {step === 2 && <Routine canEstimate={canEstimate} form={form} patch={patch} mode={targetMode}
+              setMode={value => setMode(value === 'Off' ? user.calorieGoal ? 'My own' : 'Reference' : value)} />}
+            {step === 3 && <Targets canEstimate={canEstimate} form={form} calories={calories} mode={targetMode} custom={custom}
+              setMode={value => { setError(''); setMode(value); }} setCustom={setCustom} />}
+          </motion.div>
+        </fieldset>
+        {error && <p className="alert-box alert-error" role="alert">{error}</p>}
+        <div className="setup-actions">
+          {step > 0 ? <button className="btn btn-outline" disabled={busy} onClick={() => go(step - 1)}><ArrowLeft size={16} />Back</button>
+            : onboarding ? <button className="btn btn-outline" disabled={busy} onClick={skipAll}>Skip for now</button>
+              : <Link to={back} className="btn btn-outline">Cancel</Link>}
+          <motion.button className="btn btn-primary" disabled={busy} onClick={advance} whileTap={reduced ? undefined : { scale: .96 }} transition={spring}>
+            {busy ? 'Saving…' : step === 3 ? 'Save health profile' : 'Continue'}{step !== 3 && <ArrowRight size={17} />}
+          </motion.button>
+        </div>
+        {onboarding && <button className="setup-skip-step" disabled={busy} onClick={skipStep}>
+          {step === 3 ? 'Skip this step and finish' : 'Skip this step'}
+        </button>}
+      </section>
+    </div>
+  </>;
 }
 
 export default function HealthSetup() {
+  const { user } = useAuth();
+  // No health data to fetch for first-time users. Mount the wizard immediately.
+  return user.hasCompletedOrSkippedHealthProfile ? <EditHealthProfile /> : <Wizard profile={null} />;
+}
+
+function EditHealthProfile() {
   const { profile, state, retry } = useHealthProfile();
   if (state === 'ready') return <Wizard profile={profile} />;
   return <div className="page sky-tab sky-subpage">

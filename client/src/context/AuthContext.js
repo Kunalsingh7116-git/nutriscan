@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import axios from 'axios';
+import { postAuthPath, sessionProfile } from '../utils/healthOnboarding';
 import { preloadRoute } from '../utils/routeLoaders';
 import { clearLegacySession } from '../utils/authToken';
 
@@ -24,7 +25,7 @@ export function AuthProvider({ children }) {
     axios.get('/api/users/me', { timeout: 15000, signal: controller.signal })
       .then(r => {
         if (controller.signal.aborted) return;
-        setUser(r.data);
+        setUser(sessionProfile(r.data));
         setLoading(false);
       })
       .catch(error => {
@@ -64,11 +65,12 @@ export function AuthProvider({ children }) {
   const login = userData => {
     workspaceCache.current.clear();
     announceChange();
-    setUser(userData);
+    const profile = sessionProfile(userData);
+    setUser(profile);
     setLoading(false);
     setAuthError(false);
     setWelcoming(false);
-    preloadRoute('/dashboard');
+    preloadRoute(postAuthPath(profile));
   };
 
   const logout = async ({ revoke = true } = {}) => {
