@@ -17,12 +17,10 @@
     "recharts": "^2.10.3"
   },
   "scripts": {
-    "start": "react-scripts start",
-    "build": "react-scripts build",
-    "test": "react-scripts test",
-    "eject": "react-scripts eject"
+    "start": "rsbuild dev",
+    "build": "rsbuild build",
+    "test": "jest"
   },
-  "proxy": "http://localhost:5000",
   "browserslist": {
     "production": [
       ">0.2%",
@@ -36,15 +34,42 @@
     ]
   },
   "devDependencies": {
-    "react-scripts": "5.0.1"
-  },
-  "overrides": {
-    "cross-spawn": "^7.1.1",
-    "websocket-driver": "^0.8.3"
+    "@rsbuild/core": "^2.3.10",
+    "@rsbuild/plugin-react": "^2.1.1",
+    "@swc/core": "^1.16.30",
+    "@swc/jest": "^0.2.39",
+    "jest": "^30.5.2",
+    "jest-environment-jsdom": "^30.5.2"
   },
   "jest": {
+    "testEnvironment": "jsdom",
+    "setupFilesAfterEnv": [
+      "<rootDir>/src/setupTests.js"
+    ],
+    "transform": {
+      "^.+\\.jsx?$": [
+        "@swc/jest",
+        {
+          "jsc": {
+            "parser": {
+              "syntax": "ecmascript",
+              "jsx": true
+            },
+            "transform": {
+              "react": {
+                "runtime": "automatic"
+              }
+            }
+          }
+        }
+      ]
+    },
     "moduleNameMapper": {
-      "^react-router/dom$": "<rootDir>/node_modules/react-router/dist/development/dom-export.js"
+      "\\.(css|png|jpe?g|svg|webp|avif)$": "<rootDir>/test/assetMock.js"
     }
+  },
+  "overrides": {
+    "minimatch": "^11.0.8",
+    "glob": "^15.0.5"
   }
 }

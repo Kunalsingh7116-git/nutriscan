@@ -6,7 +6,7 @@
 
 | Area | What runs there |
 | --- | --- |
-| [Web client](../client/src/) | React 18, React Router, Motion, Recharts, Axios and Lucide icons. The client sends requests to `/api`. |
+| [Web client](../client/src/) | React 18, Rsbuild, React Router, Motion, Recharts, Axios and Lucide icons. The client sends requests to `/api`. |
 | [Server](../server/) | Express handles sign-in, photo analysis, meal logs, profiles and reminders. Mongoose stores account data, meals and photos in MongoDB. |
 | [Android](../android/) | A Java WebView loads the hosted web app and adds camera access, file selection and a native Google account picker. |
 | [Vercel](../vercel.json) | Vercel serves the React build and routes API requests to [the Express handler](../api/handler.js). A [queue consumer](../api/meal-reminders.js) sends scheduled reminders. |
@@ -19,9 +19,9 @@ Run these from the repository root after [local setup](../README.md#run-locally)
 | --- | --- |
 | `npm run dev` | Launch the API and React development servers together. |
 | `npm run server` or `npm run client` | Start one server at a time. |
-| `npm --prefix client test -- --watchAll=false --runInBand` | Run the client tests once. |
+| `npm --prefix client test -- --watchAll=false --runInBand` | Run the Jest client tests once. |
 | `npm run build` | Compile the client into `client/build`. |
-| `npm start` | Start Express. Set `NODE_ENV=production` and build first to serve both the client and API at [localhost:5000](http://localhost:5000). |
+| `npm start` | Start the Express API. For local browser use, run `npm run dev` and open [localhost:3000](http://localhost:3000). Production requires HTTPS. |
 | `npm run build:vercel` | Run the [hosted build](../scripts/build-vercel.js) with client-side JPEG optimization. |
 
 ## Build for Android
