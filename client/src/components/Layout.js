@@ -4,6 +4,7 @@ import { Outlet, NavLink, Link, useLocation } from 'react-router-dom';
 import { Bell, BookOpen, Camera, ChevronRight, LayoutGrid, Leaf, Plus } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import api from '../utils/api';
+import { startMealClock } from '../utils/reminders';
 import { FoodSticker } from './ProfileSky';
 import Brand from './Brand';
 import { ProfileAvatar } from './ProfileIdentity';
@@ -29,6 +30,7 @@ export default function Layout() {
   const { user } = useAuth();
   const reduced = useReducedMotion();
   const { pathname } = useLocation();
+  useEffect(() => startMealClock(user.user_id), [user.user_id]);
   const [toast, setToast] = useState('');
   useEffect(() => {
     let timer;

@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { motion } from 'motion/react';
 import { Camera, Check, RotateCcw, RotateCw, Upload, X, ZoomIn } from 'lucide-react';
+import { acceptedPhotos, optimizePhoto, openPhoto } from '../utils/photo';
 import { spring, Tech } from './TabKit';
 import { CloudWaves } from './ProfileSky';
 import FoodAvatar from './FoodAvatar';
@@ -98,6 +99,7 @@ export default function AvatarEditor({ user, onClose, onApply }) {
   const reduced = useReducedMotion();
   const [view, setView] = useState(center);
   const [image, setImage] = useState(null);
+  const [optimizing, setOptimizing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   useLayoutEffect(() => {
@@ -113,21 +115,15 @@ export default function AvatarEditor({ user, onClose, onApply }) {
     const file = event.target.files?.[0];
     event.target.value = '';
     if (!file) return;
-    if (!['image/jpeg','image/png','image/webp'].includes(file.type) || !file.size || file.size > 20 * 1024 * 1024) {
-      setError('Choose a JPEG, PNG or WebP photo up to 20 MB.');
-      return;
-    }
     setBusy(true);
     setError('');
-    const url = URL.createObjectURL(file);
+    setOptimizing(true);
     try {
-      const source = new Image();
-      source.src = url;
-      await source.decode();
+      const source = await openPhoto(await optimizePhoto(file));
       setView(center);
       setImage(source);
     } catch { setError('This photo couldn’t be opened. Try another image.'); }
-    finally { URL.revokeObjectURL(url); setBusy(false); }
+    finally { setOptimizing(false); setBusy(false); }
   }
 
   async function apply(value) {
@@ -161,9 +157,10 @@ export default function AvatarEditor({ user, onClose, onApply }) {
       </> : <>
         <ProfileAvatar user={user} className="avatar-preview" />
         <button type="button" className="avatar-primary" disabled={busy} onClick={() => fileInput.current.click()}>
-          <Upload size={17}/>Upload Photo
+          <Upload size={17}/>{optimizing ? <motion.span role="status" animate={reduced ? undefined : { opacity: [.55, 1, .55] }}
+            transition={{ repeat: Infinity, duration: 1.2 }}>Optimizing photo…</motion.span> : 'Upload Photo'}
         </button>
-        <input ref={fileInput} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={loadPhoto} />
+        <input ref={fileInput} type="file" accept={acceptedPhotos} hidden onChange={loadPhoto} />
         <h3>Suggested avatars</h3>
         <div className="avatar-tray">
           {Object.entries(avatarNames).map(([key, name]) => <motion.button key={key} type="button"
