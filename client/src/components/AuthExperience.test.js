@@ -33,7 +33,7 @@ test('reduced motion leaves sign-in immediately available', () => {
 
 test('the restored form submits the same credentials and completes sign-in', async () => {
   const user = { name: { first: 'Test' } };
-  api.post.mockResolvedValue({ data: { token: 'test-token', user } });
+  api.post.mockResolvedValue({ data: { user } });
   render(<MotionProvider><MemoryRouter initialEntries={['/login']}><Routes>
     <Route path="/login" element={<Login />} /><Route path="/dashboard" element={<h1>Dashboard</h1>} />
   </Routes></MemoryRouter></MotionProvider>);
@@ -45,7 +45,7 @@ test('the restored form submits the same credentials and completes sign-in', asy
   expect(mockLogin).not.toHaveBeenCalled();
   expect(await screen.findByRole('heading', { name: 'Dashboard' })).toBeVisible();
   expect(api.post).toHaveBeenCalledWith('/auth/login', { email: 'test@example.com', password: 'example-password' }, expect.objectContaining({ signal: expect.anything() }));
-  expect(mockLogin).toHaveBeenCalledWith('test-token', user);
+  expect(mockLogin).toHaveBeenCalledWith(user);
 });
 
 test('guest sign-in skips validation and disables both submits while pending', async () => {
@@ -63,15 +63,15 @@ test('guest sign-in skips validation and disables both submits while pending', a
   fireEvent.click(guest);
   expect(api.post).toHaveBeenCalledTimes(1);
   expect(api.post).toHaveBeenCalledWith('/auth/guest', null, expect.objectContaining({ signal: expect.anything() }));
-  finish({ data: { token: 'guest-token', user } });
+  finish({ data: { user } });
   expect(await screen.findByText('Guest session ready.')).toBeVisible();
   expect(await screen.findByRole('heading', { name: 'Dashboard' })).toBeVisible();
-  expect(mockLogin).toHaveBeenCalledWith('guest-token', user);
+  expect(mockLogin).toHaveBeenCalledWith(user);
 });
 
 test('first-time guests give their name before an account is created', async () => {
   api.post.mockResolvedValueOnce({ data: { needsName: true } })
-    .mockResolvedValueOnce({ data: { token: 'guest-token', user: { isGuest: true } } });
+    .mockResolvedValueOnce({ data: { user: { isGuest: true } } });
   render(<MotionProvider><MemoryRouter><Login /></MemoryRouter></MotionProvider>);
   fireEvent.click(screen.getByRole('button', { name: 'Continue as Guest' }));
   expect(await screen.findByRole('heading', { name: 'What should we call you?' })).toBeVisible();
@@ -118,7 +118,7 @@ test('login validates inline and maps credential, network, and rate-limit failur
 test('signup sends only email first and requires the emailed code to create an account', async () => {
   const email = 'audit@example.test';
   const user = { name: { first: 'Audit' } };
-  api.post.mockResolvedValueOnce({ status: 202 }).mockResolvedValueOnce({ data: { token: 'test-token', user } });
+  api.post.mockResolvedValueOnce({ status: 202 }).mockResolvedValueOnce({ data: { user } });
   render(<MotionProvider><MemoryRouter initialEntries={['/register']}><Routes>
     <Route path="/register" element={<Register />} /><Route path="/dashboard" element={<h1>Dashboard</h1>} />
   </Routes></MemoryRouter></MotionProvider>);

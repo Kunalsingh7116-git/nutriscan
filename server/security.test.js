@@ -74,12 +74,15 @@ test('supported app security flows on a disposable local MongoDB replica set', {
     const binary = Buffer.isBuffer(body);
     const response = await nativeFetch('http://127.0.0.1:' + server.address().port + '/api' + apiPath, {
       method, redirect: 'manual',
-      headers: { ...(binary ? { 'Content-Type': 'application/octet-stream' } : headers),
-        ...(token ? { Authorization: 'Bearer ' + token } : {}), ...extraHeaders },
+      headers: { 'X-NutriScan': '1', Origin: origin, ...(binary ? { 'Content-Type': 'application/octet-stream' } : headers),
+        ...(token ? { Cookie: 'ns_session=' + token } : {}), ...extraHeaders },
       body: body === undefined || binary ? body : JSON.stringify(body),
     });
     const json = response.headers.get('content-type')?.includes('application/json') ? await response.json() : null;
-    return { status: response.status, json, headers: response.headers };
+    assert.equal(json?.token, undefined);
+    const cookie = response.headers.getSetCookie().find(value => value.startsWith('ns_session='));
+    const session = cookie?.split(';')[0].slice('ns_session='.length);
+    return { status: response.status, json, headers: response.headers, session };
   }
 
   const password = 'Synthetic password 123';
@@ -89,12 +92,18 @@ test('supported app security flows on a disposable local MongoDB replica set', {
   assert.equal(missingCode.status, 400);
   assert.equal(await User.countDocuments(), 0);
   const missing = await request('/auth/password-reset/code', 'POST', { email });
-  assert.equal(missing.status, 400);
-  assert.equal(missing.json.code, 'ACCOUNT_NOT_FOUND');
+  assert.equal(missing.status, 202);
   assert.equal(codes.has(email), false);
   assert.equal((await request('/auth/register/code', 'POST', { email })).status, 202);
   const signup = await request('/auth/register', 'POST', { ...details, code: codes.get(email) });
   assert.equal(signup.status, 201);
+  assert.ok(signup.session);
+  const storedUser = await User.findOne({ email }).select('+password').lean();
+  assert.notEqual(storedUser.password, password);
+  assert.ok(await require('bcryptjs').compare(password, storedUser.password));
+  assert.equal((await request('/auth/login', 'POST', { email: { $ne: null }, password })).status, 400);
+  assert.equal((await request('/users/me', 'PUT', { displayName: '<b>test</b>' }, signup.session)).status, 400);
+  assert.equal((await request('/users/me', 'PUT', { role: 'admin' }, signup.session)).status, 400);
   delete process.env.ACCOUNT_EMAIL_FROM;
   const unconfigured = await request('/auth/password-reset/code', 'POST', { email });
   process.env.ACCOUNT_EMAIL_FROM = 'security@example.test';
@@ -104,11 +113,11 @@ test('supported app security flows on a disposable local MongoDB replica set', {
   assert.equal(providerFailure.status, 503);
   assert.equal(providerFailure.json.code, 'ACCOUNT_EMAIL_UNAVAILABLE');
   assert.equal((await request('/auth/register', 'POST', { ...details, code: codes.get(email) })).status, 400);
-  assert.equal((await request('/users/me', 'GET', undefined, signup.json.token)).json.requires_password, true);
-  assert.equal((await request('/users/me', 'GET', undefined, signup.json.token)).json.password, undefined);
-  assert.equal((await request('/users/me', 'GET', undefined, signup.json.token)).json._id, undefined);
-  assert.equal((await request('/auth/logout', 'POST', {}, signup.json.token)).status, 204);
-  assert.equal((await request('/users/me', 'GET', undefined, signup.json.token)).status, 401);
+  assert.equal((await request('/users/me', 'GET', undefined, signup.session)).json.requires_password, true);
+  assert.equal((await request('/users/me', 'GET', undefined, signup.session)).json.password, undefined);
+  assert.equal((await request('/users/me', 'GET', undefined, signup.session)).json._id, undefined);
+  assert.equal((await request('/auth/logout', 'POST', {}, signup.session)).status, 204);
+  assert.equal((await request('/users/me', 'GET', undefined, signup.session)).status, 401);
 
   const otherEmail = 'case-b@example.test';
   assert.equal((await request('/auth/register/code', 'POST', { email: otherEmail })).status, 202);
@@ -122,10 +131,10 @@ test('supported app security flows on a disposable local MongoDB replica set', {
   assert.equal((await request('/auth/password-reset/code', 'POST', { email })).status, 202);
   const updatedPassword = 'Different synthetic password 456';
   assert.equal((await request('/auth/password-reset', 'POST', { email, password: updatedPassword, code: codes.get(email) })).status, 204);
-  assert.equal((await request('/users/me', 'GET', undefined, prior.json.token)).status, 401);
+  assert.equal((await request('/users/me', 'GET', undefined, prior.session)).status, 401);
   assert.equal((await request('/users/me', 'GET', undefined, legacy)).status, 401);
   const loggedIn = await request('/auth/login', 'POST', { email, password: updatedPassword });
-  const token = loggedIn.json.token;
+  const token = loggedIn.session;
   assert.equal(loggedIn.status, 200);
 
   const item = { product_name: 'Test cereal', brand: 'Test brand', category: 'Test breakfast', serving_size: '100g',
@@ -153,7 +162,7 @@ test('supported app security flows on a disposable local MongoDB replica set', {
   assert.equal(manual.status, 201);
   const intake = await request('/daily-intake?date=' + date, 'GET', undefined, token);
   assert.equal(intake.json[0].total_calories, 200);
-  assert.deepEqual((await request('/consumption', 'GET', undefined, other.json.token)).json, []);
+  assert.deepEqual((await request('/consumption', 'GET', undefined, other.session)).json, []);
 
   assert.deepEqual((await request('/auth/guest', 'POST', { user_id: signup.json.user.user_id })).json, { needsName: true });
   const guest = await request('/auth/guest', 'POST', { name: 'Nutrition Tester', motionPreference: 'reduced' });
@@ -162,7 +171,7 @@ test('supported app security flows on a disposable local MongoDB replica set', {
   assert.equal(secondGuest.status, 201);
   assert.equal(guest.headers.get('cache-control'), 'no-store');
   assert.notEqual(guest.json.user.user_id, secondGuest.json.user.user_id);
-  const guestToken = guest.json.token;
+  const guestToken = guest.session;
   assert.equal(guest.json.user.isGuest, true);
   assert.equal(guest.json.user.email, undefined);
   assert.deepEqual((await request('/users/me', 'GET', undefined, guestToken)).json, guest.json.user);
@@ -183,22 +192,23 @@ test('supported app security flows on a disposable local MongoDB replica set', {
   assert.equal((await request('/consumption/' + manual.json.record_id, 'DELETE', undefined, guestToken)).status, 404);
   assert.equal((await request('/consumption', 'POST', { product_id: product.json.product_id, quantity: '1', date, time: '12:00' }, guestToken)).status, 201);
   assert.equal((await request('/consumption', 'GET', undefined, guestToken)).json.length, 1);
-  assert.deepEqual((await request('/consumption', 'GET', undefined, secondGuest.json.token)).json, []);
-  assert.equal((await request('/auth/logout', 'POST', {}, secondGuest.json.token)).status, 204);
-  assert.equal((await request('/users/me', 'GET', undefined, secondGuest.json.token)).status, 401);
+  assert.deepEqual((await request('/consumption', 'GET', undefined, secondGuest.session)).json, []);
+  assert.equal((await request('/auth/logout', 'POST', {}, secondGuest.session)).status, 204);
+  assert.equal((await request('/users/me', 'GET', undefined, secondGuest.session)).status, 401);
   const secondCookie = secondGuest.headers.get('set-cookie').split(';')[0];
   const googleGuest = await request('/auth/guest', 'POST', {}, undefined, { Cookie: secondCookie });
-  const google = await request('/auth/google/start', 'POST', { upgrade: true }, googleGuest.json.token, { Origin: origin });
+  const google = await request('/auth/google/start', 'POST', { upgrade: true }, googleGuest.session, { Origin: origin });
   assert.equal(google.status, 200);
   const googleState = new URL(google.json.url).searchParams.get('state');
   assert.equal((await request('/auth/google/callback?state=' + googleState + '&code=google-guest')).status, 303);
-  const googleClaim = await request('/auth/google/claim', 'POST', { claim: google.json.claim }, googleGuest.json.token);
+  const googleClaim = await request('/auth/google/claim', 'POST', { claim: google.json.claim }, googleGuest.session);
   assert.equal(googleClaim.status, 200);
   assert.equal(googleClaim.json.user.user_id, secondGuest.json.user.user_id);
   assert.equal(googleClaim.json.user.displayName, 'Separate Device');
   assert.equal(googleClaim.json.user.isGuest, undefined);
   const social = await request('/auth/password-reset/code', 'POST', { email: googleClaim.json.user.email });
-  assert.equal(social.json.code, 'GOOGLE_SIGN_IN');
+  assert.equal(social.status, 202);
+  assert.deepEqual(social.json, missing.json);
   assert.equal(codes.has(googleClaim.json.user.email), false);
 
   async function stage(token, kind = 'scans', bytes = photo, type = 'image/webp') {
@@ -223,7 +233,7 @@ test('supported app security flows on a disposable local MongoDB replica set', {
   assert.equal(resumed.json.user.motionPreference, 'reduced');
   assert.equal(resumed.json.user.calorieGoal, 2100);
   assert.equal(resumed.json.user.age, 24);
-  const resumedToken = resumed.json.token;
+  const resumedToken = resumed.session;
   assert.equal((await request('/consumption', 'GET', undefined, resumedToken)).json.length, 2);
   assert.equal((await request('/meal-photos/' + guestPhoto.json.id + '?url=1', 'GET', undefined, resumedToken)).status, 200);
   assert.equal((await request('/auth/register/code', 'POST', { email: otherEmail })).status, 202);
@@ -240,7 +250,7 @@ test('supported app security flows on a disposable local MongoDB replica set', {
   assert.deepEqual((await request('/auth/guest', 'POST', {}, undefined, { Cookie: deviceCookie })).json, { needsName: true });
   const convertedLogin = await request('/auth/login', 'POST', { email: convertedEmail, password });
   assert.equal(convertedLogin.status, 200);
-  const convertedToken = convertedLogin.json.token;
+  const convertedToken = convertedLogin.session;
   assert.equal((await request('/health-profiles', 'GET', undefined, convertedToken)).json.height, 176);
   assert.equal((await request('/daily-intake?date=' + date, 'GET', undefined, convertedToken)).json[0].total_calories, 150);
   assert.equal((await request('/saved-foods', 'GET', undefined, convertedToken)).json.length, 1);
@@ -250,7 +260,7 @@ test('supported app security flows on a disposable local MongoDB replica set', {
   const uploaded = await upload(token);
   assert.equal(uploaded.status, 201);
   assert.match(uploaded.json.id, /^[0-9a-f-]{36}$/);
-  assert.equal((await request('/meal-photos/' + uploaded.json.id + '?url=1', 'GET', undefined, other.json.token)).status, 404);
+  assert.equal((await request('/meal-photos/' + uploaded.json.id + '?url=1', 'GET', undefined, other.session)).status, 404);
   assert.equal((await request('/meal-photos/' + uploaded.json.id + '?url=1', 'GET', undefined, convertedToken)).status, 404);
   assert.equal((await request('/meal-photos/' + uploaded.json.id + '?url=1', 'GET', undefined, token)).status, 200);
   assert.equal((await upload(token)).json.id, uploaded.json.id);
@@ -297,7 +307,7 @@ test('supported app security flows on a disposable local MongoDB replica set', {
   assert.equal(summary.total, 2);
   assert.equal(summary.streak, 1);
   assert.deepEqual(summary.photos.map(p => p.photo_id), [uploaded.json.id]);
-  const otherMeals = (await request(summaryPath, 'GET', undefined, other.json.token)).json;
+  const otherMeals = (await request(summaryPath, 'GET', undefined, other.session)).json;
   assert.equal(otherMeals.total, 0);
   assert.deepEqual(otherMeals.photos, []);
   const [saved] = (await request('/saved-foods', 'GET', undefined, token)).json;
@@ -305,8 +315,8 @@ test('supported app security flows on a disposable local MongoDB replica set', {
   assert.equal((await request('/saved-foods/' + saved._id, 'GET', undefined, token)).status, 200);
 
   const payload = await stage(token, 'labels');
-  assert.equal((await request('/meal-photos', 'POST', payload, other.json.token)).status, 400);
-  assert.equal((await request('/meal-scan', 'POST', payload, other.json.token)).status, 400);
+  assert.equal((await request('/meal-photos', 'POST', payload, other.session)).status, 400);
+  assert.equal((await request('/meal-scan', 'POST', payload, other.session)).status, 400);
   assert.equal((await request('/users/me', 'PUT', { avatar: payload.key }, token)).status, 400);
   const activeScan = request('/meal-scan', 'POST', payload, token);
   try {
@@ -328,7 +338,7 @@ test('supported app security flows on a disposable local MongoDB replica set', {
   assert.equal(accountSummary.json.savedFoods.count, 1);
   assert.equal(accountSummary.json.photos.count, 1);
   assert.equal(accountSummary.json.health.count, 1);
-  const otherSummary = (await request('/users/me/deletion-summary', 'GET', undefined, other.json.token)).json;
+  const otherSummary = (await request('/users/me/deletion-summary', 'GET', undefined, other.session)).json;
   for (const item of ['meals', 'savedFoods', 'photos', 'nutrition', 'health', 'alerts']) {
     assert.deepEqual(otherSummary[item], { count: 0, latest: null });
   }
@@ -344,14 +354,14 @@ test('supported app security flows on a disposable local MongoDB replica set', {
   const firstAvatar = (await User.findOne(account)).avatarKey;
   assert.deepEqual(objects.get(firstAvatar).bytes, jpeg);
   const staged = await stage(token, 'avatars', jpeg, 'image/jpeg');
-  assert.equal((await request('/users/me', 'PUT', { avatar: staged.key }, other.json.token)).status, 400);
+  assert.equal((await request('/users/me', 'PUT', { avatar: staged.key }, other.session)).status, 400);
   const updated = await request('/users/me', 'PUT', { avatar: staged.key }, token);
   assert.equal(updated.status, 200);
   assert.equal(objects.has(firstAvatar), false);
   const avatarLink = await request('/users/me/avatar', 'GET', undefined, token);
   assert.equal(avatarLink.json.key, updated.json.avatar);
   assert.equal(new URL(avatarLink.json.url).pathname, '/' + updated.json.avatar);
-  assert.equal((await request('/users/me/avatar', 'GET', undefined, other.json.token)).status, 404);
+  assert.equal((await request('/users/me/avatar', 'GET', undefined, other.session)).status, 404);
   assert.equal((await User.findOne(account)).avatar, null);
   assert.equal((await request('/users/me', 'PUT', { avatar: null }, token)).status, 200);
   assert.equal(objects.has(updated.json.avatar), false);
@@ -380,7 +390,7 @@ test('supported app security flows on a disposable local MongoDB replica set', {
   assert.equal((await request('/users/me', 'DELETE', { confirmation: 'DELETE', password: updatedPassword, reason: 'scan-accuracy' }, token)).status, 204);
   assert.equal((await request('/users/me', 'GET', undefined, token)).status, 401);
   assert.equal((await request('/users/me/deletion-summary', 'GET', undefined, token)).status, 401);
-  assert.equal((await request('/users/me', 'GET', undefined, other.json.token)).status, 200);
+  assert.equal((await request('/users/me', 'GET', undefined, other.session)).status, 200);
   assert.equal(objects.has(stored.objectKey), false);
   for (const name of ['HealthProfile', 'MealPhoto', 'ConsumptionRecord', 'DailyIntake', 'SavedFood', 'Alert']) {
     assert.equal(await mongoose.model(name).countDocuments({ user_id: signup.json.user.user_id }), 0);

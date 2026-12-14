@@ -1,5 +1,6 @@
 const mongoose = require('mongoose');
 
+const { text } = require('../input');
 const nutrients = ['calories', 'protein', 'carbs', 'fat', 'fiber', 'sugar', 'sodium'];
 const numericFields = Object.fromEntries(nutrients.map(key => [key, { type: Number, required: true, min: 0 }]));
 const mealItemSchema = new mongoose.Schema({
@@ -10,7 +11,7 @@ const mealItemSchema = new mongoose.Schema({
 }, { _id: false });
 
 function validMealItem(item) {
-  return item && typeof item.name === 'string' && item.name.trim().length > 0 && item.name.length <= 100
+  return item && text(item.name, 100)
     && Number.isFinite(item.grams) && item.grams >= 1 && item.grams <= 5000
     && nutrients.every(key => Number.isFinite(item[key]) && item[key] >= 0 && item[key] <= 50000)
     && (item.saturatedFat == null || (Number.isFinite(item.saturatedFat) && item.saturatedFat >= 0 && item.saturatedFat <= 50000));

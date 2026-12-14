@@ -39,7 +39,7 @@ Use [Cloudflare's presigned URL guide](https://developers.cloudflare.com/r2/api/
 
 - The existing camera and picker convert images to a JPEG under 2.2 MB. The profile editor crops its preview to 192 × 192. A preview stays on-device until the user requests analysis or saves the avatar.
 - Authenticated `POST /api/meal-photos/presign` accepts `{kind, size, type}`. Kinds are `scans`, `labels` and `avatars`. NutriScan has one scan picker and no separate label screen. Label photos selected there use the same scan flow. A dedicated label client can use `labels` with the same API.
-- The browser sends the blob to the five-minute PUT URL using the returned headers. The browser supplies Content-Length. The signature binds the type, length, object and If-None-Match. The API token never goes to R2.
+- The browser sends the blob to the five-minute PUT URL using the returned headers. The browser supplies Content-Length. The signature binds the type, length, object and If-None-Match. Session cookies stay on the app origin. The content security policy allows HTTPS connections and images on R2 S3 endpoints. For a fixed deployment you can narrow the two R2 rules in `vercel.json` to the exact bucket hostname.
 - `POST /api/meal-scan` accepts `{key}`, checks the owner and file content, then sends the image to the configured AI provider in memory. The AI provider never receives bucket credentials or a signed URL.
 - `POST /api/meal-photos` accepts the same key on save. The server validates the image, checks the digest, and uses an ETag-conditional R2 copy to a new private key. MongoDB stores the key and metadata. The existing photo ID still links meals and Food Library entries. `PUT /api/users/me` accepts a staged avatar key in `avatar`, a built-in avatar name, or null.
 - `GET /api/meal-photos/:id?url=1` returns a five-minute GET URL or the legacy image bytes. The original binary endpoint redirects for R2 images. `GET /api/users/me/avatar` signs the current account's saved avatar. The app obtains links on demand and never persists them.
@@ -91,7 +91,7 @@ On the configured test deployment, upload a meal, confirm one PUT, save to the F
 | `server/security.test.js` | Cover guest access, isolation, migration, replacement, deduplication and rollback. |
 | `client/src/utils/privatePhotos.test.js` | Cover direct PUT, avatar choices and both retrieval paths. |
 | `scripts/check-profile.cjs` | Exercise avatar upload and retrieval with a simulated private origin. |
-| `scripts/build-vercel.js` | Run signer and analysis tests on preview builds. |
+| `vercel.json` | Permit R2 HTTPS requests and avatar images in the content security policy. |
 | `client/public/privacy.html` | Explain private storage, temporary links and retention. |
 | `README.md` | Update setup and architecture. |
 | `docs/development.md` | Update deployment and troubleshooting. |

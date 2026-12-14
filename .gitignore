@@ -17,3 +17,10 @@ android/local.properties
 # Local security audit artifacts (do not publish)
 AUDIT.md
 output/security-audit/
+
+*.pem
+*.p12
+*.pfx
+*.key
+*.jwk
+service-account*.json

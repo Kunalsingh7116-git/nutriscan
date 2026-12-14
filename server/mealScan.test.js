@@ -41,8 +41,8 @@ test('meal scan response recovery and failure handling', async t => {
   };
   async function scan(queue, authorized = true) {
     responses = [...queue]; calls = 0;
-    const response = await nativeFetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json',
-      ...(authorized ? { Authorization: 'Bearer ' + jwt.sign({ userId: 'test' }, process.env.JWT_SECRET, { expiresIn: '15m' }) } : {}) },
+    const response = await nativeFetch(url, { method: 'POST', headers: { 'X-NutriScan': '1', 'Content-Type': 'application/json',
+      ...(authorized ? { Cookie: 'ns_session=' + jwt.sign({ userId: 'test' }, process.env.JWT_SECRET, { expiresIn: '15m' }) } : {}) },
     body: JSON.stringify({ key }) });
     return { status: response.status, body: await response.json() };
   }

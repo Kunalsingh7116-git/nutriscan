@@ -4,7 +4,7 @@ export async function uploadPhoto(blob, kind, signal) {
   const { data } = await api.post('/meal-photos/presign', {
     kind, size: blob.size, type: blob.type,
   }, { signal });
-  // Use the browser directly. The API client would forward our Bearer token to R2.
+  // Keep app cookies and the API-only X-NutriScan header off R2 requests.
   const response = await fetch(data.url, {
     method: 'PUT', body: blob, headers: data.headers, credentials: 'omit',
     redirect: 'error', referrerPolicy: 'no-referrer', signal,

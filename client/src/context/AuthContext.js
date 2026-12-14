@@ -1,16 +1,14 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import axios from 'axios';
 import { preloadRoute } from '../utils/routeLoaders';
-import { readAuthToken, writeAuthToken } from '../utils/authToken';
+import { clearLegacySession } from '../utils/authToken';
 
 const AuthContext = createContext();
 export const useAuth = () => useContext(AuthContext);
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
-  const [token, setToken] = useState(readAuthToken);
   const [loading, setLoading] = useState(true);
-  const verifiedToken = useRef(null);
   const workspaceCache = useRef(new Map());
   const [authError, setAuthError] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -21,39 +19,51 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     const controller = new AbortController();
     setAuthError(false);
-    if (token && verifiedToken.current === token) {
-      setLoading(false);
-      return () => controller.abort();
-    }
-    if (token) {
-      setLoading(true);
-      axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
-      axios.get('/api/users/me', { timeout: 15000, signal: controller.signal })
-        .then(r => { if (!controller.signal.aborted) { setUser(r.data); setLoading(false); } })
-        .catch(error => {
-          if (controller.signal.aborted) return;
-          if (error.response?.status === 401) {
-            writeAuthToken(null);
-            delete axios.defaults.headers.common['Authorization'];
-            setToken(null);
-            setUser(null);
-            setLoading(false);
-          } else {
-            setAuthError(true);
-          }
-        });
-    } else {
-      setLoading(false);
-    }
+    clearLegacySession();
+    setLoading(true);
+    axios.get('/api/users/me', { timeout: 15000, signal: controller.signal })
+      .then(r => {
+        if (controller.signal.aborted) return;
+        setUser(r.data);
+        setLoading(false);
+      })
+      .catch(error => {
+        if (controller.signal.aborted) return;
+        if (error.response?.status === 401) {
+          setUser(null);
+          setLoading(false);
+        } else {
+          setAuthError(true);
+        }
+      });
     return () => controller.abort();
-  }, [token, attempt]);
+  }, [attempt]);
 
-  const login = (tok, userData) => {
+  // A new cookie in another tab changes the account behind all API calls.
+  useEffect(() => {
+    const refresh = event => {
+      if (event.key === 'ns_session_change' || event.persisted) {
+        workspaceCache.current.clear();
+        setUser(null);
+        setLoading(true);
+        retryAuth();
+      }
+    };
+    window.addEventListener('storage', refresh);
+    window.addEventListener('pageshow', refresh);
+    return () => {
+      window.removeEventListener('storage', refresh);
+      window.removeEventListener('pageshow', refresh);
+    };
+  }, [retryAuth]);
+
+  const announceChange = () => {
+    try { localStorage.setItem('ns_session_change', String(Date.now())); } catch { /* Optional cross-tab sync. */ }
+  };
+
+  const login = userData => {
     workspaceCache.current.clear();
-    verifiedToken.current = tok;
-    writeAuthToken(tok);
-    axios.defaults.headers.common['Authorization'] = `Bearer ${tok}`;
-    setToken(tok);
+    announceChange();
     setUser(userData);
     setLoading(false);
     setAuthError(false);
@@ -62,22 +72,19 @@ export function AuthProvider({ children }) {
   };
 
   const logout = async ({ revoke = true } = {}) => {
-    const active = readAuthToken();
-    const request = revoke && active ? axios.post('/api/auth/logout', null, {
-      headers: { Authorization: `Bearer ${active}` }, timeout: 5000,
-    }).then(() => true, error => error.response?.status === 401) : Promise.resolve(true);
+    const ended = !revoke || await axios.post('/api/auth/logout', null, {
+      headers: { 'X-NutriScan': '1' }, timeout: 5000,
+    }).then(() => true, error => error.response?.status === 401);
+    if (!ended) return false;
     workspaceCache.current.clear();
-    verifiedToken.current = null;
-    writeAuthToken(null);
-    delete axios.defaults.headers.common['Authorization'];
-    setToken(null);
+    announceChange();
     setUser(null);
     setWelcoming(false);
-    return request;
+    return ended;
   };
 
   return (
-    <AuthContext.Provider value={{ user, token, login, logout, loading, authError, retryAuth, setUser, welcoming, finishWelcome, workspaceCache }}>
+    <AuthContext.Provider value={{ user, login, logout, loading, authError, retryAuth, setUser, welcoming, finishWelcome, workspaceCache }}>
       {children}
     </AuthContext.Provider>
   );

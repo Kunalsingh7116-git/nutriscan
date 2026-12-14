@@ -12,7 +12,7 @@ const router = express.Router();
 const uploadLimit = limit('photo.upload', { ip: 120, account: 30, seconds: 86400 });
 const signingLimit = limit('photo.sign', { ip: 240, account: 60, seconds: 86400 });
 const storageLimit = 300;
-const json = express.json({ limit: '2kb' });
+const json = [express.json({ limit: '2kb', inflate: false }), require('../httpSecurity').validateBody];
 
 function failure(res, error) {
   if (error.status === 401) return res.sendStatus(401);

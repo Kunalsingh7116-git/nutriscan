@@ -17,11 +17,11 @@ beforeEach(() => {
   localStorage.setItem('ns_token', 'existing-session');
 });
 
-test('a timed-out session request preserves credentials and can be retried', async () => {
+test('a timed-out session request removes legacy credentials and can be retried', async () => {
   axios.get.mockRejectedValueOnce({ code: 'ECONNABORTED' }).mockResolvedValueOnce({ data: { id: 'user' } });
   render(<AuthProvider><Session /></AuthProvider>);
   expect(await screen.findByText('Retry needed')).toBeVisible();
-  expect(localStorage.getItem('ns_token')).toBe('existing-session');
+  expect(localStorage.getItem('ns_token')).toBeNull();
   expect(axios.get.mock.calls[0][1]).toEqual(expect.objectContaining({ timeout: 15000, signal: expect.any(AbortSignal) }));
   fireEvent.click(screen.getByText('Retry'));
   expect(await screen.findByText('Signed in')).toBeVisible();

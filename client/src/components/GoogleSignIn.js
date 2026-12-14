@@ -49,7 +49,7 @@ export default function GoogleSignIn({ disabled, onAuthenticated, onPendingChang
         sessionStorage.removeItem(storageKey);
         if (onAuthenticated) onAuthenticated(data);
         else {
-          login(data.token, data.user);
+          login(data.user);
           navigate('/dashboard', { replace: true });
         }
       } catch (err) {
@@ -75,7 +75,7 @@ export default function GoogleSignIn({ disabled, onAuthenticated, onPendingChang
         const { data } = await api.post('/auth/google/native/finish', { nonce, idToken: token }, { signal: controller.signal });
         if (onAuthenticated) onAuthenticated(data);
         else {
-          login(data.token, data.user);
+          login(data.user);
           navigate('/dashboard', { replace: true });
         }
       } catch (err) {

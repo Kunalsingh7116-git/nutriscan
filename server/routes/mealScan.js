@@ -44,7 +44,7 @@ async function requestGemini(photo, instructions, task, timeout) {
 }
 
 const scanLimit = limit('scan', { ip: 150, account: 20, seconds: 86400 });
-router.post('/', auth, scanLimit, express.json({ limit: '2kb' }), async (req, res) => {
+router.post('/', auth, scanLimit, express.json({ limit: '2kb', inflate: false }), require('../httpSecurity').validateBody, async (req, res) => {
   const { key } = req.body || {};
   const owner = req.user.userId;
   const kind = r2.mealKind(key, owner, true);

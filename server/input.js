@@ -1,5 +1,9 @@
 function text(value, max) {
-  return typeof value === 'string' && Boolean(value.trim()) && value.length <= max;
+  return typeof value === 'string' && Boolean(value.trim()) && value.length <= max && !/[\u0000-\u001f\u007f<>]/.test(value);
+}
+
+function phone(value) {
+  return text(value, 32) && /^\+?[\d ()-]+$/.test(value) && /^\d{7,15}$/.test(value.replace(/\D/g, ''));
 }
 
 function email(value) {
@@ -39,4 +43,4 @@ function resourceId(value) {
   return null;
 }
 
-module.exports = { text, email, date, page, pageResponse, resourceId };
+module.exports = { text, phone, email, date, page, pageResponse, resourceId };
