@@ -37,6 +37,13 @@ module.exports = async function checkSetup(page, origin) {
   await page.waitForSelector('.setup-panel');
   await check('preferences');
   assert.equal(await page.locator('.health-choice .choice-art svg').count(), 8);
+  await page.getByText('Any food allergies or intolerances?', { exact: true }).waitFor();
+  await tap('Dairy / Lactose');
+  await tap('Peanuts');
+  await tap('Peanuts');
+  await tap('Other');
+  await page.getByLabel('Other allergy').fill('Mustard');
+  await tap('Add');
   await tap(/Thyroid/);
   await tap(/Just Staying Fit/);
   assert.equal(await page.getByRole('button', { name: /Thyroid/ }).getAttribute('aria-pressed'), 'false');
@@ -45,7 +52,40 @@ module.exports = async function checkSetup(page, origin) {
   await check('measurements');
   await tap('Continue');
   await page.getByRole('alert').waitFor();
-  for (const label of ['Set 25 yr','Set 170 cm','Set 65 kg','Set 65 kg','Increase Target weight']) {
+  assert.equal(await page.locator('.measurement [role="slider"]').count(), 4);
+  assert.equal(await page.locator('.setup-panel input[type=range]').count(), 0);
+  const weight = page.getByRole('slider', { name: 'Weight', exact: true });
+  const target = page.getByRole('slider', { name: 'Target weight', exact: true });
+  await weight.scrollIntoViewIfNeeded();
+  const bounds = await weight.boundingBox();
+  const x = bounds.x + bounds.width / 2;
+  const y = bounds.y + bounds.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x - 39, y, { steps: 5 });
+  await page.waitForTimeout(150);
+  await page.mouse.up();
+  await page.waitForTimeout(500);
+  assert.equal(await weight.getAttribute('aria-valuenow'), '66.5');
+  await tap('Decrease Weight');
+  await tap('Decrease Weight');
+  await tap('Decrease Weight');
+  await target.scrollIntoViewIfNeeded();
+  const box = await target.boundingBox();
+  const touch = await page.context().newCDPSession(page);
+  const point = dx => ({ x: box.x + box.width / 2 + dx, y: box.y + box.height / 2 });
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point(0)] });
+  for (const dx of [-12, -28, -52]) {
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [point(dx)] });
+  }
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await touch.detach();
+  await page.waitForTimeout(650);
+  assert.ok(Number(await target.getAttribute('aria-valuenow')) >= 62);
+  await tap('Clear Target weight');
+  await page.getByRole('button', { name: 'Set 60 kg' }).waitFor();
+  console.log('PASS mouse drag, half-kilo buttons, touch flick and clearing a target');
+  for (const label of ['Set 25 yr','Set 170 cm','Set 60 kg','Increase Target weight']) {
     await page.getByRole('button', { name: label, exact: true }).first().tap();
   }
   await tap('Continue');
@@ -61,12 +101,17 @@ module.exports = async function checkSetup(page, origin) {
   assert.deepEqual(saved.profile.wellness_goals, ['Muscle Gain']);
   assert.deepEqual(saved.profile.medical_conditions, []);
   assert.equal(saved.profile.diet_preference, 'Jain');
-  assert.equal(saved.profile.target_weight, 65.5);
+  assert.deepEqual(saved.profile.allergies, ['Dairy / Lactose', 'Mustard']);
+  assert.equal(saved.profile.weight, 65);
+  assert.equal(saved.profile.target_weight, 60.5);
   assert.equal(saved.calories, 2310);
   assert.equal(saved.age, 25);
   await page.getByRole('link', { name: 'Edit health profile' }).tap();
   await page.waitForSelector('.setup-panel');
   assert.equal(await page.getByRole('button', { name: /Muscle Gain/ }).getAttribute('aria-pressed'), 'true');
+  for (const name of ['Dairy / Lactose', 'Mustard']) {
+    assert.equal(await page.getByRole('button', { name, exact: true }).getAttribute('aria-pressed'), 'true');
+  }
   await page.setViewportSize({ width: 320, height: 760 });
   await check('small setup');
   await page.goto(origin + '/dashboard');

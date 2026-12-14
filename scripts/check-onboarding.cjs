@@ -36,7 +36,14 @@ module.exports = async function checkOnboarding(page, origin) {
   }
   await page.route('**/api/**', respond);
   const tap = name => page.getByRole('button', { name, exact: true }).tap();
+  async function singleSkip(step) {
+    await page.getByText('Step ' + step + ' of 4', { exact: true }).waitFor();
+    assert.equal(await page.getByRole('button', { name: /^Skip/i }).count(), 1);
+    assert.equal(await page.locator('.workspace-header .setup-skip').count(), 1);
+    assert.equal(await page.locator('.setup-actions button').count(), step === 1 ? 1 : 2);
+  }
   async function firstStep() {
+    await singleSkip(1);
     await page.getByText('What matters to you?', { exact: true }).waitFor();
     assert.equal(new URL(page.url()).pathname, '/profile/health');
     assert.equal(await page.locator('.health-choice').count(), 8);
@@ -61,9 +68,14 @@ module.exports = async function checkOnboarding(page, origin) {
   await page.fill('#guest-name', 'Sam');
   await page.locator('.auth-submit').tap();
   await firstStep();
+  await tap('Continue');
+  await singleSkip(2);
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
+  await tap('Back');
+  await singleSkip(1);
   await tap('Skip');
   await page.getByText('Please retry').waitFor();
-  await tap('Skip for now');
+  await tap('Skip');
   await overview();
   await page.getByText('You can customize your health goals anytime in Profile!').waitFor();
   assert.equal(await page.evaluate(() => localStorage.getItem('ns_health_done_guest')), '1');
@@ -84,14 +96,24 @@ module.exports = async function checkOnboarding(page, origin) {
   await firstStep();
   await tap('Muscle Gain');
   await tap('Continue');
-  await tap('Skip this step');
-  await tap('Skip this step');
+  await singleSkip(2);
+  const age = page.getByRole('slider', { name: 'Age', exact: true });
+  await age.press('Home');
+  assert.equal(await age.getAttribute('aria-valuenow'), '1');
+  await age.press('End');
+  assert.equal(await age.getAttribute('aria-valuenow'), '130');
+  await age.press('ArrowLeft');
+  assert.equal(await age.getAttribute('aria-valuenow'), '129');
+  await tap('Continue');
+  await singleSkip(3);
+  await tap('Continue');
+  await singleSkip(4);
   await tap('Save health profile');
   await overview();
   assert.deepEqual(saved.profile.wellness_goals, ['Muscle Gain']);
   assert.equal(saved.profile.height, undefined);
   assert.equal(saved.profile.lifestyle_type, undefined);
-  assert.equal(saved.age, undefined);
+  assert.equal(saved.age, 129);
   await page.goto(origin + '/');
   await overview();
   console.log('PASS Google callback, partial plan and restored session');

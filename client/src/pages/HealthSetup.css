@@ -2,12 +2,7 @@
 .health-onboarding .workspace-actions .setup-skip {
   cursor: pointer; min-height: 42px; padding: 9px 20px; font: 750 14px var(--heading);
 }
-.setup-skip-step {
-  display: block; margin: 5px auto 0; min-height: 44px; padding: 8px 14px; cursor: pointer;
-  background: transparent; border: 0; border-radius: 22px; color: #12654f; font: 700 14px var(--heading);
-}
-.setup-skip-step:hover { background: #eff9f5; }
-.setup-skip:disabled, .setup-skip-step:disabled { cursor: wait; opacity: .65; }
+.setup-skip:disabled { cursor: wait; opacity: .65; }
 .app-layout .page.setup-page { max-width: 650px; }
 .setup-page .setup-panel { padding: clamp(15px,4vw,26px); position: relative; border-radius: 28px; }
 .setup-panel fieldset { padding: 0; border: 0; min-width: 0; margin: 0; }
@@ -39,29 +34,8 @@
 .activity-matrix { grid-template-columns: repeat(3,minmax(0,1fr)); margin-bottom: 23px; }
 .activity-matrix .health-choice { flex-direction: column; gap: 6px; padding: 14px 5px; text-align: center; }
 .health-choice small { display: block; font: 500 12px/1.2 var(--body, sans-serif); color: #546765; margin-top: 5px; }
-.allergy-details { margin-top: 6px; font-size: 14px; }
-.allergy-details summary { cursor: pointer; padding-block: 10px; font-weight: 700; }
-.allergy-details form, .allergy-pills { display: flex; gap: 7px; margin: 8px 0 12px; min-width: 0; }
-.allergy-details input { min-width: 0; }
-.allergy-pills { flex-wrap: wrap; }
-.allergy-pills button { cursor: pointer; padding: 9px 12px; background: #eff5fa; color: #24453d; border-radius: 99px; border: 0; font-size: 13px; font-weight: 650; overflow-wrap: anywhere; }
-.allergy-pills [aria-pressed=true] { color: white; background: #156d56; }
-.health-ruler { margin-top: 14px; border-radius: 18px; padding: 8px 13px; background:#f0f8fc; }
-.health-ruler:nth-of-type(even) { background: #edf9f2; }
-.ruler-label, .ruler-track, .ruler-label span, .setup-actions { display:flex; align-items:center; gap: 8px; justify-content:space-between; }
-.ruler-label { font-size: 14px; min-height: 28px; }
-.ruler-label span { color: #11614b; font: 800 18px var(--heading); font-variant-numeric:tabular-nums; gap: 4px; }
-.ruler-label small { font-size: 12px; }
-.health-ruler button { background: none; display: grid; place-items:center; color:#11614b; border:none; cursor:pointer; padding: 4px; }
-.health-ruler .ruler-suggestion { font-size: 13px; font-weight: 750; text-decoration: underline; text-underline-offset: 3px; }
-.ruler-track button { border-radius: 50%; background: white; width: 36px; height: 36px; flex: none; box-shadow: 0 2px 7px #12573d14; }
-.ruler-track input {
-  min-width: 0; width:100%; height: 44px; border-radius: 10px; cursor:pointer; accent-color: #137861; appearance: none;
-  background: linear-gradient(to right,#27b596 var(--position),#c9dfe2 var(--position)) center/100% 5px no-repeat,
-    repeating-linear-gradient(90deg,#94babd 0 1px, transparent 1px 10px) center/100% 15px no-repeat;
-}
-.ruler-track input::-webkit-slider-thumb { appearance:none; width: 25px; height: 25px; border: 4px solid white; border-radius:50%; background:#139f80; box-shadow:0 2px 8px #16796f52; }
-.ruler-track input::-moz-range-thumb { width: 18px; height: 18px; border: 4px solid white; border-radius:50%; background:#139f80; box-shadow:0 2px 8px #16796f52; }
+.setup-actions { display: flex; align-items: center; gap: 8px; justify-content: space-between; }
+.setup-actions .btn-primary { background: #1b4d3e; border-color: #1b4d3e; }
 .health-summary { padding: 15px; background: linear-gradient(125deg,#def6ff,#deffec); border-radius: 21px; text-align: center; }
 .health-summary h2 { font-size: 16px; position:relative; }
 .health-summary > strong { display:block; font: 800 36px/1.4 var(--heading); letter-spacing:-.04em; margin: 6px auto; }
@@ -92,7 +66,6 @@
 @media(max-width:360px) {
   .setup-page .tab-pills button { font-size: 12px; }
   .setup-page .health-choice { padding-inline: 5px; }
-  .health-ruler { padding-inline: 9px; }
   .setup-page .health-choice { font-size:11.5px; }
   .setup-actions .btn { padding-inline:10px; }
 }
