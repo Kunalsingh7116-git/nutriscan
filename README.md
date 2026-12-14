@@ -1,135 +1,537 @@
 <div align="center">
 
-<a href="https://nutriscan-six-theta.vercel.app"><img src="./screenshots/nutriscan.svg" alt="NutriScan." width="100%"></a>
+<img src="./client/public/leaf.svg" width="80" alt="NutriScan logo">
 
-<h3><em>Snap meals in a second. Your meals, your nutrition.</em> 🥑🍓🔥🍜</h3>
+# NutriScan
 
-[![Live Website](https://img.shields.io/badge/Live_Website-Open-1B4D3E?style=for-the-badge&labelColor=6EC1F6)][web]
-[![Download Android APK from Google Drive](https://img.shields.io/badge/Android-Download_APK-1B4D3E?style=for-the-badge&logo=android&logoColor=1B4D3E&labelColor=6EC1F6)][INSERT_ANDROID_APK_GOOGLE_DRIVE_LINK]
-[![iOS build availability and Home Screen setup](https://img.shields.io/badge/iOS-Web_App-1B4D3E?style=for-the-badge&logo=apple&logoColor=1B4D3E&labelColor=6EC1F6)][INSERT_IOS_BUILD_GOOGLE_DRIVE_LINK]
+### Snap a meal. Understand your nutrition. Build better habits.
 
-![React 18](https://img.shields.io/badge/React_18-1B4D3E?style=flat-square&logo=react&logoColor=white) ![JavaScript](https://img.shields.io/badge/JavaScript-6EC1F6?style=flat-square&logo=javascript&logoColor=1B4D3E) ![CSS](https://img.shields.io/badge/CSS-1B4D3E?style=flat-square&logo=css&logoColor=white) ![Motion](https://img.shields.io/badge/Motion-6EC1F6?style=flat-square) ![React Bits](https://img.shields.io/badge/React_Bits-1B4D3E?style=flat-square) ![PWA](https://img.shields.io/badge/PWA-6EC1F6?style=flat-square&logo=pwa&logoColor=1B4D3E) ![Android WebView](https://img.shields.io/badge/Android_WebView-1B4D3E?style=flat-square&logo=android&logoColor=white)
+Turn a single food photo into estimated calories, protein, carbs and fats, and track your daily progress in one place.
+
+[![Live Demo](https://img.shields.io/badge/Live_Demo-Try_Now-168363?style=for-the-badge&logo=vercel&logoColor=white)](https://nutriscan-six-theta.vercel.app/)
+[![Android](https://img.shields.io/badge/Android-Download_APK-168363?style=for-the-badge&logo=android&logoColor=white)](https://drive.google.com/file/d/13xwcfWZrq6rTIV_z3KvcvCPLviKbS0kw/view?usp=sharing)
+
+![React](https://img.shields.io/badge/React_18-20232A?style=flat-square&logo=react&logoColor=61DAFB)
+![JavaScript](https://img.shields.io/badge/JavaScript-F7DF1E?style=flat-square&logo=javascript&logoColor=black)
+![Node.js](https://img.shields.io/badge/Node.js-339933?style=flat-square&logo=nodedotjs&logoColor=white)
+![Express](https://img.shields.io/badge/Express-000000?style=flat-square&logo=express&logoColor=white)
+![MongoDB](https://img.shields.io/badge/MongoDB-47A248?style=flat-square&logo=mongodb&logoColor=white)
+![Gemini](https://img.shields.io/badge/Gemini-4285F4?style=flat-square&logo=googlegemini&logoColor=white)
+![OpenAI](https://img.shields.io/badge/OpenAI-412991?style=flat-square&logo=openai&logoColor=white)
+![Vercel](https://img.shields.io/badge/Vercel-000000?style=flat-square&logo=vercel&logoColor=white)
+
+![Stars](https://img.shields.io/github/stars/Kunalsingh7116-git/nutriscan?style=flat-square&color=168363)
+![Last Commit](https://img.shields.io/github/last-commit/Kunalsingh7116-git/nutriscan?style=flat-square&color=168363)
+![License](https://img.shields.io/badge/License-Unspecified-lightgrey?style=flat-square)
+
+<br>
+
+<a href="https://nutriscan-six-theta.vercel.app/">
+  <img src="./screenshots/web-overview.png" width="100%" alt="NutriScan dashboard showing daily nutrition, water intake, meal highlights and weekly calorie trends">
+</a>
+
+<br>
+<br>
+
+**[Explore Features](#features) · [View Screenshots](#screenshots) · [System Architecture](#architecture) · [Run Locally](#run-locally)**
 
 </div>
 
-## 🍃 Try NutriScan
+---
 
-| Platform | Access | First step |
+## 🥗 Why NutriScan?
+
+Tracking nutrition gets complicated when your lunch includes dal, rice, roti, sabzi and dessert.
+
+Searching for every ingredient, estimating portions and entering nutritional values manually makes a simple habit difficult to maintain.
+
+**NutriScan makes it easier.** Start with a photo, then adjust the estimate to match what you ate.
+
+<div align="center">
+
+<img src="./client/public/nutriscan-meal.webp" width="70%" alt="Chicken and quinoa bowl with avocado, greens and chickpeas">
+
+*Try this chicken and quinoa bowl in the example scan. Change a portion and watch the totals update.*
+
+</div>
+
+<br>
+
+| 📸 Capture | 🧠 Review | 📊 Track |
+| :---: | :---: | :---: |
+| Take a photo or upload one from your gallery. | Review estimated nutrition and adjust portions. | Save your meal and see your daily progress. |
+
+> [!TIP]
+> **Want to try it without creating an account?**
+>
+> [Open NutriScan](https://nutriscan-six-theta.vercel.app/) → **Continue as Guest** → **Food Log** → **Log Food** → **Try an example scan**.
+
+---
+
+<a id="screenshots"></a>
+
+## 📱 A Look Inside
+
+### From your first scan to your daily goals
+
+<table>
+  <tr>
+    <th width="33%">01 · Scan your meal</th>
+    <th width="33%">02 · Track your nutrition</th>
+    <th width="33%">03 · Revisit your meals</th>
+  </tr>
+  <tr>
+    <td align="center" valign="top">
+      <a href="./screenshots/mobile-scan.png">
+        <img src="./screenshots/mobile-scan.png" width="100%" alt="AI meal analysis with editable portions and estimated nutrition">
+      </a>
+    </td>
+    <td align="center" valign="top">
+      <a href="./screenshots/mobile-overview.png">
+        <img src="./screenshots/mobile-overview.png" width="100%" alt="Daily calorie progress ring, protein, carbs, fats and hydration">
+      </a>
+    </td>
+    <td align="center" valign="top">
+      <a href="./screenshots/mobile-foodlog.png">
+        <img src="./screenshots/mobile-foodlog.png" width="100%" alt="Food log calendar showing previous meals and logged days">
+      </a>
+    </td>
+  </tr>
+  <tr>
+    <td align="center">Check estimated calories and adjust portions before saving.</td>
+    <td align="center">See how today's meals contribute to your nutrition goals.</td>
+    <td align="center">Find previous meals and spot gaps in your routine.</td>
+  </tr>
+</table>
+
+### Small habits, more consistency
+
+<table>
+  <tr>
+    <th width="50%">🔔 Smart Alerts</th>
+    <th width="50%">🥑 Personal Profile</th>
+  </tr>
+  <tr>
+    <td align="center" valign="top">
+      <a href="./screenshots/mobile-alerts.png">
+        <img src="./screenshots/mobile-alerts.png" width="75%" alt="NutriScan meal reminders and notification history">
+      </a>
+    </td>
+    <td align="center" valign="top">
+      <a href="./screenshots/mobile-profile.png">
+        <img src="./screenshots/mobile-profile.png" width="75%" alt="Personal profile with a food avatar, streak and meal memories">
+      </a>
+    </td>
+  </tr>
+  <tr>
+    <td align="center">Get timely reminders when it's easy to forget a meal.</td>
+    <td align="center">Personalize your experience and revisit your progress.</td>
+  </tr>
+</table>
+
+### 💻 The same experience on desktop
+
+<div align="center">
+
+<a href="./screenshots/web-foodlog.png">
+  <img src="./screenshots/web-foodlog.png" width="100%" alt="Desktop food log displaying meal filters, dates and individual nutrition breakdowns">
+</a>
+
+*Browse your meal history, filter by meal type and review individual nutrition breakdowns.*
+
+<sub>App screenshots use sample data. Click any screenshot to view it at full resolution.</sub>
+
+</div>
+
+---
+
+<a id="features"></a>
+
+## ✨ Key Features
+
+- **📸 AI-powered meal scanning** — Photograph your food to estimate calories and nutrients.
+- **⚖️ Editable portions** — Adjust serving sizes and remove incorrectly identified items before saving.
+- **📊 Nutrition dashboard** — Monitor calories, protein, carbs, fats and seven-day calorie trends.
+- **💧 Water tracking** — Log your water intake with an interactive liquid animation.
+- **🍛 Food library** — Quickly log familiar Indian dishes and reuse your saved foods.
+- **📅 Food calendar** — Explore previous meals by date and meal category.
+- **🔔 Smart reminders** — Receive optional notifications for breakfast, lunch, snacks and dinner.
+- **🔥 Daily streaks** — Keep track of your logging consistency.
+- **👤 Guest access** — Explore the app without registering.
+- **🔐 Account sync** — Sign in with Google or email to access your data across devices.
+- **📱 Cross-platform access** — Use NutriScan through a browser, Android app or installable web app.
+
+> [!NOTE]
+> Nutrition values are AI-generated estimates. Ingredients, cooking methods and portion sizes can affect accuracy.
+
+---
+
+## 🌍 Available Platforms
+
+| Platform | Availability | Get Started |
+| :--- | :---: | :--- |
+| 🌐 Web | Available | [Launch NutriScan](https://nutriscan-six-theta.vercel.app/) |
+| 🤖 Android | Available | [Download APK](https://drive.google.com/file/d/13xwcfWZrq6rTIV_z3KvcvCPLviKbS0kw/view?usp=sharing) |
+| 🍎 iPhone | Web App | [Open in Safari](https://nutriscan-six-theta.vercel.app/) → Share → Add to Home Screen |
+
+---
+
+<a id="architecture"></a>
+
+## ⚙️ Under the Hood
+
+NutriScan is a full-stack JavaScript application that combines AI image analysis, persistent meal storage, interactive data visualization and scheduled notifications.
+
+### Tech Stack
+
+| Layer | Technologies | Responsibility |
 | :--- | :--- | :--- |
-| 🌐 **Web** | [![Open the live web app](https://img.shields.io/badge/Open_NutriScan-1B4D3E?style=flat-square)][web] | Choose **Continue as Guest** to try the scanner. |
-| 🤖 **Android** | [![Download Android APK v1.3](https://img.shields.io/badge/Google_Drive-APK_v1.3-6EC1F6?style=flat-square&logo=googledrive&logoColor=white&labelColor=1B4D3E)][INSERT_ANDROID_APK_GOOGLE_DRIVE_LINK] | Download the [Android APK][INSERT_ANDROID_APK_GOOGLE_DRIVE_LINK] or [view it in Drive](https://drive.google.com/file/d/13xwcfWZrq6rTIV_z3KvcvCPLviKbS0kw/view?usp=sharing). |
-| 🍎 **iOS** | [![iOS build pending](https://img.shields.io/badge/IPA-Pending-6EC1F6?style=flat-square&logo=apple&logoColor=white&labelColor=1B4D3E)][INSERT_IOS_BUILD_GOOGLE_DRIVE_LINK] | Open the [web app][web] in Safari and choose **Share → Add to Home Screen**. |
+| **Frontend** | React 18, JavaScript, CSS | Responsive user interface |
+| **Animations** | Motion, [React Bits](./client/public/react-bits-license.txt) | Interactive controls and transitions |
+| **Visualization** | Recharts | Nutrition trends and progress |
+| **Backend** | Node.js, Express.js | REST APIs and application logic |
+| **Database** | MongoDB, Mongoose | Users, meals and nutrition history |
+| **AI Integration** | Google Gemini, OpenAI Vision | Food recognition and nutrition estimation |
+| **Authentication** | JWT, bcrypt, Google OAuth | Account access and authentication |
+| **Notifications** | Web Push, Vercel Queues | Scheduled meal reminders |
+| **Email** | Resend | Account verification and recovery |
+| **Mobile** | Java, Android WebView, PWA | Mobile access and camera integration |
+| **Deployment** | Vercel | Frontend hosting and API deployment |
 
-<a id="ios-build"></a>
+### System Architecture
 
-**On iPhone**, turn on **Open as Web App** if offered, then tap **Add**. The [Home Screen app](https://support.apple.com/en-in/guide/iphone/iph42ab2f3a7/27/ios/27) is available now. There’s no public IPA or TestFlight link yet.
+```mermaid
+flowchart TD
+    A["Web Browser / PWA"] --> C["React Frontend"]
+    B["Android WebView"] --> C
+    C -->|"REST API"| D["Node.js + Express"]
+    D --> E["Authentication"]
+    D --> F["Meal Analysis"]
+    D --> G["Nutrition & Meal Logs"]
+    D --> H["Reminder Scheduling"]
+    E --> I["JWT / Google OAuth"]
+    F --> J["Gemini / OpenAI Vision"]
+    G --> K[("MongoDB")]
+    H --> L["Vercel Queues"]
+    L --> M["Web Push Notifications"]
+    M --> A
+```
 
-<details>
-<summary>📦 Maintainers · Update the Google Drive downloads</summary>
+### How a meal scan works
 
-1. Upload the release APK and the signed iOS build to Google Drive. For each public release, set [General access](https://support.google.com/drive/answer/7166529) to **Anyone with the link** and choose **Viewer**.
-2. Copy the file ID from `drive.google.com/file/d/FILE_ID/view`. Use `https://drive.google.com/uc?export=download&id=FILE_ID` for a direct download.
-3. Edit the two reference definitions at the bottom of this file. Paste the Android URL after `[INSERT_ANDROID_APK_GOOGLE_DRIVE_LINK]` and the iOS URL after `[INSERT_IOS_BUILD_GOOGLE_DRIVE_LINK]`. The Android reference currently points to v1.3. The iOS reference points to the web app instructions until a build is ready.
-4. Update the version, Drive preview link and badge labels. For an IPA, explain who can install the signed build. For TestFlight, use the invite URL instead. Check both links in a signed-out browser.
+```mermaid
+sequenceDiagram
+    actor User
+    participant UI as React Client
+    participant API as Express API
+    participant AI as Vision Model
+    participant DB as MongoDB
 
-</details>
+    User->>UI: Capture or upload meal photo
+    UI->>API: Submit image
+    API->>API: Validate image
+    API->>AI: Request nutrition analysis
+    AI-->>API: Return food and nutrient estimates
+    API-->>UI: Return structured results
+    UI-->>User: Display nutrition estimates
+    User->>UI: Review and adjust portions
+    UI->>API: Confirm and save meal
+    API->>DB: Store meal
+    DB-->>API: Confirm save
+    API-->>UI: Return saved meal
+    UI-->>User: Refresh daily progress
+```
 
-## 🥑 What you can do
+### Engineering Highlights
 
-| Feature | How it works |
-| :--- | :--- |
-| 📸 **One-tap AI meal scanner** | Snap a thali, a street snack or a drink. Check the estimated calories, protein, carbs, fat, fiber, sugar and sodium. Adjust portions before saving. |
-| 💧 **Liquid water tracker** | Tap **+250 ml** to raise the water level. Tilt or shake a supported phone to see the waves move. Taps and pointer movement add ripples too. |
-| 🔔 **Smart meal reminders** | Opt in to Web Push for breakfast, lunch, evening snacks and dinner. Expect a nudge like *“Chai ke saath kuch chatpata? ☕”* and browse past alerts by date. |
-| 📅 **Food Log & Food Library** | Swipe through weeks and months, spot logged days by their green dots and filter by meal. Try **High Protein** or **Low Carb**, quick-add Indian dishes and reuse your own saved foods. |
-| 🍓 **Profiles & meal memories** | Start as a guest or sign in to sync across devices. Crop, rotate and zoom a photo, or pick one of six animated food avatars. Tap goal stickers and revisit your meal photos. |
-| ✨ **Motion & design** | Sky-blue clouds and glossy stickers frame the dashboard. React Bits–style Tech Text counters and spring-loaded controls target 60 fps on mobile and desktop, with reduced motion available. |
+| Challenge | Implementation | User Benefit |
+| :--- | :--- | :--- |
+| Uncertain AI estimates | Editable food items and serving sizes | Users can correct estimates before saving. |
+| Repetitive meal logging | Reusable food entries and meal history | Familiar meals take fewer steps to log. |
+| Protecting AI credentials | Server-side vision API integration | Provider keys stay outside the browser. |
+| Scheduled reminders | Vercel Queues and Web Push | Meal reminders can arrive when the app is closed on supported browsers. |
+| Cross-platform development | Shared React interface with an Android WebView | A consistent experience across devices. |
+| Understanding nutrition history | Daily summaries and seven-day charts | Users can identify patterns over time. |
 
-> **Try it without a photo.** In **Food Log**, open **Log Food → Try an example scan**. Change the portions and watch the totals update. The example leaves your log untouched.
-
-## 📱 Mobile app screenshots
-
-<table>
-  <tr>
-    <th width="25%">Overview &amp; water</th>
-    <th width="25%">AI scan review</th>
-    <th width="25%">Food Log &amp; calendar</th>
-    <th width="25%"><a href="./screenshots/mobile-alerts.png">Alerts</a> &amp; profile</th>
-  </tr>
-  <tr>
-    <td valign="top"><a href="./screenshots/mobile-overview.png"><img src="./screenshots/mobile-overview.png" width="100%" alt="Daily calorie ring and liquid water tracker at 1,250 ml"></a></td>
-    <td valign="top"><a href="./screenshots/mobile-scan.png"><img src="./screenshots/mobile-scan.png" width="100%" alt="Example chicken and quinoa bowl with editable portions and macro estimates"></a></td>
-    <td valign="top"><a href="./screenshots/mobile-foodlog.png"><img src="./screenshots/mobile-foodlog.png" width="100%" alt="December calendar with meal dots above the Food Log"></a></td>
-    <td valign="top"><a href="./screenshots/mobile-profile.png"><img src="./screenshots/mobile-profile.png" width="100%" alt="Avocado avatar, seven-day streak and meal memories"></a></td>
-  </tr>
-</table>
-
-[🔔 View the Alerts screen](./screenshots/mobile-alerts.png) · [Browse earlier Android captures](./docs/screenshots/README.md)
-
-## 💻 Desktop website screenshots
-
-<table>
-  <tr>
-    <th width="50%">Overview dashboard &amp; 7-day trend</th>
-    <th width="50%">Food Log &amp; meal breakdown</th>
-  </tr>
-  <tr>
-    <td valign="top"><a href="./screenshots/web-overview.png"><img src="./screenshots/web-overview.png" width="100%" alt="Desktop overview with calorie ring, meal highlights and a seven-day calorie trend"></a></td>
-    <td valign="top"><a href="./screenshots/web-foodlog.png"><img src="./screenshots/web-foodlog.png" width="100%" alt="Desktop Food Log with a date strip, meal filters and individual meal cards"></a></td>
-  </tr>
-</table>
-
-<sub>Captured with sample data. Select any image to see it at full size. To refresh the gallery, drop replacement PNGs into <a href="./screenshots/">/screenshots</a> using the existing filenames.</sub>
+---
 
 <a id="run-locally"></a>
 
-## 🌱 Run locally
+## 🚀 Quick Start
 
-Use **Node.js 22**, npm and a reachable MongoDB database. A replica set supports all account operations.
+<details>
+<summary><strong>Run NutriScan locally</strong></summary>
 
-```sh
+### Prerequisites
+
+- [Node.js 22](https://nodejs.org/) and npm
+- [Git](https://git-scm.com/)
+- [MongoDB](https://www.mongodb.com/) or MongoDB Atlas
+- A Gemini or OpenAI API key for real photo analysis
+
+Use a MongoDB replica set to support all account operations.
+
+### 1. Clone the repository
+
+```bash
 git clone https://github.com/Kunalsingh7116-git/nutriscan.git
 cd nutriscan
-npm install
-npm install --prefix client
+```
+
+### 2. Install dependencies
+
+```bash
+npm run install-all
+```
+
+### 3. Configure environment variables
+
+Copy the example configuration into the project root.
+
+```bash
 cp .env.example .env
 ```
 
-In the root `.env` copied from [`.env.example`](./.env.example), set `MONGODB_URI` and a private `JWT_SECRET`. Generate the secret with `node -e "console.log(require('node:crypto').randomBytes(48).toString('hex'))"`. Keep `PORT=5000` and `NODE_ENV=development`.
+For Windows PowerShell, use this command instead.
 
-Add `GEMINI_API_KEY` or `OPENAI_API_KEY` for real photo scans. The example works without a vision key. Keep secrets server-side and leave `.env` out of Git.
+```powershell
+Copy-Item .env.example .env
+```
 
-```sh
+Generate a secure JWT secret.
+
+```bash
+node -e "console.log(require('node:crypto').randomBytes(48).toString('hex'))"
+```
+
+Update `.env` with your own values.
+
+```env
+# Database
+MONGODB_URI=your_mongodb_connection_string
+
+# Authentication
+JWT_SECRET=your_generated_secret
+
+# Server
+PORT=5000
+NODE_ENV=development
+
+# AI meal analysis
+GEMINI_API_KEY=
+OPENAI_API_KEY=
+
+# Optional Google authentication
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
+GOOGLE_REDIRECT_URI=
+
+# Optional email delivery
+RESEND_API_KEY=
+ACCOUNT_EMAIL_FROM=
+```
+
+| Variable | Required | Purpose |
+| :--- | :---: | :--- |
+| `MONGODB_URI` | Yes | Database connection |
+| `JWT_SECRET` | Yes | Authentication token signing |
+| `PORT` | Default 5000 | Backend server port |
+| `NODE_ENV` | Development | Runtime environment |
+| `GEMINI_API_KEY` | For scans¹ | Gemini image analysis |
+| `OPENAI_API_KEY` | For scans¹ | OpenAI image analysis |
+| `GEMINI_VISION_MODEL` | Optional | Gemini model selection |
+| `OPENAI_VISION_MODEL` | Optional | OpenAI model selection |
+| `GOOGLE_CLIENT_ID` | Optional | Google authentication |
+| `GOOGLE_CLIENT_SECRET` | Optional | Google OAuth credentials |
+| `GOOGLE_REDIRECT_URI` | Optional | OAuth callback |
+| `RESEND_API_KEY` | Optional | Account emails |
+| `ACCOUNT_EMAIL_FROM` | Optional | Verified sender address |
+
+¹ Configure at least one vision provider for real scans. Gemini takes priority when both keys are configured. The example scan works without either key.
+
+> [!IMPORTANT]
+> Keep `.env` private. Never commit API keys, database credentials or signing secrets.
+
+### 4. Start the application
+
+```bash
 npm run dev
 ```
 
-Open [localhost:3000](http://localhost:3000). The React app forwards API requests to port 5000.
+| Service | Local URL |
+| :--- | :--- |
+| Frontend | http://localhost:3000 |
+| Backend | http://localhost:5000 |
 
-<details>
-<summary>🛠️ Stack and build notes</summary>
+### 5. Run tests
 
-[React 18, JavaScript, CSS and Motion for React](./client/package.json) power the interface. Motion is the current Framer Motion package. The app includes [React Bits credits](./client/public/react-bits-license.txt), a [web app manifest](./client/public/manifest.webmanifest) and a [Java WebView shell](./android/). The [backend](./package.json) uses Node.js, Express and MongoDB.
+```bash
+npm --prefix client test -- --watchAll=false --runInBand
+```
 
-**Outside the current stack** · This build uses JavaScript, plain CSS and a Java WebView in place of the following tools.
+### 6. Create a production build
 
-![TypeScript](https://img.shields.io/badge/TypeScript-6EC1F6?style=flat-square&logo=typescript&logoColor=1B4D3E) ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-6EC1F6?style=flat-square&logo=tailwindcss&logoColor=1B4D3E) ![Capacitor](https://img.shields.io/badge/Capacitor-6EC1F6?style=flat-square&logo=capacitor&logoColor=1B4D3E)
+```bash
+npm run build
+```
 
 </details>
 
-[Developer guide](./docs/development.md) · [Build for Android](./docs/development.md#build-for-android) · [Email & account setup](./docs/account-flows.md) · [Deploy on Vercel](./docs/development.md#deploy-on-vercel)
+<details>
+<summary><strong>Explore the project structure</strong></summary>
+
+```text
+nutriscan/
+├── android/                  # Android WebView application
+├── api/                      # Vercel serverless entry points
+│   ├── handler.js
+│   └── meal-reminders.js
+├── client/                   # React frontend
+│   ├── public/               # Static assets and PWA manifest
+│   ├── src/
+│   │   ├── assets/           # Images and visual resources
+│   │   ├── components/       # Reusable UI components
+│   │   └── pages/            # Application screens
+│   └── package.json
+├── server/                   # Express backend
+│   ├── app.js                # Express application
+│   ├── database.js           # MongoDB connection
+│   ├── security.js           # Security utilities
+│   └── index.js              # Server entry point
+├── screenshots/              # README screenshots and images
+├── scripts/                  # Build and maintenance scripts
+├── docs/                     # Developer documentation
+├── .env.example              # Environment configuration template
+├── package.json              # Dependencies and scripts
+├── vercel.json               # Deployment configuration
+└── README.md
+```
+
+</details>
+
+<details>
+<summary><strong>Available development commands</strong></summary>
+
+| Command | Description |
+| :--- | :--- |
+| `npm run install-all` | Install frontend and backend dependencies |
+| `npm run dev` | Start both development servers |
+| `npm run client` | Start the React frontend |
+| `npm run server` | Start the Express backend |
+| `npm run build` | Generate the production frontend |
+| `npm run build:vercel` | Build for Vercel deployment |
+| `npm start` | Start the Express server |
+
+</details>
+
+### 📚 Developer Documentation
+
+- [Development Guide](./docs/development.md)
+- [Android Build Instructions](./docs/development.md#build-for-android)
+- [Authentication and Account Flows](./docs/account-flows.md)
+- [Vercel Deployment](./docs/development.md#deploy-on-vercel)
+- [Environment Configuration](./.env.example)
+- [Android Screenshot Gallery](./docs/screenshots/README.md)
+
+---
+
+## 🗺️ Roadmap
+
+### Available Today
+
+- [x] AI-powered food recognition
+- [x] Editable nutrition estimates
+- [x] Daily calorie and nutrient tracking
+- [x] Interactive hydration tracker
+- [x] Meal history and food library
+- [x] Smart meal reminders
+- [x] Guest access and Google authentication
+- [x] Android application
+- [x] Installable web application
+
+### Future Ideas
+
+- [ ] Android home screen widget for instant meal scanning
+- [ ] Barcode scanning for packaged foods
+- [ ] Weekly and monthly nutrition reports
+- [ ] Personalized meal suggestions
+- [ ] Nutrition history export to CSV and PDF
+- [ ] Offline meal logging with automatic synchronization
+- [ ] Health Connect integration
+- [ ] Native iOS application
+
+Have an idea? [Suggest a feature](https://github.com/Kunalsingh7116-git/nutriscan/issues/new).
+
+---
+
+## 🤝 Contributing
+
+Contributions, bug reports and new ideas are welcome.
+
+### 1. Fork the repository
+
+Create your own fork using GitHub's **Fork** button and clone it locally.
+
+### 2. Create a feature branch
+
+```bash
+git switch -c feature/your-feature-name
+```
+
+### 3. Test your changes
+
+```bash
+npm --prefix client test -- --watchAll=false --runInBand
+npm run build
+```
+
+### 4. Commit and push
+
+```bash
+git add -p
+git commit -m "feat: add your feature description"
+git push -u origin feature/your-feature-name
+```
+
+### 5. Open a pull request
+
+Include a short description of your changes, testing details and screenshots for any visual updates.
+
+[Report a Bug](https://github.com/Kunalsingh7116-git/nutriscan/issues/new) · [Request a Feature](https://github.com/Kunalsingh7116-git/nutriscan/issues/new) · [View Pull Requests](https://github.com/Kunalsingh7116-git/nutriscan/pulls)
+
+---
+
+## 📄 License
+
+A project-wide license has not yet been specified. Third-party libraries and assets remain subject to their respective licenses.
 
 ---
 
 <div align="center">
 
-<img src="./client/public/leaf.svg" width="36" alt="">
+<img src="./client/public/leaf.svg" width="55" alt="NutriScan logo">
 
-**NutriScan.** · Built by [Kunal Singh](https://github.com/Kunalsingh7116-git)
+## Meet the Developer
 
-[Open NutriScan][web] · [Report an issue](https://github.com/Kunalsingh7116-git/nutriscan/issues)
+### Kunal Singh
+
+B.Tech in Instrumentation & Control Engineering  
+Netaji Subhas University of Technology, Delhi
+
+**Backend Development · Artificial Intelligence · Full-Stack Engineering**
+
+[![GitHub](https://img.shields.io/badge/GitHub-181717?style=for-the-badge&logo=github&logoColor=white)](https://github.com/Kunalsingh7116-git)
+[![LinkedIn](https://img.shields.io/badge/LinkedIn-0A66C2?style=for-the-badge&logo=linkedin&logoColor=white)](https://www.linkedin.com/in/kunal-singh-524360314/)
+[![Portfolio](https://img.shields.io/badge/Project_Portfolio-168363?style=for-the-badge&logo=github&logoColor=white)](https://github.com/Kunalsingh7116-git?tab=repositories)
+
+<br>
+
+---
+
+### Make every meal count. 🥑
+
+If you find NutriScan useful, consider giving the repository a ⭐
+
+**[Launch NutriScan](https://nutriscan-six-theta.vercel.app/) · [Back to Top](#nutriscan)**
 
 </div>
-
-[web]: https://nutriscan-six-theta.vercel.app
-[INSERT_ANDROID_APK_GOOGLE_DRIVE_LINK]: https://drive.google.com/uc?export=download&id=13xwcfWZrq6rTIV_z3KvcvCPLviKbS0kw
-[INSERT_IOS_BUILD_GOOGLE_DRIVE_LINK]: #ios-build
