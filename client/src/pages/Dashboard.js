@@ -1,7 +1,8 @@
+import Calendar from '../components/Calendar';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { motion, useMotionValue, useSpring, useTransform } from 'motion/react';
-import { Beef, CalendarDays, Camera, ChevronLeft, ChevronRight, CircleCheck, Droplet, Flame, Minus, Plus, Utensils, Wheat, Nut } from 'lucide-react';
+import { Beef, Camera, ChevronLeft, ChevronRight, CircleCheck, Droplet, Flame, Minus, Plus, Utensils, Wheat, Nut } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { dateKey, mealTime } from '../utils/mealDate';
 import api from '../utils/api';
@@ -191,10 +192,10 @@ export default function Dashboard() {
         <div className="fuel-day">
           <motion.button type="button" disabled={saving} onClick={() => moveDate(-1)} aria-label="Previous day"
             whileTap={reduced ? undefined : { scale: .8, x: -2 }} transition={spring}><ChevronLeft size={17} /></motion.button>
-          <motion.button className="fuel-today" key={date} disabled={saving || date === today}
-            aria-label={date === today ? 'Today' : 'Return to today'}
-            onClick={() => { setDate(null); setSplash(0); setWaterError(''); setError(false); }} initial={reduced ? false : { y: 3, opacity: .65 }}
-            animate={{ y: 0, opacity: 1 }} transition={spring}><CalendarDays size={15} />{dateLabel}</motion.button>
+          <Calendar className="fuel-today" value={date} disabled={saving} label={'Choose nutrition date, ' + dateLabel}
+            onChange={key => { setDate(key === today ? null : key); setSplash(0); setWaterError(''); setError(false); }}>
+            {dateLabel}
+          </Calendar>
           <motion.button type="button" onClick={() => moveDate(1)} disabled={date >= today || saving} aria-label="Next day"
             whileTap={reduced ? undefined : { scale: .8, x: 2 }} transition={spring}><ChevronRight size={17} /></motion.button>
         </div>

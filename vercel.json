@@ -11,6 +11,10 @@
     }
   ],
   "functions": {
+    "api/meal-reminders.js": {
+      "maxDuration": 60,
+      "experimentalTriggers": [{ "type": "queue/v2beta", "topic": "nutriscan-meals" }]
+    },
     "api/handler.js": {
       "maxDuration": 90
     }

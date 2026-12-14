@@ -127,6 +127,80 @@ test('food log, hydration and reminder endpoints use the authenticated workspace
     assert.deepEqual(await trending.json(), [{ product: 'p1', count: 4 }]);
   });
 
+  await t.test('calendar queries only the selected month for this account', async child => {
+    child.mock.method(Consumption, 'distinct', async (field, filter) => {
+      assert.equal(field, 'date');
+      assert.deepEqual(filter, { user_id, date: { $gte: '2026-12-01', $lte: '2026-12-31' } });
+      return ['2026-12-14'];
+    });
+    assert.equal((await api('GET', '/consumption/days?month=2026-13')).status, 400);
+    assert.deepEqual(await (await api('GET', '/consumption/days?month=2026-12')).json(), ['2026-12-14']);
+  });
+
+  await t.test('device opt-in validates the subscription, enqueues local time and cancels by owner', async child => {
+    const push = require('./reminders');
+    const Device = require('./models/PushDevice');
+    const { createECDH } = require('node:crypto');
+    const endpoint = 'https://fcm.googleapis.com/fcm/send/test';
+    const keys = { p256dh: createECDH('prime256v1').generateKeys('base64url'), auth: randomBytes(16).toString('base64url') };
+    const body = { endpoint, keys, time: '13:00', zone: 'Asia/Kolkata' };
+    assert.equal((await fetch(base + '/push/key')).status, 401);
+    for (const invalid of [{ time: '25:00' }, { zone: 'wrong' }, { keys: {} }, { endpoint: 'https://example.org/push' }]) {
+      assert.equal((await api('PUT', '/push', { ...body, ...invalid })).status, 400);
+    }
+    const send = child.mock.method(push.queue, 'send', async () => ({ messageId: 'ok' }));
+    child.mock.method(User, 'updateOne', async () => ({}));
+    const save = child.mock.method(Device, 'updateOne', async () => ({}));
+    const result = await api('PUT', '/push', body);
+    assert.equal(result.status, 200);
+    const [filter, change] = save.mock.calls[0].arguments;
+    assert.equal(filter.user_id, user_id);
+    const [topic, payload, options] = send.mock.calls[0].arguments;
+    assert.equal(topic, 'nutriscan-meals');
+    assert.deepEqual(payload, { due: change.$set.due, ticket: change.$set.ticket });
+    assert.ok(options.delaySeconds > 0 && options.delaySeconds < options.retentionSeconds);
+    assert.equal(new Date(payload.due).toISOString().slice(11, 16), '07:30');
+    const remove = child.mock.method(Device, 'deleteOne', async () => ({}));
+    assert.equal((await api('DELETE', '/push', { endpoint })).status, 204);
+    assert.deepEqual(remove.mock.calls[0].arguments[0], filter);
+    child.mock.method(Device, 'findOne', () => query(null));
+    await push.deliver(payload);
+    assert.equal(send.mock.callCount(), 1);
+  });
+
+  await t.test('scheduled delivery signs a Web Push request and queues the next local day', async child => {
+    const push = require('./reminders');
+    const Device = require('./models/PushDevice');
+    const mongoose = require('mongoose');
+    const webpush = require('web-push');
+    const { createECDH } = require('node:crypto');
+    const due = Date.now() - 1000;
+    const device = { user_id, ticket: randomUUID(), due, zone: 'Asia/Kolkata', time: '13:00', sessionVersion: 0,
+      endpoint: 'https://fcm.googleapis.com/fcm/send/test',
+      keys: { p256dh: createECDH('prime256v1').generateKeys('base64url'), auth: randomBytes(16).toString('base64url') } };
+    const job = { ticket: device.ticket, due };
+    child.mock.method(Device, 'findOne', filter => query(filter.due === device.due ? device : null));
+    child.mock.method(Device, 'exists', async () => true);
+    child.mock.method(Device, 'updateOne', async (_, update) => Object.assign(device, update.$set));
+    child.mock.method(mongoose.model('PushCredentials'), 'findById', () => query(webpush.generateVAPIDKeys()));
+    const send = child.mock.method(push.queue, 'send', async () => ({}));
+    const notify = child.mock.method(webpush, 'sendNotification', async (sub, body, options) => {
+      const request = webpush.generateRequestDetails(sub, body, options);
+      assert.match(request.headers.Authorization, /^vapid /);
+      assert.equal(request.headers['Content-Encoding'], 'aes128gcm');
+      assert.ok(JSON.parse(body).message);
+    });
+    const record = child.mock.method(Alert, 'updateOne', async () => ({}));
+    await push.deliver(job);
+    await push.deliver(job);
+    assert.equal(record.mock.callCount(), 1);
+    assert.equal(notify.mock.callCount(), 1);
+    assert.equal(send.mock.callCount(), 1);
+    assert.equal(send.mock.calls[0].arguments[1].due, device.due);
+    assert.equal(new Date(push.nextDue('09:00', 'America/New_York', Date.parse('2026-03-07T15:00Z'))).toISOString(),
+      '2026-03-08T13:00:00.000Z');
+  });
+
   await t.test('reminders require opt-in and use one daily upsert key', async () => {
     assert.equal((await api('PUT', '/users/me', { mealReminder: '25:30' })).status, 400);
     assert.equal((await api('POST', '/alerts/reminder', { offset: -1000 })).status, 400);
@@ -148,7 +222,9 @@ test('food log, hydration and reminder endpoints use the authenticated workspace
     });
     for (const created of [true, false]) {
       const response = await api('POST', '/alerts/reminder', { offset: 0 });
-      assert.deepEqual(await response.json(), { created });
+      const payload = await response.json();
+      assert.equal(payload.created, created);
+      assert.ok(payload.message);
     }
   });
 });

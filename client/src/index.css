@@ -276,3 +276,12 @@ select.form-input { cursor: pointer; }
 @media (prefers-reduced-motion: reduce) {
   .spinner { animation: none; }
 }
+
+.meal-toast {
+  position: fixed; z-index: 150; top: max(12px, env(safe-area-inset-top)); left: 50%; translate: -50% 0;
+  width: min(420px, 94vw); border-radius: 22px; background: linear-gradient(115deg,#bfebff,white);
+  box-shadow: 0 10px 36px #16425a30; display: flex; align-items: center; gap: 12px;
+  padding: 14px 18px; border: 2px solid white; color: #1b4d3e; font-size: 14px; font-weight: 700;
+  pointer-events: none;
+}
+.meal-toast svg { width: 40px; flex: none; overflow: visible; transform: rotate(-8deg); }

@@ -57,7 +57,7 @@ html[data-motion=full] .sky-tab .reel-item { transition: rotate .35s var(--motio
   .fuel-card .tab-head { gap: 4px; }
   .fuel-card .tab-head h2 { font-size: 16px; }
   .fuel-day { font-size: 12px; }
-  .fuel-day .fuel-today svg,.fuel-label svg:last-child:not(:first-child) { display: none; }
+  .fuel-label svg:last-child:not(:first-child) { display: none; }
   .fuel-tile { padding: 10px 8px; }
   .fuel-total { font-size: 11px; }
   .fuel-total strong { font-size: 17px; }
@@ -100,7 +100,7 @@ html[data-motion=full] .sky-tab .reel-item { transition: rotate .35s var(--motio
 @media(max-width: 390px) {
   .fuel-card h2 { font-size: 16px; }
   .fuel-sprout { width: 22px; }
-  .fuel-day .fuel-today svg { display: none; }
+  .fuel-day .fuel-today svg { width: 13px; }
   .fuel-card .tab-head { gap: 3px; }
   .fuel-day button { min-width: 31px; }
   .water-quick { right: -1px; }

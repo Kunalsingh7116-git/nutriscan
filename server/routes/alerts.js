@@ -1,6 +1,7 @@
 const router = require('express').Router();
 const auth = require('../middleware/auth');
 const Alert = require('../models/Alert');
+const { copy } = require('../reminders');
 const { randomUUID } = require('node:crypto');
 const User = require('../models/User');
 const { limit } = require('../security');
@@ -39,12 +40,13 @@ router.post('/reminder', auth, limit('meal.reminder', { account: 10, seconds: 60
   try {
     const user = await User.findOne({ user_id, deletingAt: null }).select('mealReminder').lean();
     if (!user?.mealReminder || !validDate(date) || local.slice(11, 16) < user.mealReminder) return res.sendStatus(204);
+    const message = copy(date, user.mealReminder);
     const result = await withUserWrite(user_id, session => Alert.updateOne(
       { user_id, date, alert_type: 'Meal reminder' },
-      { $setOnInsert: { alert_id: randomUUID(), createdAt: new Date(), updatedAt: new Date(), status: 'Unread', message: 'Time to check your food log. Add any meals you missed.' } },
+      { $setOnInsert: { alert_id: randomUUID(), createdAt: new Date(), updatedAt: new Date(), status: 'Unread', message } },
       { session, upsert: true, timestamps: false, setDefaultsOnInsert: true }
     ));
-    return res.json({ created: Boolean(result.upsertedCount) });
+    return res.json({ created: Boolean(result.upsertedCount), message });
   } catch (error) {
     return res.status(error.status === 401 ? 401 : 500).json({ message: 'Couldn’t refresh your reminders.' });
   }

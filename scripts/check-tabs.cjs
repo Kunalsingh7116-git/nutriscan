@@ -28,6 +28,10 @@ module.exports = async function checkTabs(page, origin) {
     alert_id: String(i), alert_type, date: today, status: 'Unread', createdAt: new Date().toISOString(),
     message: ['You logged meals on 3 consecutive days.', 'Time to check your food log.', 'Sodium reference exceeded.'][i],
   }));
+  const prior = new Date(Date.parse(today) - 86400000).toISOString().slice(0, 10);
+  for (let i = 3; i < 7; i++) {
+    alerts.push({ alert_id: String(i), alert_type: 'Balanced', date: prior, status: 'Read', message: 'A balanced meal' });
+  }
   let water = 750;
   await page.route('**/api/**', async route => {
     const request = route.request();
@@ -37,6 +41,7 @@ module.exports = async function checkTabs(page, origin) {
     const method = request.method();
     const body = request.postDataJSON();
     if (url.pathname === '/api/users/me' && method === 'PUT') return send({ user_id: 'fixture', ...body });
+    if (url.pathname === '/api/consumption/days') return send([today]);
     if (url.pathname === '/api/daily-intake/water') {
       water = body.water_ml;
       return send(body);
@@ -94,6 +99,15 @@ module.exports = async function checkTabs(page, origin) {
     await page.waitForSelector('.reel-item');
     await page.waitForSelector('.session-pages[inert]', { state: 'detached' });
     await check('overview');
+    if (width !== 390) {
+      await page.locator('.fuel-today').tap();
+      await page.locator('.ns-month button[aria-current=date] i').waitFor();
+      const rect = await page.locator('.ns-calendar').boundingBox();
+      assert.ok(rect.x >= 0 && rect.x + rect.width <= width);
+      await page.getByLabel('Previous month').tap();
+      await page.getByLabel('Next month').tap();
+      await page.locator('.ns-calendar footer button').last().tap();
+    }
     if (width === 390) {
       await page.waitForSelector('.fuel-ring canvas');
       assert.equal(await page.evaluate(() => window.permissionCount), 0);
@@ -126,6 +140,8 @@ module.exports = async function checkTabs(page, origin) {
     await navigate('/log-food');
     await page.waitForSelector('.log-summary');
     await check('log');
+    await page.locator('.pick-log-day').tap();
+    await page.locator('.ns-month button[aria-current=date]').tap();
     if (width === 390) {
       assert.equal(await page.locator('.log-summary').count(), 3);
       const frames = page.evaluate(() => new Promise(resolve => {
@@ -210,8 +226,23 @@ module.exports = async function checkTabs(page, origin) {
     await page.waitForSelector('.notification');
     await check('alerts');
     if (width === 390) {
+      assert.equal(await page.locator('.notification').count(), 5);
+      await page.locator('.more-alerts').tap();
+      assert.equal(await page.locator('.notification').count(), 7);
+      await page.locator('.alerts-calendar').tap();
+      await page.locator('.ns-month [aria-current=date]').tap();
+      assert.equal(await page.locator('.notification').count(), 3);
+      await page.locator('.filter-date').tap();
+      await page.locator('.clock-pill').tap();
+      await page.getByRole('group', { name: 'Minute' }).getByText('15', { exact: true }).tap();
+      await page.getByText('Done', { exact: true }).tap();
       await page.locator('.reminder-switch').tap();
-      await page.waitForSelector('.reminder-switch[aria-checked=true]');
+      if (await page.evaluate(() => Boolean(window.isSecureContext && navigator.serviceWorker && window.PushManager && window.Notification))) {
+        await page.locator('.reminder-panel [role=alert]').waitFor();
+        assert.equal(await page.locator('.reminder-switch').getAttribute('aria-checked'), 'false');
+      } else {
+        await page.waitForSelector('.reminder-switch[aria-checked=true]');
+      }
       await pill('Alert categories', 'Goals & Streaks');
       assert.equal(await page.locator('.notification').count(), 1);
       await page.locator('.alert-action').tap();

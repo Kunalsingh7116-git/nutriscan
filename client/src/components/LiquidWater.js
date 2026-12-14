@@ -140,6 +140,8 @@ export default function LiquidWater({ progress, rippleRef, sensors = true }) {
     }
 
     function draw(now) {
+      // React can detach the SVG one frame before passive effect cleanup.
+      if (!active || !front.current || !rear.current) return;
       const dt = Math.min(.033, (now - previousTime) / 1000 || .016);
       previousTime = now;
       // Damped springs for the water level and the lateral slosh. No React renders per frame.

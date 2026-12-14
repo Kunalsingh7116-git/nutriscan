@@ -5,6 +5,7 @@ import { AuthProvider, useAuth } from '../context/AuthContext';
 import { MotionProvider } from '../hooks/useReducedMotion';
 import SessionWelcome from './SessionWelcome';
 jest.mock('../utils/routeLoaders', () => ({ preloadRoute: jest.fn() }));
+jest.mock('../utils/api', () => ({}));
 jest.mock('axios', () => ({ defaults: { headers: { common: {} } }, get: jest.fn() }));
 const user = { name: { first: 'Demo' } };
 function TestPage() {
@@ -28,6 +29,8 @@ test('a fresh opening keeps the original welcome visible for 2.5 seconds', async
   const { container } = render(<TestApp />);
   expect(screen.getByRole('status', { name: 'Welcome to NutriScan' })).toBeVisible();
   expect(container.querySelector('.session-pages')).toHaveAttribute('inert');
+  expect(container.querySelectorAll('.logo-welcome .entry-sticker')).toHaveLength(4);
+  expect(screen.getByText('Your meals. Your nutrition.')).toBeVisible();
   await advance(2000);
   expect(screen.getByRole('status', { name: 'Welcome to NutriScan' })).toBeVisible();
   await advance(500);
