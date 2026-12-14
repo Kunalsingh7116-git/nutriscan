@@ -49,6 +49,7 @@ function capacitorPlugin() {
 function nativeEngine() {
   if (window.NutriScanReminders?.send) return 'android';
   if (capacitorPlugin()) return 'capacitor';
+  if (window.cordova?.plugins?.notification?.local?.schedule) return 'cordova';
   return null;
 }
 
@@ -78,7 +79,35 @@ async function capacitor(action) {
   return { mode: 'capacitor' };
 }
 
+async function cordovaReminder(action) {
+  const plugin = window.cordova.plugins.notification.local;
+  const call = (name, ...args) => new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('bridge')), 60000);
+    plugin[name](...args, value => { clearTimeout(timer); resolve(value); });
+  });
+  const keys = ids.map(item => item.id);
+  if (action === 'disable') {
+    await call('cancel', keys);
+    return null;
+  }
+  if (action === 'status') {
+    if (!await call('hasPermission')) return null;
+    const pending = await call('getScheduledIds');
+    return keys.every(key => pending.includes(key)) ? { mode: 'cordova' } : null;
+  }
+  if (action === 'enable') {
+    if (!await call('requestPermission')) throw denied();
+    await call('cancel', keys);
+    await call('schedule', meals.map(([hour, minute, text], i) => ({
+      ...ids[i], title: 'NutriScan', text, trigger: { every: { hour, minute } },
+    })));
+  }
+  await call('schedule', { id: 7104, title: welcome.title, text: welcome.body, foreground: true });
+  return { mode: 'cordova' };
+}
+
 async function native(mode, action) {
+  if (mode === 'cordova') return cordovaReminder(action);
   if (mode === 'capacitor') return capacitor(action);
   const state = await android(action);
   return state.enabled && state.allowed ? { mode, exact: state.exact } : null;
@@ -134,7 +163,7 @@ export async function enableReminders(id, zone) {
   // Keep this before any asynchronous work so mobile browsers retain user activation.
   const canAsk = typeof window.Notification?.requestPermission === 'function';
   if (canAsk && await window.Notification.requestPermission() !== 'granted') throw denied();
-  const reg = canAsk ? await registerReminders() : null;
+  const reg = canAsk ? await registerReminders().catch(() => null) : null;
   if (!reg?.pushManager?.subscribe) {
     localStorage.setItem(fallbackKey(id), 'on');
     if (reg?.showNotification) await display(reg, welcome).catch(() => {});
@@ -188,7 +217,7 @@ async function timerNotification(body) {
 export function startMealClock(id) {
   const key = fallbackKey(id);
   function tick() {
-    if (nativeEngine() || !localStorage.getItem(key)) return;
+    if (!localStorage.getItem(key) || nativeEngine()) return;
     const now = new Date();
     const slot = meals.find(([h, m]) => h === now.getHours() && m === now.getMinutes());
     const stamp = now.toDateString() + '-' + now.getHours();

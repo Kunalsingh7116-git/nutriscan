@@ -1,5 +1,9 @@
 .alerts-wrap { max-width: 730px; margin: auto; }
 .alerts-wrap > .tab-pills { width: fit-content; max-width: 100%; margin: 0 auto 14px; }
+@media (max-width: 480px) {
+  .alerts-wrap > .tab-pills button { flex: 1 1 auto; min-width: 0; padding-inline: 5px; white-space: normal; }
+}
+.reminder-panel > p:not([role]) { margin-top: 10px; font-size: 13px; color: #51695d; }
 .health-alerts-live { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .notification-list { display: grid; gap: 14px; list-style: none; margin-top: 16px; }
 .alert-track { position: relative; isolation: isolate; border-radius: 23px; min-width: 0; }

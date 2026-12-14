@@ -99,3 +99,24 @@ test('legacy WebView has a reversible foreground-only choice without false push 
   await waitFor(() => expect(toggle).toHaveAttribute('aria-checked', 'false'));
   expect(screen.queryByRole('alert')).toBeNull();
 });
+
+test('Cordova schedules four local meal times and cancels only its own ids', async () => {
+  const local = {
+    hasPermission: done => done(true), getScheduledIds: done => done([]),
+    requestPermission: done => done(true), cancel: jest.fn((keys, done) => done()),
+    schedule: jest.fn((notes, done) => done()),
+  };
+  window.cordova = { plugins: { notification: { local } } };
+  render(<Reminder />);
+  const toggle = screen.getByRole('switch');
+  await waitFor(() => expect(toggle).toBeEnabled());
+  fireEvent.click(toggle);
+  await screen.findByText('Test notification');
+  expect(local.schedule.mock.calls[0][0]).toHaveLength(4);
+  expect(local.schedule.mock.calls[0][0][2].trigger.every).toEqual({ hour: 17, minute: 30 });
+  expect(local.schedule.mock.calls[1][0].title).toMatch(/Active/);
+  fireEvent.click(toggle);
+  await waitFor(() => expect(toggle).toHaveAttribute('aria-checked', 'false'));
+  expect(local.cancel).toHaveBeenLastCalledWith([7100, 7101, 7102, 7103], expect.any(Function));
+  delete window.cordova;
+});

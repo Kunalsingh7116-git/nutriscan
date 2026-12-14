@@ -34,6 +34,7 @@ export default function Reminder() {
     }
     refresh();
     window.addEventListener('nutriscan:bridge-ready', refresh);
+    document.addEventListener('deviceready', refresh);
     function resume() {
       if (!updating.current && window.NutriScanReminders) refresh();
     }
@@ -41,6 +42,7 @@ export default function Reminder() {
     return () => {
       cancelled = true;
       window.removeEventListener('nutriscan:bridge-ready', refresh);
+      document.removeEventListener('deviceready', refresh);
       window.removeEventListener('focus', resume);
     };
   }, [id, zone]);
