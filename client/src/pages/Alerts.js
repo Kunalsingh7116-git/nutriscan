@@ -1,9 +1,10 @@
 import Calendar from '../components/Calendar';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'motion/react';
 import useReducedMotion from '../hooks/useReducedMotion';
 import Reminder from '../components/Reminder';
+import { meals } from '../utils/reminders';
 import { dateKey } from '../utils/mealDate';
 import { PillRow, SkyHeader, spring, Tech, useToday } from '../components/TabKit';
 import AlertFilters from '../components/AlertFilters';
@@ -13,6 +14,10 @@ import { getAll } from '../utils/paginatedApi';
 import './Alerts.css';
 
 const alertStyles = {
+  'Nutrition tip': { Icon: Leaf, tone: 'green' },
+  'Hydration tip': { Icon: Droplets, tone: 'blue' },
+  'Water goal': { Icon: Droplets, tone: 'blue' },
+  'Calorie goal': { Icon: Trophy, tone: 'green' },
   'Meal reminder': { Icon: Clock3, tone: 'blue' },
   'Logging streak': { Icon: Flame, tone: 'coral' },
   'Protein goal': { Icon: Trophy, tone: 'violet' },
@@ -32,10 +37,13 @@ function formatDate(value) {
 }
 
 const categories = ['All', 'Meal Reminders', 'Goals & Streaks', 'Tips'];
-function categoryOf(alert) {
-  if (/reminder/i.test(alert.alert_type)) return 'Meal Reminders';
-  if (/goal|streak|milestone/i.test(alert.alert_type)) return 'Goals & Streaks';
-  return 'Tips';
+const slotNames = { breakfast: 'Breakfast', lunch: 'Lunch', snacks: 'Evening snacks', dinner: 'Dinner' };
+
+function categoryOf({ alert_type, mealSlot }) {
+  if (mealSlot || /reminder|breakfast|lunch|snacks?|dinner/i.test(alert_type)) return 'Meal Reminders';
+  if (/tips?|balanced|suggestion|recommendation/i.test(alert_type)) return 'Tips';
+  // Nutrition warnings and milestones share one tab, including legacy High/Low rows.
+  return 'Goals & Streaks';
 }
 
 function dayOf(alert) {
@@ -54,6 +62,7 @@ function dayTitle(key, today) {
 }
 
 function AlertRow({ alert, onMarkRead, busy }) {
+  const title = slotNames[alert.mealSlot] ? slotNames[alert.mealSlot] + ' reminder' : alert.alert_type;
   const unread = alert.status === 'Unread';
   const reduced = useReducedMotion();
   const { Icon, tone } = alertStyles[alert.alert_type] || { Icon: CircleAlert, tone: 'amber' };
@@ -71,12 +80,12 @@ function AlertRow({ alert, onMarkRead, busy }) {
       whileHover={reduced ? undefined : { y: -2 }} transition={reduced ? { duration: 0 } : spring}>
       <span className={'alert-art tone-' + tone}><Icon size={22} aria-hidden="true" /></span>
       <div className="notification-copy">
-        <div className="notification-title"><h3>{alert.alert_type}</h3>{unread && <span className="tab-chip chip-purple">Unread</span>}</div>
+        <div className="notification-title"><h3>{title}</h3>{unread && <span className="tab-chip chip-purple">Unread</span>}</div>
         <p>{alert.message}</p>
         <div className="notification-foot">
           <time dateTime={hasTime ? alert.createdAt : alert.date}><CalendarDays size={13} />{date}</time>
           {unread ? <button type="button" className="alert-action" disabled={busy}
-            onClick={() => onMarkRead(alert.alert_id)} aria-label={'Mark ' + alert.alert_type + ' alert from ' + date + ' as read'}>
+            onClick={() => onMarkRead(alert.alert_id)} aria-label={'Mark ' + title + ' alert from ' + date + ' as read'}>
             <Check size={15} />{busy ? 'Updating…' : 'Mark read'}
           </button> : <span><CheckCheck size={16} />Read</span>}
         </div>
@@ -100,23 +109,64 @@ export default function Alerts() {
   const [pending, setPending] = useState([]);
   const [markingAll, setMarkingAll] = useState(false);
   const [loadAttempt, setLoadAttempt] = useState(0);
+  const [localSince, setLocalSince] = useState(null);
+  const [syncError, setSyncError] = useState(false);
+  const version = useRef(0);
 
   useEffect(() => {
     const controller = new AbortController();
-    setLoading(true);
-    setLoadError(false);
-    getAll('/alerts', { signal: controller.signal })
-      .then(({ data }) => setAlerts(data))
-      .catch(() => { if (!controller.signal.aborted) setLoadError(true); })
-      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
-    return () => controller.abort();
-  }, [loadAttempt]);
+    const { signal } = controller;
+    let syncing = false;
+    let lastSlot = -1;
+    async function refresh(sync = false) {
+      if (syncing || signal.aborted) return;
+      const revision = ++version.current;
+      if (sync) {
+        syncing = true;
+        try {
+          const { data } = await api.post('/alerts/daily', { offset: new Date().getTimezoneOffset(), localSince }, { signal });
+          if (signal.aborted) return;
+          if (data.created) window.dispatchEvent(new Event('nutriscan:alerts-updated'));
+          setSyncError(false);
+        } catch {
+          if (!signal.aborted) setSyncError(true);
+        } finally { syncing = false; }
+      }
+      if (signal.aborted) return;
+      try {
+        const { data } = await getAll('/alerts', { signal });
+        if (!signal.aborted && revision === version.current) {
+          setAlerts(data);
+          setLoadError(false);
+        }
+      } catch {
+        if (!signal.aborted && revision === version.current) setLoadError(true);
+      } finally {
+        if (!signal.aborted) setLoading(false);
+      }
+    }
 
-  useEffect(() => {
-    const refresh = () => setLoadAttempt(value => value + 1);
-    window.addEventListener('nutriscan:reminder', refresh);
-    return () => window.removeEventListener('nutriscan:reminder', refresh);
-  }, []);
+    function check(force = false) {
+      if (document.hidden && !force) return;
+      const now = new Date();
+      const slot = meals.filter(([h, m]) => h * 60 + m <= now.getHours() * 60 + now.getMinutes()).length;
+      const due = localSince && slot !== lastSlot;
+      lastSlot = slot;
+      refresh(Boolean(force || due));
+    }
+    const resume = () => check();
+    const pushed = () => check(true);
+    check(true);
+    const timer = setInterval(resume, 30000);
+    document.addEventListener('visibilitychange', resume);
+    window.addEventListener('nutriscan:reminder', pushed);
+    return () => {
+      controller.abort();
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', resume);
+      window.removeEventListener('nutriscan:reminder', pushed);
+    };
+  }, [loadAttempt, today, localSince]);
 
   async function markRead(id) {
     if (markingAll || pending.includes(id)) return;
@@ -124,6 +174,7 @@ export default function Alerts() {
     setPending(prev => [...prev, id]);
     try {
       await api.patch(`/alerts/${id}/read`);
+      version.current++;
       setAlerts(prev => prev.map(alert => alert.alert_id === id ? { ...alert, status: 'Read' } : alert));
       setNotice('Alert marked as read.');
       window.dispatchEvent(new Event('nutriscan:alerts-updated'));
@@ -136,6 +187,7 @@ export default function Alerts() {
     setMarkingAll(true);
     try {
       await api.patch('/alerts/read-all');
+      version.current++;
       setAlerts(prev => prev.map(alert => ({ ...alert, status: 'Read' })));
       setNotice('All alerts marked as read.');
       window.dispatchEvent(new Event('nutriscan:alerts-updated'));
@@ -150,7 +202,7 @@ export default function Alerts() {
   const filtered = filter === 'All' ? group : group.filter(alert => alert.status === filter);
 
   const sections = new Map();
-  [...filtered].sort((a, b) => dayOf(b).localeCompare(dayOf(a)) || Date.parse(b.createdAt) - Date.parse(a.createdAt))
+  [...filtered].sort((a, b) => dayOf(b).localeCompare(dayOf(a)) || (Date.parse(b.createdAt) || 0) - (Date.parse(a.createdAt) || 0))
     .slice(0, shown).forEach(alert => {
       const day = dayOf(alert);
       if (!sections.has(day)) sections.set(day, []);
@@ -165,12 +217,20 @@ export default function Alerts() {
     <SkyHeader title="Alerts" badge={<><Bell size={14} />{loading || loadError ? 'Notifications' : <><Tech counter>{allUnread}</Tech> unread</>}</>} />
     <div className="alerts-wrap">
       <PillRow label="Alert categories" options={categories} value={category}
-        onChange={next => { setCategory(next); setShown(5); setFilter('All'); }} />
-      {(category === 'Meal Reminders' || category === 'All') && <Reminder />}
+        onChange={next => { setCategory(next); selectDate(''); setFilter('All'); }} />
+      {(category === 'Meal Reminders' || category === 'All') && <Reminder onSchedule={setLocalSince} />}
       <span className="health-alerts-live" role="status">{notice}</span>
       {error && <p className="alert-box alert-error" role="alert">{error}</p>}
+      {!loading && (syncError || loadError) && (category === 'All' || category === 'Tips') &&
+        !categoryAlerts.some(item => dayOf(item) === today && categoryOf(item) === 'Tips') &&
+        !selectedDate && filter === 'All' && <aside className="tab-card daily-fallback">
+          <h3>💡 Daily tip</h3>
+          <p>{['Keep water nearby at your next meal.', 'Include a vegetable you enjoy in your next meal.',
+            'Compare fibre per serving in two breakfast options.'][Math.floor(Date.parse(today) / 86400000) % 3]}</p>
+          {!loadError && <button className="text-button" onClick={() => setLoadAttempt(value => value + 1)}>Retry personalized tips</button>}
+        </aside>}
       {loading ? <div className="loading" role="status"><div className="spinner" />Loading your alerts…</div>
-        : loadError ? <div className="tab-card tab-empty" role="alert">
+        : loadError && !alerts.length ? <div className="tab-card tab-empty" role="alert">
           <CircleAlert size={28} /><h2>Alerts couldn’t be loaded</h2>
           <button className="btn btn-outline" onClick={() => setLoadAttempt(value => value + 1)}>Try again</button>
         </div> : <>
@@ -197,10 +257,10 @@ export default function Alerts() {
                 whileTap={reduced ? undefined : { scale: .94 }} transition={spring} onClick={() => setShown(count => count + 5)}>
                 <ChevronDown size={18} />Show more alerts
               </motion.button>}
-            </> : <div className="tab-card tab-empty">
+            </> : category === 'Tips' && syncError && !selectedDate && filter === 'All' ? null : <div className="tab-card tab-empty">
               <ShieldCheck size={27} /><h2>{filter === 'Unread' ? 'No unread alerts' : filter === 'Read' ? 'No read alerts yet' : 'No alerts yet'}</h2>
               <p>{category === 'Meal Reminders' ? 'Scheduled reminders will appear here.' : category === 'Goals & Streaks'
-                ? 'Your logging milestones and protein goal updates will appear here.' : 'Updates from your food log will appear here.'}</p>
+                ? 'Your streaks, daily goals and nutrient warnings will appear here.' : 'Updates from your food log will appear here.'}</p>
               {filter !== 'All' && <button className="text-button" onClick={() => { setFilter('All'); setShown(5); }}>View all updates</button>}
             </div>}
           </motion.div>

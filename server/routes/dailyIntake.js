@@ -1,6 +1,8 @@
 const router = require('express').Router();
 const { randomUUID } = require('node:crypto');
 const { withUserWrite } = require('../transactions');
+const recordAlerts = require('../recordAlerts');
+const { milestones } = require('../alertRules');
 const auth = require('../middleware/auth');
 const DailyIntake = require('../models/DailyIntake');
 const { date: validDate, page, pageResponse } = require('../input');
@@ -34,11 +36,16 @@ router.put('/water', auth, async (req, res) => {
     return res.status(400).json({ message: 'Enter a valid water amount and date.' });
   }
   try {
-    const entry = await withUserWrite(req.user.userId, session => DailyIntake.findOneAndUpdate(
-      { user_id: req.user.userId, date },
-      { $set: { water_ml }, $setOnInsert: { intake_id: randomUUID() } },
-      { session, upsert: true, new: true }
-    ).select('date water_ml -_id').lean());
+    const userId = req.user.userId;
+    const entry = await withUserWrite(userId, async session => {
+      const result = await DailyIntake.findOneAndUpdate(
+        { user_id: userId, date },
+        { $set: { water_ml }, $setOnInsert: { intake_id: randomUUID() } },
+        { session, upsert: true, new: true }
+      ).select('date water_ml -_id').lean();
+      await recordAlerts(userId, date, milestones({ water_ml }), session);
+      return result;
+    });
     return res.json(entry);
   } catch (error) {
     return res.status(error.status === 401 ? 401 : 500).json({ message: 'Couldn’t save water intake. Try again.' });

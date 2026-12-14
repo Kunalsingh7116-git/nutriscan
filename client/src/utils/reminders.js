@@ -1,6 +1,6 @@
 import api from './api';
 
-const meals = [
+export const meals = [
   [9, 0, 'Nashta ho gaya? 🥞 Snap your breakfast!'],
   [13, 30, 'Lunch break! 🍛 Take a quick photo of your plate.'],
   [17, 30, 'Chai ke saath kuch chatpata? ☕ Log your evening snack!'],
@@ -224,6 +224,7 @@ export function startMealClock(id) {
     if (!slot || localStorage.getItem(key) === stamp) return;
     localStorage.setItem(key, stamp);
     timerNotification(slot[2]);
+    window.dispatchEvent(new Event('nutriscan:reminder'));
   }
   const timer = setInterval(tick, 30000);
   document.addEventListener('visibilitychange', tick);

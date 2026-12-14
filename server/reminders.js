@@ -129,4 +129,4 @@ async function deliver({ ticket, due }) {
   });
 }
 
-module.exports = { credentials, validEndpoint, validSubscription, nextDue, copy, schedule, notify, deliver, queue };
+module.exports = { peaks, credentials, validEndpoint, validSubscription, nextDue, copy, schedule, notify, deliver, queue };
