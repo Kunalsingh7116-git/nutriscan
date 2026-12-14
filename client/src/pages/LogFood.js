@@ -1,3 +1,4 @@
+import Calendar from '../components/Calendar';
 import React, { useState, useEffect } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import MealActions from '../components/MealActions';
@@ -93,7 +94,10 @@ export default function LogFood() {
                 </div>
                 <div className="form-group">
                   <label className="form-label" htmlFor="manual-date">Date</label>
-                  <input id="manual-date" className="form-input" type="date" value={form.date} onChange={e => { f('date', e.target.value); fetchLogs(e.target.value); }} required />
+                  <Calendar id="manual-date" className="form-input" value={form.date}
+                    onChange={key => { f('date', key); fetchLogs(key); }}>
+                    {new Date(form.date + 'T12:00').toLocaleDateString('en-GB', { dateStyle: 'medium' })}
+                  </Calendar>
                 </div>
                 <div className="form-group">
                   <label className="form-label" htmlFor="manual-time">Time</label>

@@ -212,6 +212,7 @@ router.post('/logout', auth, async (req, res) => {
       { $setOnInsert: { expiresAt: new Date(req.user.expiresAt * 1000) } },
       { upsert: true }
     );
+    await require('../models/PushDevice').deleteMany({ user_id: req.user.userId, sessionId: req.user.sessionId });
     res.sendStatus(204);
   } catch {
     event('logout.failed');

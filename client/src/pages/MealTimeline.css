@@ -6,8 +6,6 @@
 .log-calendar .tab-head { margin: 0 0 6px; gap: 4px; }
 .pick-log-day, .week-controls, .week-controls button { display: flex; align-items: center; gap: 5px; }
 .pick-log-day { position: relative; cursor: pointer; font-weight: 750; font-size: 14px; min-height: 40px; padding-left: 4px; }
-.pick-log-day input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; }
-.pick-log-day input::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: 100%; height: 100%; cursor: pointer; }
 .pick-log-day:focus-within { outline: 2px solid var(--accent); }
 .week-controls { gap: 0; }
 .week-controls button { min-height: 40px; min-width: 32px; border: 0; color: var(--accent); background: none; font-size: 13px; font-weight: 700; justify-content: center; cursor: pointer; }

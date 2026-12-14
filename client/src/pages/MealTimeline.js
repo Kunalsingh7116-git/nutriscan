@@ -1,7 +1,8 @@
+import Calendar from '../components/Calendar';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { AnimatePresence, LayoutGroup, motion } from 'motion/react';
-import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Plus, Utensils } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, Plus, Utensils } from 'lucide-react';
 import api from '../utils/api';
 import { dateKey, logDate, mealTime } from '../utils/mealDate';
 import { getAll } from '../utils/paginatedApi';
@@ -35,10 +36,10 @@ function DayStrip({ date, today, select }) {
   });
   return <section className="tab-card log-calendar" aria-label="Food log dates">
     <div className="tab-head">
-      <label className="pick-log-day"><CalendarDays size={17} />
+      <Calendar className="pick-log-day" label="Choose food log date" value={date} onChange={select}>
         {new Date(date + 'T12:00').toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}
-        <ChevronDown size={15} /><input aria-label="Choose food log date" type="date" max={today} value={date}
-          onChange={event => { if (event.target.value) select(logDate(event.target.value)); }} /></label>
+        <ChevronDown size={15} />
+      </Calendar>
       <div className="week-controls">
         <button aria-label="Previous week" onClick={() => select(shift(date, -7))}><ChevronLeft size={17} /></button>
         <button disabled={date === today} onClick={() => select(today)}>Today</button>

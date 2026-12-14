@@ -5,6 +5,7 @@ import { Bell, BookOpen, Camera, ChevronRight, LayoutGrid, Leaf, Plus, UserRound
 import { useAuth } from '../context/AuthContext';
 import api from '../utils/api';
 import { dateKey, timeKey } from '../utils/mealDate';
+import { FoodSticker } from './ProfileSky';
 import Brand from './Brand';
 import { ProfileAvatar } from './ProfileIdentity';
 import RouteLoading from './RouteLoading';
@@ -24,6 +25,29 @@ export default function Layout() {
   const { user } = useAuth();
   const reduced = useReducedMotion();
   const { pathname } = useLocation();
+  const [toast, setToast] = useState('');
+  useEffect(() => {
+    let timer;
+    function show(message) {
+      setToast(message);
+      clearTimeout(timer);
+      timer = setTimeout(() => setToast(''), 4300);
+    }
+    const confirmation = e => show(e.detail);
+    function receive(event) {
+      if (event.data?.type !== 'meal-reminder') return;
+      if (!document.hidden) show(event.data.message);
+      window.dispatchEvent(new Event('nutriscan:reminder'));
+      window.dispatchEvent(new Event('nutriscan:alerts-updated'));
+    }
+    window.addEventListener('nutriscan:toast', confirmation);
+    navigator.serviceWorker?.addEventListener('message', receive);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener('nutriscan:toast', confirmation);
+      navigator.serviceWorker?.removeEventListener('message', receive);
+    };
+  }, []);
   const [unreadCount, setUnreadCount] = useState(0);
   const badgeKey = 'ns_alert_badges_' + user.user_id;
   const [showBadges, setShowBadges] = useState(() => {
@@ -53,6 +77,7 @@ export default function Layout() {
         if (stopped || !data) return;
         delivered = dateKey(now);
         if (data.created) {
+          window.dispatchEvent(new CustomEvent('nutriscan:toast', { detail: data.message || 'Time to log your meal!' }));
           window.dispatchEvent(new Event('nutriscan:reminder'));
           window.dispatchEvent(new Event('nutriscan:alerts-updated'));
         }
@@ -98,6 +123,10 @@ export default function Layout() {
 
   return (
     <div className="app-layout">
+      {toast && <motion.div className="meal-toast" role="status" initial={reduced ? false : { opacity: 0, y: -32 }}
+        animate={{ opacity: 1, y: 0 }} transition={{ type: 'spring', stiffness: 300, damping: 23 }}>
+        <FoodSticker name="bowl" />{toast}
+      </motion.div>}
       <a className="skip-content" href="#page-content">Skip to content</a>
       <aside className="desktop-sidebar" aria-label="Workspace">
         <Link className="brand-link sidebar-brand" to="/dashboard"><Brand /></Link>

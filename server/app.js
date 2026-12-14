@@ -20,6 +20,7 @@ app.use('/api/saved-foods', require('./routes/savedFoods'));
 app.use('/api/nutrition', require('./routes/nutrition'));
 app.use('/api/consumption', require('./routes/consumption'));
 app.use('/api/daily-intake', require('./routes/dailyIntake'));
+app.use('/api/push', require('./routes/push'));
 app.use('/api/alerts', require('./routes/alerts'));
 
 // Serve React in production

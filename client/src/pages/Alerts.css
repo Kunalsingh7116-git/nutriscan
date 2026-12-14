@@ -28,7 +28,6 @@
 .reminder-top p { font-size: 13px; }
 .reminder-time, .reminder-time label { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; font-size: 13px; }
 .reminder-time { margin-top: 12px; justify-content: space-between; }
-.reminder-time input { border: 1px solid #cbe1d9; border-radius: 16px; padding: 8px; min-height: 42px; font-size: 16px; color: var(--ink); background: #f6fbfa; }
 .reminder-switch { width: 52px; height: 44px; border: none; background: none; position: relative; flex: none; cursor: pointer; }
 .reminder-switch::before { position: absolute; content: ''; inset: 7px 0; border-radius: 99px; background: #c2d3cb; transition: background-color .2s; }
 .reminder-switch[aria-checked=true]::before { background: #238b60; }
@@ -57,3 +56,32 @@
 @media(max-width:650px) { .health-alerts-page .health-alerts-filters { width:100%; } .health-alerts-page .health-alerts-toolbar { display:block; padding:clamp(8px,3vw,14px); } .health-alerts-page .health-alerts-sort { display:none; } .health-alerts-page .health-alerts-filters button { font-size:12px; } }
 @media(max-width:430px) { .health-alerts-page .health-alerts-filters button { font-size:clamp(11px,2.9vw,12px); } .health-alerts-page .health-alerts-filters button > svg { width:14px; } .health-alerts-page .health-alerts-filters button > .health-filter-count { min-width:19px; padding:2px 4px; } }
 @media(max-width:400px) { .health-alerts-page .health-alerts-filters button > svg { display:none; } }
+
+.alerts-heading, .alerts-heading > div { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.alerts-calendar, .more-alerts, .filter-date, .clock-pill {
+  color: #1b4d3e; background: #e1f4ff; display: flex; align-items: center; justify-content: center;
+  border-radius: 999px; border: 1px solid #c6e8f7; cursor: pointer; min-height: 40px; gap: 6px;
+  padding: 0 15px; font-weight: 700; font-size: 14px;
+}
+.alerts-calendar { width: 40px; padding: 0; }
+.filter-date { margin: 0 0 12px; }
+.more-alerts { margin: 18px auto; padding: 0 21px; min-height: 46px; }
+.alert-day > h3 { margin: 20px 0 10px; display: flex; align-items: center; gap: 10px; }
+.alert-day > h3::after { content: ''; height: 1px; background: #dceae4; flex: 1; }
+.alert-day > h3 time { font: 750 13px var(--heading); background: #e2f4ea; border-radius: 99px; padding: 7px 13px; color: #1b4d3e; }
+.alert-day .notification-list { margin-top: 0; }
+.reminder-panel [role=alert] { color: var(--danger); font-size: 14px; margin-top: 10px; }
+.reminder-time .btn { background: #1b4d3e; border-radius: 999px; }
+.clock-wrap:has(.clock-options) { width: 100%; }
+.clock-options {
+  padding: 8px; border-radius: 20px; display: grid; grid-template-columns: repeat(3, minmax(0,1fr));
+  gap: 6px; background: #edf9ff; width: min(340px, 100%); margin-top: 10px; text-align: center;
+}
+.clock-options > span { color: #456656; font-weight: 650; padding: 5px 0; }
+.clock-list { overflow-y: auto; overscroll-behavior: contain; height: 120px; position: relative; scrollbar-width: thin; }
+.clock-options button {
+  display: block; width: 100%; height: 40px; padding: 0; border: 0; background: transparent;
+  border-radius: 99px; color: #1b4d3e; font-weight: 750; cursor: pointer;
+}
+.clock-options button:hover { background: #fff; }
+.clock-options button[aria-pressed=true] { color: #fff; background: #1b4d3e; }

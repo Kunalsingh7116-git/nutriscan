@@ -219,6 +219,19 @@ router.patch('/:id/type', auth, async (req, res) => {
 });
 
 // Rank only the signed-in user's own entries. Keep shared catalog activity private.
+router.get('/days', auth, async (req, res) => {
+  const { month } = req.query;
+  if (typeof month !== 'string' || !validDate(month + '-01')) return res.sendStatus(400);
+  try {
+    const dates = await ConsumptionRecord.distinct('date', {
+      user_id: req.user.userId, date: { $gte: month + '-01', $lte: month + '-31' },
+    });
+    return res.json(dates);
+  } catch {
+    return res.status(503).json({ message: 'Couldn’t load meal dates.' });
+  }
+});
+
 router.get('/trending', auth, async (req, res) => {
   const { date } = req.query;
   if (!validDate(date)) return res.status(400).json({ message: 'Choose a valid date.' });

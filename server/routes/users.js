@@ -17,7 +17,8 @@ const DailyIntake = require('../models/DailyIntake');
 const Alert = require('../models/Alert');
 const SavedFood = require('../models/SavedFood');
 const MealPhoto = require('../models/MealPhoto');
-const personalModels = [HealthProfile, ConsumptionRecord, DailyIntake, Alert, SavedFood, MealPhoto];
+const PushDevice = require('../models/PushDevice');
+const personalModels = [PushDevice, HealthProfile, ConsumptionRecord, DailyIntake, Alert, SavedFood, MealPhoto];
 const deletionReasons = new Set([
   'no-longer-tracking', 'meal-logging', 'scan-accuracy', 'missing-features', 'technical-issues', 'privacy', 'other',
 ]);
