@@ -1,0 +1,35 @@
+name: Publish verified NutriScan Android 1.5 APK
+on:
+  push:
+    branches: ['publish/android-1.5-3ea8d51']
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify archived main build and Android signature
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16777397435/zip" > build.zip
+          echo "93992a9d544cd0f829bfc7bd4e38c910d421fafedafc27a387c74d7fc545bee4  build.zip" | sha256sum -c -
+          unzip -p build.zip app-debug.apk > NutriScan-1.5-debug.apk
+          tools="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
+          "$tools/apksigner" verify --verbose NutriScan-1.5-debug.apk
+          "$tools/aapt" dump badging NutriScan-1.5-debug.apk | grep "^package: name='com.nutriscan.mobile' versionCode='6' versionName='1.5'"
+          sha256sum NutriScan-1.5-debug.apk > NutriScan-1.5-debug.apk.sha256
+          cat NutriScan-1.5-debug.apk.sha256
+      - name: Publish the original APK against its source commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create 'android-v1.5-debug' 'NutriScan-1.5-debug.apk' 'NutriScan-1.5-debug.apk.sha256' --repo "$GITHUB_REPOSITORY" --target '3ea8d51c000581309077cd149c75d23b28de692a' --prerelease --title 'NutriScan 1.5 for Android (debug build)' --notes 'Download NutriScan-1.5-debug.apk to test local meal reminders and mobile photo uploads. This debug build connects to the live NutriScan website. Allow notifications when prompted. Android may require Alarms & reminders access for exact timing.'
+      - name: Check the public download without signing in
+        run: |
+          curl -fsSL --retry 5 --retry-all-errors --retry-delay 3 'https://github.com/Kunalsingh7116-git/nutriscan/releases/download/android-v1.5-debug/NutriScan-1.5-debug.apk' -o download.apk
+          cmp NutriScan-1.5-debug.apk download.apk
+          echo 'Public download matches the verified Android build.'
