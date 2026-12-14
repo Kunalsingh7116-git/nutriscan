@@ -2,6 +2,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const express = require('express');
 const jwt = require('jsonwebtoken');
+const { randomUUID } = require('node:crypto');
 const mongoose = require('mongoose');
 const User = require('./models/User');
 const { RevokedSession, RateBucket } = require('./security');
@@ -24,9 +25,9 @@ test('meal scan response recovery and failure handling', async t => {
   const ScanLease = mongoose.model('ScanLease');
   t.mock.method(ScanLease, 'updateOne', async () => ({ acknowledged: true }));
   t.mock.method(ScanLease, 'deleteOne', async () => ({ acknowledged: true }));
-  const photo = 'data:image/webp;base64,' + require('node:fs').readFileSync(
-    require('node:path').join(__dirname, '../client/src/assets/meal-bowl.webp')
-  ).toString('base64');
+  const key = 'pending/test/scans/' + randomUUID() + '.webp';
+  const bytes = require('node:fs').readFileSync(require('node:path').join(__dirname, '../client/src/assets/meal-bowl.webp'));
+  t.mock.method(require('./r2'), 'readUpload', async () => ({ bytes, mime: 'image/webp' }));
   const app = express();
   app.use('/scan', require('./routes/mealScan'));
   const server = app.listen(0, '127.0.0.1');
@@ -42,7 +43,7 @@ test('meal scan response recovery and failure handling', async t => {
     responses = [...queue]; calls = 0;
     const response = await nativeFetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json',
       ...(authorized ? { Authorization: 'Bearer ' + jwt.sign({ userId: 'test' }, process.env.JWT_SECRET, { expiresIn: '15m' }) } : {}) },
-    body: JSON.stringify({ photo }) });
+    body: JSON.stringify({ key }) });
     return { status: response.status, body: await response.json() };
   }
   try {

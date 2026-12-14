@@ -1,5 +1,5 @@
 export const acceptedPhotos = 'image/*,.heic,.heif,.webp,.avif,.png,.jpg,.jpeg';
-// /meal-scan accepts 3 MiB of JSON, including base64 expansion and the data URI.
+// Match the server's optimized image budget for R2 and the vision provider.
 const maxBytes = 2_200_000;
 const optimized = new WeakSet();
 

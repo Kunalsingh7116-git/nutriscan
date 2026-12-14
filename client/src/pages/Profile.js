@@ -5,6 +5,7 @@ import { useAuth } from '../context/AuthContext';
 import { accountName } from '../components/ProfileIdentity';
 import useReducedMotion from '../hooks/useReducedMotion';
 import api from '../utils/api';
+import { prepareAvatar } from '../utils/privatePhotos';
 import { dateKey } from '../utils/mealDate';
 import { healthFields, lifestyles, useHealthProfile } from '../utils/healthProfile';
 import { preloadRoute } from '../utils/routeLoaders';
@@ -100,7 +101,7 @@ function ProfileStory({ user, summary, activity, diet }) {
   const { logout, setUser } = useAuth();
   const [editingAvatar, setEditingAvatar] = useState(false);
   async function saveAvatar(avatar) {
-    const { data } = await api.put('/users/me', { avatar });
+    const { data } = await api.put('/users/me', { avatar: await prepareAvatar(avatar) });
     setUser(current => current?.user_id === user.user_id ? { ...current, avatar: data.avatar } : current);
   }
   const navigate = useNavigate();

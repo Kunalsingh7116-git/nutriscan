@@ -7,7 +7,7 @@
 | Area | What runs there |
 | --- | --- |
 | [Web client](../client/src/) | React 18, React Router, Motion, Recharts, Axios and Lucide icons. The client sends requests to `/api`. |
-| [Server](../server/) | Express handles sign-in, photo analysis, meal logs, profiles and reminders. Mongoose stores account data, meals and photos in MongoDB. |
+| [Server](../server/) | Express handles sign-in, photo analysis, meal logs, profiles and reminders. MongoDB stores account data, meals and photo references. [Private R2](r2-photos.md) stores new images. |
 | [Android](../android/) | A Java WebView loads the hosted web app and adds camera access, file selection and a native Google account picker. |
 | [Vercel](../vercel.json) | Vercel serves the React build and routes API requests to [the Express handler](../api/handler.js). A [queue consumer](../api/meal-reminders.js) sends scheduled reminders. |
 
@@ -53,7 +53,7 @@ Install `android/app/build/outputs/apk/debug/app-debug.apk` on an Android phone 
 ## Deploy on Vercel
 
 1. Import the repository at its root. The [Vercel configuration](../vercel.json) installs both sets of dependencies and builds the client.
-2. Configure `MONGODB_URI` for a reachable, transaction-capable MongoDB deployment and set a strong `JWT_SECRET`. Add a server-side vision key for real scans and [email credentials](account-flows.md) for registration and recovery.
+2. Configure `MONGODB_URI` for a reachable, transaction-capable MongoDB deployment and set a strong `JWT_SECRET`. Configure [R2 uploads, CORS and staging expiration](r2-photos.md). Add a server-side vision key for real scans and [email credentials](account-flows.md) for registration and recovery.
 3. If using Google sign-in, register the deployed origin’s callback URL. Set environment variables separately for each Vercel environment you use.
 4. Check guest access, registration, scan review and meal logging. On a supported browser, allow notifications under **Alerts**, then select **Test notification**. Scheduled delivery uses Vercel Queues and Web Push.
 
@@ -67,6 +67,6 @@ On a Capacitor host, install and sync the matching version of `@capacitor/local-
 
 - **Server setup is incomplete.** Check the database URI and use a freshly generated signing secret.
 - **Photo analysis failed.** Check provider credentials, model access and quota. Gemini takes priority if both keys are set. Use **Try an example scan** to test the review UI without a provider.
-- **Photo could not be opened.** The client decodes browser-supported formats and loads libheif for unsupported HEIC/HEIF. It caps the longest side at 1600 px and the JPEG below 2.2 MB to fit the 3 MiB JSON scan endpoint after base64 encoding. There is no input byte cutoff. Check that the source can be decoded and the device has enough memory.
+- **Photo could not be opened.** The client decodes browser-supported formats and loads libheif for unsupported HEIC/HEIF. It caps the longest side at 1600 px and the JPEG below 2.2 MB for direct upload to R2. There is no input byte cutoff. Check that the source can be decoded and the device has enough memory.
 - **Camera unavailable.** Use HTTPS or localhost, allow camera access or choose **Upload a photo**.
 - **Google sign-in failed.** Check the callback URL and, on Android, the package name and signing certificate.

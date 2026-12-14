@@ -191,6 +191,7 @@ NutriScan is a full-stack JavaScript application that combines AI image analysis
 | **Visualization** | Recharts | Nutrition trends and progress |
 | **Backend** | Node.js, Express.js | REST APIs and application logic |
 | **Database** | MongoDB, Mongoose | Users, meals and nutrition history |
+| **Photos** | [Private Cloudflare R2](docs/r2-photos.md) | Direct uploads and temporary download links |
 | **AI Integration** | Google Gemini, OpenAI Vision | Food recognition and nutrition estimation |
 | **Authentication** | JWT, bcrypt, Google OAuth | Account access and authentication |
 | **Notifications** | Web Push, Vercel Queues | Scheduled meal reminders |
@@ -212,6 +213,8 @@ flowchart TD
     E --> I["JWT / Google OAuth"]
     F --> J["Gemini / OpenAI Vision"]
     G --> K[("MongoDB")]
+    C -->|"Signed PUT and GET"| R[("Private R2")]
+    D -->|"Validate and save"| R
     H --> L["Vercel Queues"]
     L --> M["Web Push Notifications"]
     M --> A
@@ -224,11 +227,15 @@ sequenceDiagram
     actor User
     participant UI as React Client
     participant API as Express API
+    participant R2 as Private R2
     participant AI as Vision Model
-    participant DB as MongoDB
 
     User->>UI: Capture or upload meal photo
-    UI->>API: Submit image
+    UI->>API: Request signed upload
+    API-->>UI: Temporary PUT link
+    UI->>R2: Upload optimized image
+    UI->>API: Submit temporary key
+    API->>R2: Fetch staged image
     API->>API: Validate image
     API->>AI: Request nutrition analysis
     AI-->>API: Return food and nutrient estimates
@@ -236,8 +243,8 @@ sequenceDiagram
     UI-->>User: Display nutrition estimates
     User->>UI: Review and adjust portions
     UI->>API: Confirm and save meal
-    API->>DB: Store meal
-    DB-->>API: Confirm save
+    API->>R2: Save verified copy
+    API->>API: Store photo key and meal reference in MongoDB
     API-->>UI: Return saved meal
     UI-->>User: Refresh daily progress
 ```
@@ -317,6 +324,12 @@ JWT_SECRET=your_generated_secret
 PORT=5000
 NODE_ENV=development
 
+# Private image storage
+R2_ACCOUNT_ID=
+R2_ACCESS_KEY_ID=
+R2_SECRET_ACCESS_KEY=
+R2_BUCKET_NAME=
+
 # AI meal analysis
 GEMINI_API_KEY=
 OPENAI_API_KEY=
@@ -337,6 +350,10 @@ ACCOUNT_EMAIL_FROM=
 | `JWT_SECRET` | Yes | Authentication token signing |
 | `PORT` | Default 5000 | Backend server port |
 | `NODE_ENV` | Development | Runtime environment |
+| `R2_ACCOUNT_ID` | Photos | Cloudflare account ID |
+| `R2_ACCESS_KEY_ID` | Photos | Bucket-scoped S3 access key |
+| `R2_SECRET_ACCESS_KEY` | Photos | Server-only S3 secret |
+| `R2_BUCKET_NAME` | Photos | Private bucket |
 | `GEMINI_API_KEY` | For scans¹ | Gemini image analysis |
 | `OPENAI_API_KEY` | For scans¹ | OpenAI image analysis |
 | `GEMINI_VISION_MODEL` | Optional | Gemini model selection |
@@ -346,6 +363,8 @@ ACCOUNT_EMAIL_FROM=
 | `GOOGLE_REDIRECT_URI` | Optional | OAuth callback |
 | `RESEND_API_KEY` | Optional | Account emails |
 | `ACCOUNT_EMAIL_FROM` | Optional | Verified sender address |
+
+Follow the [R2 setup and migration guide](docs/r2-photos.md) before enabling photo uploads.
 
 ¹ Configure at least one vision provider for real scans. Gemini takes priority when both keys are configured. The example scan works without either key.
 

@@ -5,6 +5,7 @@ import { ArrowLeft, Camera, Check, ChevronDown, CircleHelp, ImagePlus, RotateCcw
 import { SkyHeader, Tech, FoodSticker, spring } from '../components/TabKit';
 import MealTimeline from './MealTimeline';
 import './ScanReview.css';
+import { uploadPhoto } from '../utils/privatePhotos';
 import { acceptedPhotos, optimizePhoto, asDataURL } from '../utils/photo';
 import MealCamera from '../components/MealCamera';
 import StoredMealPhoto from '../components/StoredMealPhoto';
@@ -77,6 +78,7 @@ function Scanner() {
   const request = useRef(null);
   const saveIdentity = useRef(null);
   const optimizedPhoto = useRef(null);
+  const pendingKey = useRef(null);
   const cameraTrigger = useRef(null);
   const [cameraOrigin, setCameraOrigin] = useState(null);
   const [cameraHandoff, setCameraHandoff] = useState(false);
@@ -187,11 +189,17 @@ function Scanner() {
     const controller = new AbortController();
     request.current = controller;
     try {
-      const { data } = await api.post('/meal-scan', { photo: image }, { signal: controller.signal });
+      const { signal } = controller;
+      const key = pendingKey.current || await uploadPhoto(optimizedPhoto.current, 'scans', signal);
+      if (signal.aborted) return;
+      pendingKey.current = key;
+      const { data } = await api.post('/meal-scan', { key }, { signal });
+      if (signal.aborted) return;
       if (data.status === 'retake') { setScan(data); setStage('retake'); }
       else prepareReview(data);
     } catch (err) {
       if (controller.signal.aborted) return;
+      if (err.response?.status === 410) pendingKey.current = null;
       setError(err.response?.data?.message || 'Photo analysis didn’t finish. Try again.');
       setStage(err.response?.data?.code === 'VISION_SETUP_REQUIRED' ? 'setup' : 'failed');
     }
@@ -206,6 +214,7 @@ function Scanner() {
       const jpeg = await optimizePhoto(file);
       const preview = await asDataURL(jpeg);
       optimizedPhoto.current = jpeg;
+      pendingKey.current = null;
       uploadedPhoto.current = null;
       setSavedFood(null);
       await analyze(preview, fromCamera);
@@ -243,6 +252,7 @@ function Scanner() {
     setExample(false);
     setSavedFood(null);
     optimizedPhoto.current = null;
+    pendingKey.current = null;
     uploadedPhoto.current = null;
     saveIdentity.current = null;
     setSaveChoice(null);
@@ -262,10 +272,15 @@ function Scanner() {
     try {
       const title = mealTitle(scan, items, answers, excluded);
       if (!savedFood && !uploadedPhoto.current) {
-        const { data } = await api.post('/meal-photos', optimizedPhoto.current, {
-          headers: { 'Content-Type': 'application/octet-stream' },
-        });
-        uploadedPhoto.current = data.id;
+        const commit = key => api.post('/meal-photos', { key });
+        try {
+          uploadedPhoto.current = (await commit(pendingKey.current)).data.id;
+        } catch (failure) {
+          // The staged upload may have expired or a successful save response was lost.
+          if (failure.response?.status !== 410) throw failure;
+          pendingKey.current = await uploadPhoto(optimizedPhoto.current, 'scans');
+          uploadedPhoto.current = (await commit(pendingKey.current)).data.id;
+        }
       }
       await api.post('/consumption/meal', {
         ...saveIdentity.current, title, items, saveToLibrary,

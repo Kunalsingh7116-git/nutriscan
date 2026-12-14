@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Utensils } from 'lucide-react';
-import api from '../utils/api';
+import { mealBlob } from '../utils/privatePhotos';
 import './StoredMealPhoto.css';
 
 export default function StoredMealPhoto({ id, className = '', alt = '' }) {
@@ -14,7 +14,7 @@ export default function StoredMealPhoto({ id, className = '', alt = '' }) {
     let observer;
     async function load() {
       try {
-        const { data } = await api.get('/meal-photos/' + id, { responseType: 'blob', signal: controller.signal });
+        const data = await mealBlob(id, controller.signal);
         if (controller.signal.aborted) return;
         objectUrl = URL.createObjectURL(data);
         setSource({ id, url: objectUrl });

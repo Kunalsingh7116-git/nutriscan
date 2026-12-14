@@ -15,6 +15,7 @@ test('supported app security flows on a disposable local MongoDB replica set', {
   process.env.RESEND_API_KEY = 'local-fake-key';
   process.env.ACCOUNT_EMAIL_FROM = 'security@example.test';
   process.env.GEMINI_API_KEY = 'local-fake-provider';
+  const objects = require('./test/fakeR2')(t);
   const app = require('./app');
   const User = require('./models/User');
   const { RateBucket, limit } = require('./security');
@@ -200,7 +201,14 @@ test('supported app security flows on a disposable local MongoDB replica set', {
   assert.equal(social.json.code, 'GOOGLE_SIGN_IN');
   assert.equal(codes.has(googleClaim.json.user.email), false);
 
-  const guestPhoto = await request('/meal-photos', 'POST', photo, guestToken);
+  async function stage(token, kind = 'scans', bytes = photo, type = 'image/webp') {
+    const result = await request('/meal-photos/presign', 'POST', { kind, size: bytes.length, type }, token);
+    assert.equal(result.status, 200);
+    objects.set(result.json.key, { bytes, type });
+    return { key: result.json.key };
+  }
+  const upload = async token => request('/meal-photos', 'POST', await stage(token), token);
+  const guestPhoto = await upload(guestToken);
   assert.equal(guestPhoto.status, 201);
   assert.equal((await request('/consumption/meal', 'POST', {
     id: randomUUID(), title: 'Guest scan', date, time: '13:00', photoId: guestPhoto.json.id, saveToLibrary: true,
@@ -217,7 +225,7 @@ test('supported app security flows on a disposable local MongoDB replica set', {
   assert.equal(resumed.json.user.age, 24);
   const resumedToken = resumed.json.token;
   assert.equal((await request('/consumption', 'GET', undefined, resumedToken)).json.length, 2);
-  assert.equal((await request('/meal-photos/' + guestPhoto.json.id, 'GET', undefined, resumedToken)).status, 200);
+  assert.equal((await request('/meal-photos/' + guestPhoto.json.id + '?url=1', 'GET', undefined, resumedToken)).status, 200);
   assert.equal((await request('/auth/register/code', 'POST', { email: otherEmail })).status, 202);
   assert.equal((await request('/auth/register', 'POST', { ...details, email: otherEmail, code: codes.get(otherEmail), upgrade: true }, resumedToken)).status, 400);
   assert.equal((await request('/users/me', 'GET', undefined, resumedToken)).json.isGuest, true);
@@ -236,18 +244,47 @@ test('supported app security flows on a disposable local MongoDB replica set', {
   assert.equal((await request('/health-profiles', 'GET', undefined, convertedToken)).json.height, 176);
   assert.equal((await request('/daily-intake?date=' + date, 'GET', undefined, convertedToken)).json[0].total_calories, 150);
   assert.equal((await request('/saved-foods', 'GET', undefined, convertedToken)).json.length, 1);
-  assert.equal((await request('/meal-photos/' + guestPhoto.json.id, 'GET', undefined, convertedToken)).status, 200);
+  assert.equal((await request('/meal-photos/' + guestPhoto.json.id + '?url=1', 'GET', undefined, convertedToken)).status, 200);
 
 
-  const uploaded = await request('/meal-photos', 'POST', photo, token);
+  const uploaded = await upload(token);
   assert.equal(uploaded.status, 201);
   assert.match(uploaded.json.id, /^[0-9a-f-]{36}$/);
-  assert.equal((await request('/meal-photos/' + uploaded.json.id, 'GET', undefined, other.json.token)).status, 404);
-  assert.equal((await request('/meal-photos/' + uploaded.json.id, 'GET', undefined, convertedToken)).status, 404);
-  assert.equal((await request('/meal-photos/' + uploaded.json.id, 'GET', undefined, token)).status, 200);
-  assert.equal((await request('/meal-photos', 'POST', photo, token)).json.id, uploaded.json.id);
-  const stored = await mongoose.model('MealPhoto').findOne({ public_id: uploaded.json.id }).select('_id');
-  assert.equal((await request('/meal-photos/' + stored.id, 'GET', undefined, token)).status, 200);
+  assert.equal((await request('/meal-photos/' + uploaded.json.id + '?url=1', 'GET', undefined, other.json.token)).status, 404);
+  assert.equal((await request('/meal-photos/' + uploaded.json.id + '?url=1', 'GET', undefined, convertedToken)).status, 404);
+  assert.equal((await request('/meal-photos/' + uploaded.json.id + '?url=1', 'GET', undefined, token)).status, 200);
+  assert.equal((await upload(token)).json.id, uploaded.json.id);
+  const stored = await mongoose.model('MealPhoto').findOne({ public_id: uploaded.json.id }).select('objectKey +data');
+  assert.equal(stored.data, undefined);
+  assert.ok(objects.has(stored.objectKey));
+  const cleanup = require('./photoCleanup');
+  const orphanKey = require('./r2').destination(signup.json.user.user_id, 'scans', 'image/webp');
+  objects.set(orphanKey, { bytes: photo, type: 'image/webp' });
+  await cleanup.enqueue([stored.objectKey, orphanKey], null);
+  assert.equal(await cleanup.drain(), true);
+  assert.ok(objects.has(stored.objectKey));
+  assert.equal(objects.has(orphanKey), false);
+  const link = await request('/meal-photos/' + stored.id + '?url=1', 'GET', undefined, token);
+  assert.equal(new URL(link.json.url).pathname, '/' + stored.objectKey);
+  const legacyPhoto = await mongoose.model('MealPhoto').create({
+    user_id: signup.json.user.user_id, digest: 'old', mime: 'image/webp', data: photo,
+  });
+  const old = await request('/meal-photos/' + legacyPhoto.id + '?url=1', 'GET', undefined, token);
+  assert.equal(old.headers.get('content-type'), 'image/webp');
+  const { migrate } = require('../scripts/r2-photos');
+  assert.equal(await migrate(legacyPhoto, false, true), 'invalid');
+  const original = await mongoose.model('MealPhoto').create({
+    user_id: other.json.user.user_id, digest: require('node:crypto').createHash('sha256').update(photo).digest('hex'),
+    mime: 'image/webp', data: photo,
+  });
+  assert.equal(await migrate(original, false, false), 'eligible');
+  assert.equal(await migrate(original, false, true), 'migrated');
+  const migrated = await mongoose.model('MealPhoto').findById(original.id).select('objectKey +data');
+  assert.equal(migrated.data, undefined);
+  assert.deepEqual(objects.get(migrated.objectKey).bytes, photo);
+  await original.deleteOne();
+  await legacyPhoto.deleteOne();
+  assert.equal((await request('/meal-photos/' + stored.id + '?url=1', 'GET', undefined, token)).status, 200);
 
   const logged = await request('/consumption/meal', 'POST', { id: randomUUID(), title: 'Audit meal', date,
     time: '13:00', photoId: uploaded.json.id, saveToLibrary: true,
@@ -267,7 +304,10 @@ test('supported app security flows on a disposable local MongoDB replica set', {
   assert.match(saved._id, /^[0-9a-f-]{36}$/);
   assert.equal((await request('/saved-foods/' + saved._id, 'GET', undefined, token)).status, 200);
 
-  const payload = { photo: 'data:image/webp;base64,' + photo.toString('base64') };
+  const payload = await stage(token, 'labels');
+  assert.equal((await request('/meal-photos', 'POST', payload, other.json.token)).status, 400);
+  assert.equal((await request('/meal-scan', 'POST', payload, other.json.token)).status, 400);
+  assert.equal((await request('/users/me', 'PUT', { avatar: payload.key }, token)).status, 400);
   const activeScan = request('/meal-scan', 'POST', payload, token);
   try {
     const began = await Promise.race([providerStarted.then(() => true), activeScan.then(() => false)]);
@@ -294,6 +334,28 @@ test('supported app security flows on a disposable local MongoDB replica set', {
   }
   assert.equal((await request('/users/me', 'PUT', { avatar: 'data:image/jpeg;base64,AAAA' }, token)).status, 400);
 
+  // A solid black 192 x 192 canvas exported as JPEG, matching the crop editor.
+  const jpeg = Buffer.from('/9j/4AAQSkZJRgABAQAAAQABAAD/4gHYSUNDX1BST0ZJTEUAAQEAAAHIAAAAAAQwAABtbnRyUkdCIFhZWiAH4AABAAEAAAAAAABhY3NwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAA9tYAAQAAAADTLQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAlkZXNjAAAA8AAAACRyWFlaAAABFAAAABRnWFlaAAABKAAAABRiWFlaAAABPAAAABR3dHB0AAABUAAAABRyVFJDAAABZAAAAChnVFJDAAABZAAAAChiVFJDAAABZAAAAChjcHJ0AAABjAAAADxtbHVjAAAAAAAAAAEAAAAMZW5VUwAAAAgAAAAcAHMAUgBHAEJYWVogAAAAAAAAb6IAADj1AAADkFhZWiAAAAAAAABimQAAt4UAABjaWFlaIAAAAAAAACSgAAAPhAAAts9YWVogAAAAAAAA9tYAAQAAAADTLXBhcmEAAAAAAAQAAAACZmYAAPKnAAANWQAAE9AAAApbAAAAAAAAAABtbHVjAAAAAAAAAAEAAAAMZW5VUwAAACAAAAAcAEcAbwBvAGcAbABlACAASQBuAGMALgAgADIAMAAxADb/2wBDAAoHBwgHBgoICAgLCgoLDhgQDg0NDh0VFhEYIx8lJCIfIiEmKzcvJik0KSEiMEExNDk7Pj4+JS5ESUM8SDc9Pjv/2wBDAQoLCw4NDhwQEBw7KCIoOzs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozv/wAARCADAAMADASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAf/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFAEBAAAAAAAAAAAAAAAAAAAAAP/EABQRAQAAAAAAAAAAAAAAAAAAAAD/2gAMAwEAAhEDEQA/AIyAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/2Q==', 'base64');
+  const account = { user_id: signup.json.user.user_id };
+  const uri = 'data:image/jpeg;base64,' + jpeg.toString('base64');
+  await User.updateOne(account, { $set: { avatar: uri } });
+  assert.equal((await request('/users/me', 'GET', undefined, token)).json.avatar, uri);
+  assert.equal(await migrate(await User.findOne(account), true, true), 'migrated');
+  const firstAvatar = (await User.findOne(account)).avatarKey;
+  assert.deepEqual(objects.get(firstAvatar).bytes, jpeg);
+  const staged = await stage(token, 'avatars', jpeg, 'image/jpeg');
+  assert.equal((await request('/users/me', 'PUT', { avatar: staged.key }, other.json.token)).status, 400);
+  const updated = await request('/users/me', 'PUT', { avatar: staged.key }, token);
+  assert.equal(updated.status, 200);
+  assert.equal(objects.has(firstAvatar), false);
+  const avatarLink = await request('/users/me/avatar', 'GET', undefined, token);
+  assert.equal(avatarLink.json.key, updated.json.avatar);
+  assert.equal(new URL(avatarLink.json.url).pathname, '/' + updated.json.avatar);
+  assert.equal((await request('/users/me/avatar', 'GET', undefined, other.json.token)).status, 404);
+  assert.equal((await User.findOne(account)).avatar, null);
+  assert.equal((await request('/users/me', 'PUT', { avatar: null }, token)).status, 200);
+  assert.equal(objects.has(updated.json.avatar), false);
+
   const enforce = limit('test.budget', { account: 2, seconds: 900 });
   const dummyRequest = { user: { userId: 'local-audit-budget' } };
   const observe = async () => {
@@ -313,11 +375,13 @@ test('supported app security flows on a disposable local MongoDB replica set', {
     assert.equal((await request('/health-profiles', 'GET', undefined, token)).json.weight, 75);
   } finally {
     savedDelete.mock.restore();
+    assert.ok(objects.has(stored.objectKey));
   }
   assert.equal((await request('/users/me', 'DELETE', { confirmation: 'DELETE', password: updatedPassword, reason: 'scan-accuracy' }, token)).status, 204);
   assert.equal((await request('/users/me', 'GET', undefined, token)).status, 401);
   assert.equal((await request('/users/me/deletion-summary', 'GET', undefined, token)).status, 401);
   assert.equal((await request('/users/me', 'GET', undefined, other.json.token)).status, 200);
+  assert.equal(objects.has(stored.objectKey), false);
   for (const name of ['HealthProfile', 'MealPhoto', 'ConsumptionRecord', 'DailyIntake', 'SavedFood', 'Alert']) {
     assert.equal(await mongoose.model(name).countDocuments({ user_id: signup.json.user.user_id }), 0);
   }

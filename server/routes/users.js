@@ -1,6 +1,7 @@
 const router = require('express').Router();
 const bcrypt = require('bcryptjs');
-const { imageSize } = require('image-size');
+const r2 = require('../r2');
+const cleanup = require('../photoCleanup');
 const auth = require('../middleware/auth');
 const User = require('../models/User');
 const { event, limit } = require('../security');
@@ -8,7 +9,6 @@ const { text } = require('../input');
 const { withWrite, withUserWrite } = require('../transactions');
 const { clearFor } = require('../emailChallenge');
 const GoogleSignIn = require('../models/GoogleSignIn');
-const { inspectPhoto } = require('../imageInput');
 const publicUser = require('../userProfile');
 
 const HealthProfile = require('../models/HealthProfile');
@@ -64,18 +64,19 @@ router.get('/me/deletion-summary', auth, auth.requireAccount, limit('account.del
 });
 
 const avatarNames = require('../../client/src/utils/avatarNames');
-function validAvatar(value) {
-  if (typeof value === 'string' && Object.hasOwn(avatarNames, value)) return true;
-  const prefix = 'data:image/jpeg;base64,';
-  if (typeof value !== 'string' || value.length > 48000 || !value.startsWith(prefix)) return false;
-  const encoded = value.slice(prefix.length);
-  const bytes = Buffer.from(encoded, 'base64');
-  if (bytes.toString('base64') !== encoded || inspectPhoto(bytes) !== 'image/jpeg') return false;
+
+router.get('/me/avatar', auth, async (req, res) => {
+  const owner = req.user.userId;
   try {
-    const { width, height } = imageSize(bytes);
-    return width === 192 && height === 192;
-  } catch { return false; }
-}
+    const user = await User.findOne({ user_id: owner, deletingAt: null }).select('avatarKey').lean();
+    if (!user?.avatarKey) return res.sendStatus(404);
+    const url = await r2.download(user.avatarKey, owner, 'avatars');
+    return res.json({ url, key: user.avatarKey });
+  } catch {
+    event('profile.avatar_read_failed');
+    return res.sendStatus(503);
+  }
+});
 
 router.put('/me', auth, async (req, res) => {
   const { first_name, last_name, phone_number, avatar, displayName, profileAge, calorieGoal, motionPreference, mealReminder } = req.body || {};
@@ -88,7 +89,8 @@ router.put('/me', auth, async (req, res) => {
     || (calorieGoal != null && (!Number.isInteger(calorieGoal) || calorieGoal < 1 || calorieGoal > 20000))) {
     return res.status(400).json({ message: 'Enter valid profile details.' });
   }
-  if (avatar != null && !validAvatar(avatar)) {
+  const upload = r2.owns(avatar, req.user.userId, 'avatars', true);
+  if (avatar != null && !upload && !(typeof avatar === 'string' && Object.hasOwn(avatarNames, avatar))) {
     return res.status(400).json({ message: 'Choose a valid profile photo and try again.' });
   }
 
@@ -96,7 +98,10 @@ router.put('/me', auth, async (req, res) => {
   if (first_name !== undefined) update['name.first'] = first_name.trim();
   if (last_name !== undefined) update['name.last'] = last_name.trim();
   if (phone_number !== undefined) update.phone_number = phone_number ? [phone_number.trim()] : [];
-  if (avatar !== undefined) update.avatar = avatar;
+  if (avatar !== undefined) {
+    update.avatar = upload ? null : avatar;
+    update.avatarKey = null;
+  }
   if (displayName !== undefined) update.displayName = displayName.trim();
   if (profileAge !== undefined) update.profileAge = profileAge;
   if (mealReminder !== undefined) update.mealReminder = mealReminder;
@@ -105,14 +110,23 @@ router.put('/me', auth, async (req, res) => {
   const userId = req.user.userId;
 
   try {
-    const user = await withUserWrite(userId, session => User.findOneAndUpdate(
-      { user_id: userId, deletingAt: null, sessionVersion: req.user.sessionVersion || { $in: [0, null] } }, { $set: update }, { session, new: true, runValidators: true }
-    ).select('+password'));
-    if (!user) return res.sendStatus(401);
+    if (upload) update.avatarKey = await cleanup.stageCopy(await r2.readUpload(avatar, userId, 'avatars'));
+    const { user, obsolete } = await withUserWrite(userId, async session => {
+      const filter = { user_id: userId, deletingAt: null, sessionVersion: req.user.sessionVersion || { $in: [0, null] } };
+      const previous = avatar === undefined ? null : await User.findOne(filter).select('avatarKey').session(session).lean();
+      const user = await User.findOneAndUpdate(filter, { $set: update }, { session, new: true, runValidators: true }).select('+password');
+      if (!user) throw Object.assign(new Error('Account unavailable'), { status: 401 });
+      if (upload) await cleanup.retain(update.avatarKey, session);
+      const obsolete = previous?.avatarKey ? [previous.avatarKey] : [];
+      await cleanup.enqueue(obsolete, session);
+      return { user, obsolete };
+    });
+    if (upload) await r2.remove(avatar).catch(() => event('photo.staging_cleanup_pending'));
+    await cleanup.drain(obsolete);
     res.set('Cache-Control', 'no-store').json(publicUser(user));
   } catch (error) {
     event('profile.update_failed');
-    res.status(error.status === 401 ? 401 : 500).json({ message: 'Couldn’t update your account. Try again.' });
+    res.status([400, 401, 410, 503].includes(error.status) ? error.status : 500).json({ message: 'Couldn’t update your account. Try again.' });
   }
 });
 
@@ -137,15 +151,20 @@ router.delete('/me', auth, auth.requireAccount, limit('account.delete', { ip: 16
       return res.status(403).json({ message: 'Sign in again with Google, then return here to delete your account.' });
     }
 
-    await withWrite(async session => {
+    const obsolete = await withWrite(async session => {
       const locked = await User.findOneAndUpdate({ ...filter, sessionVersion: user.sessionVersion || { $in: [0, null] } },
         { $set: { deletingAt: new Date() } }, { session });
       if (!locked) throw Object.assign(new Error('Account unavailable'), { status: 401 });
+      const photos = await MealPhoto.find({ user_id: filter.user_id }).select('objectKey').session(session).lean();
+      const keys = [locked.avatarKey, ...photos.map(photo => photo.objectKey)].filter(Boolean);
+      await cleanup.enqueue(keys, session);
       for (const model of personalModels) await model.deleteMany({ user_id: filter.user_id }, { session });
       await GoogleSignIn.deleteMany({ userId: filter.user_id }, { session });
       await clearFor(user.email, session);
       await User.deleteOne({ _id: user._id }, { session });
+      return keys;
     }, { requireTransaction: true });
+    await cleanup.drain(obsolete);
     event('account.deleted');
     if (reason) event('account.deletion_reason.' + reason);
     res.sendStatus(204);

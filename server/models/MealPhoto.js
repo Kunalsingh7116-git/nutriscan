@@ -5,7 +5,8 @@ const schema = new mongoose.Schema({
   user_id: { type: String, required: true },
   digest: { type: String, required: true },
   mime: { type: String, required: true },
-  data: { type: Buffer, required: true },
+  objectKey: { type: String, required() { return !this.data; } },
+  data: { type: Buffer, select: false }, // Legacy records only.
 }, { timestamps: true });
 schema.index({ user_id: 1, digest: 1 }, { unique: true });
 

@@ -25,11 +25,27 @@ async function check() {
     page.on('pageerror', e => errors.push(e.stack || e.message));
     let guest = true;
     let avatar = null;
+    let jpeg;
     const photos = ['Toast', 'Rice bowl', 'Salad'].map((meal_name, i) =>
       ({ meal_name, record_id: String(i), photo_id: String(i + 1), time: '12:10' }));
     await page.route('**/*', async route => {
       const url = new URL(route.request().url());
+      if (url.origin === 'https://private.example.test') {
+        assert.equal(route.request().headers().authorization, undefined);
+        if (route.request().method() === 'PUT') {
+          jpeg = route.request().postDataBuffer();
+          return route.fulfill({ status: 200, headers: { 'Access-Control-Allow-Origin': origin } });
+        }
+        return route.fulfill({ contentType: 'image/jpeg', body: jpeg });
+      }
       if (url.origin !== origin) return route.abort();
+      if (url.pathname === '/api/meal-photos/presign') return route.fulfill({ json: {
+        key: 'pending/fixture/avatars/photo.jpg', url: 'https://private.example.test/photo.jpg',
+        headers: { 'Content-Type': 'image/jpeg', 'If-None-Match': '*' },
+      } });
+      if (url.pathname === '/api/users/me/avatar') return route.fulfill({
+        json: { key: avatar, url: 'https://private.example.test/photo.jpg' },
+      });
       if (!url.pathname.startsWith('/api/')) return route.continue();
       if (url.pathname.startsWith('/api/meal-photos/')) return route.fulfill({
         contentType: 'image/webp', path: path.join(__dirname, '../client/src/assets/meal-bowl.webp'),
@@ -41,7 +57,7 @@ async function check() {
       if (url.pathname === '/api/auth/password-reset') return route.fulfill({ status: 204 });
       if (url.pathname === '/api/users/me' && route.request().method() === 'PUT') {
         const updates = route.request().postDataJSON();
-        if (Object.hasOwn(updates, 'avatar')) avatar = updates.avatar;
+        if (Object.hasOwn(updates, 'avatar')) avatar = updates.avatar?.replace(/^pending\//, 'users/') || null;
       }
       const responses = {
         '/api/auth/guest': { needsName: true },
@@ -156,7 +172,8 @@ async function check() {
         await page.getByLabel('Rotate right').tap();
         await page.getByRole('button', { name: 'Use photo' }).tap();
         await page.waitForSelector(nav + ' .nav-avatar img');
-        assert.ok(avatar.startsWith('data:image/jpeg;base64,') && avatar.length <= 48000);
+        assert.equal(avatar, 'users/fixture/avatars/photo.jpg');
+        assert.ok(jpeg.length <= 36000);
         assert.equal(await page.locator(nav + ' .nav-avatar img').evaluate(async img => {
           await img.decode(); return img.naturalWidth;
         }), 192);

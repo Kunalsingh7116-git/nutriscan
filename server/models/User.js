@@ -20,7 +20,8 @@ const UserSchema = new mongoose.Schema({
   motionPreference: { type: String, enum: ['full', 'reduced', 'system'] },
   password: { type: String, select: false, required() { return !this.google_sub && !this.isGuest; } },
   phone_number: [String],
-  avatar: String,
+  avatar: String, // Built-in avatar or legacy data URI
+  avatarKey: String,
   deletingAt: { type: Date, select: false },
   sessionVersion: { type: Number, default: 0, select: false },
   writeVersion: { type: Number, default: 0, select: false },

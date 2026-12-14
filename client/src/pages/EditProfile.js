@@ -10,6 +10,7 @@ import AvatarEditor, { Portrait } from '../components/AvatarEditor';
 import { accountName } from '../components/ProfileIdentity';
 import DeleteAccountAction from '../components/DeleteAccountAction';
 import api from '../utils/api';
+import { prepareAvatar } from '../utils/privatePhotos';
 import { preloadRoute } from '../utils/routeLoaders';
 import './Profile.css';
 
@@ -48,6 +49,7 @@ export default function EditProfile() {
     try {
       if (Object.keys(personal).length) {
         const updates = { ...personal };
+        if (Object.hasOwn(updates, 'avatar')) updates.avatar = await prepareAvatar(updates.avatar);
         if (!user?.name?.last && !updates.last_name?.trim()) delete updates.last_name;
         const { data } = await api.put('/users/me', updates);
         setUser(previous => ({ ...previous, ...data }));
