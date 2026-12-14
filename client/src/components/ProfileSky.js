@@ -2,7 +2,6 @@ import { motion, useSpring } from 'motion/react';
 import './Sky.css';
 import { Link } from 'react-router-dom';
 import { Settings } from 'lucide-react';
-import { ProfileAvatar } from './ProfileIdentity';
 import useReducedMotion from '../hooks/useReducedMotion';
 
 const spring = { stiffness: 360, damping: 19, mass: .68 };
@@ -88,10 +87,10 @@ export function Sky({ children, action, className = '' }) {
   </header>;
 }
 
-export default function ProfileSky({ user }) {
+export default function ProfileSky({ user, children }) {
   const reduced = useReducedMotion();
   return <Sky action={!user.isGuest && <Link to="/profile/account" className="icon-button sky-settings" aria-label="Open account settings"
       viewTransition={!reduced}><Settings size={19} aria-hidden="true" /></Link>}>
-    <ProfileAvatar user={user} shared />
+    {children}
   </Sky>;
 }

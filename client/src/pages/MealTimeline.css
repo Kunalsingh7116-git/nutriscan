@@ -6,9 +6,32 @@
 .log-calendar .tab-head { margin: 0 0 6px; gap: 4px; }
 .pick-log-day, .week-controls, .week-controls button { display: flex; align-items: center; gap: 5px; }
 .pick-log-day { position: relative; cursor: pointer; font-weight: 750; font-size: 14px; min-height: 40px; padding-left: 4px; }
-.pick-log-day:focus-within { outline: 2px solid var(--accent); }
+.meal-timeline .log-calendar.tab-card {
+  background: linear-gradient(155deg,#d2f1ff,#f3fffa); border: 1px solid white; border-radius: 26px;
+}
+.log-month { display: flex; align-items: center; background: white; padding: 2px; border-radius: 99px; box-shadow: 0 3px 9px #275c7614; }
+.log-month > button:not(.pick-log-day) {
+  display: grid; place-items: center; min-width: 34px; height: 36px; background: #e7f7ff;
+  border-radius: 50%; border: none; cursor: pointer; color: #1b4d3e;
+}
+.log-month .pick-log-day { padding: 0 6px; min-height: 37px; }
+.log-month .pick-log-day svg { display: none; }
+.log-calendar .tab-head { flex-wrap: wrap; justify-content: space-between; }
+.log-calendar .week-controls { background: #ffffffb8; padding: 0 2px; border-radius: 99px; }
+.log-calendar .day-strip button { border-radius: 99px; padding: 8px 0 14px; background: #ffffffbd; }
+.log-calendar .day-strip .pill-fill { background: #1b4d3e; }
+.logged-dot { position: absolute; left: calc(50% - 2.5px); bottom: 5px; width: 5px; height: 5px; border-radius: 50%; background: #188861; }
+.day-strip button[aria-pressed=true] .logged-dot { background: #adfbd4; }
+@media(max-width: 370px) {
+  .log-month .pick-log-day { padding: 0 3px; }
+  .log-month > button:not(.pick-log-day) { min-width: 29px; }
+  .log-calendar .week-controls button { min-width: 26px; font-size: 12px; }
+  .log-calendar .tab-head { justify-content: center; }
+  .week-controls button { padding: 0 3px; }
+}
 .week-controls { gap: 0; }
 .week-controls button { min-height: 40px; min-width: 32px; border: 0; color: var(--accent); background: none; font-size: 13px; font-weight: 700; justify-content: center; cursor: pointer; }
+.log-calendar .day-strip { overflow: clip; touch-action: pan-y pinch-zoom; }
 .day-strip { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap: clamp(3px,1vw,9px); margin: 0; }
 .day-strip button { padding: 10px 0; border-radius: 16px; font-size: 17px; }
 .day-strip small { display: block; font: 550 11px/1.5 var(--heading); margin-bottom: 2px; overflow: hidden; }
@@ -36,6 +59,9 @@
 .log-floating { position: fixed; bottom: calc(var(--workspace-dock-clearance, 42px) - 6px); right: max(18px, calc((100vw - 720px) / 2)); z-index: 8; }
 .log-floating .btn { box-shadow: 0 7px 19px #163a3040; padding: 13px 21px; min-height: 50px; }
 @media(min-width:861px) { .log-floating { right: max(40px, calc((100vw - 1000px) / 2)); } }
+@media(max-width: 480px) and (max-height: 750px) {
+  .meal-timeline > .tab-empty + .log-floating { position: static; margin: 12px auto 0; width: fit-content; }
+}
 @media(max-width: 380px) {
   .day-strip button { padding-inline: 0; font-size: 15px; border-radius: 14px; }
   .pick-log-day { font-size: 12px; gap: 3px; }

@@ -1,35 +1,92 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { CalendarDays, ChevronLeft, ChevronRight, X } from 'lucide-react';
-import { motion } from 'motion/react';
+import { AnimatePresence, motion, useIsPresent } from 'motion/react';
 import { spring, useToday } from './TabKit';
 import useReducedMotion from '../hooks/useReducedMotion';
 import { dateKey } from '../utils/mealDate';
 import api from '../utils/api';
 import './Calendar.css';
 
+export function useMealDays(first, last = first) {
+  const [days, setDays] = useState([]);
+  useEffect(() => {
+    if (!first) return;
+    const controller = new AbortController();
+    const months = first === last ? [first] : [first, last];
+    Promise.all(months.map(month => api.get('/consumption/days', { params: { month }, signal: controller.signal })))
+      .then(results => {
+        if (!controller.signal.aborted) setDays(results.flatMap(({ data }) => Array.isArray(data) ? data : []));
+      })
+      .catch(() => { /* Selection still works offline. */ });
+    return () => controller.abort();
+  }, [first, last]);
+  return new Set(days);
+}
+
+const slide = {
+  enter: direction => ({ x: direction * 72 + '%', opacity: 0 }),
+  center: { x: 0, opacity: 1 },
+  leave: direction => ({ x: direction * -72 + '%', opacity: 0 }),
+};
+
+function DatePage({ children, direction }) {
+  const present = useIsPresent();
+  return <motion.div className="date-page" aria-hidden={!present || undefined} inert={present ? undefined : ''}
+    variants={slide} custom={direction} initial="enter" animate="center" exit="leave"
+    transition={{ ...spring, opacity: { duration: .15 } }}>{children}</motion.div>;
+}
+
+export function DateSlide({ page, onStep, children }) {
+  const reduced = useReducedMotion();
+  const previous = useRef(page);
+  const start = useRef(null);
+  const swiped = useRef(false);
+  const direction = page >= previous.current ? 1 : -1;
+  useLayoutEffect(() => { previous.current = page; }, [page]);
+  return <div className="date-viewport"
+    onPointerDownCapture={event => {
+      swiped.current = false;
+      start.current = event.isPrimary ? { x: event.clientX, y: event.clientY } : null;
+    }}
+    onPointerCancel={() => { start.current = null; }}
+    onPointerUpCapture={event => {
+      if (!start.current || !event.isPrimary) return;
+      const dx = event.clientX - start.current.x;
+      const dy = event.clientY - start.current.y;
+      start.current = null;
+      if (Math.abs(dx) > Math.max(34, Math.abs(dy) * 1.4)) {
+        swiped.current = true;
+        onStep(dx < 0 ? 1 : -1);
+      }
+    }}
+    onClickCapture={event => {
+      if (swiped.current && event.detail) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+    }}>
+    {reduced ? children : <AnimatePresence initial={false} custom={direction}>
+      <DatePage key={page} direction={direction}>{children}</DatePage>
+    </AnimatePresence>}
+  </div>;
+}
+
 function CalendarPanel({ anchor, value, today, onPick, close, marked }) {
   const ref = useRef(null);
   const reduced = useReducedMotion();
   const [month, setMonth] = useState((value || today).slice(0, 7));
-  const [meals, setMeals] = useState([]);
+  const meals = useMealDays(marked ? null : month);
   const day = new Date(month + '-01T12:00');
   const count = new Date(day.getFullYear(), day.getMonth() + 1, 0).getDate();
   const dots = new Set(marked || meals);
   function move(step) {
+    if ((step > 0 && month >= today.slice(0, 7)) || (step < 0 && month === '0001-01')) return;
     const next = new Date(day);
     next.setMonth(next.getMonth() + step);
     setMonth(dateKey(next).slice(0, 7));
   }
 
-  useEffect(() => {
-    if (marked) return;
-    const controller = new AbortController();
-    api.get('/consumption/days', { params: { month }, signal: controller.signal })
-      .then(({ data }) => { if (!controller.signal.aborted && Array.isArray(data)) setMeals(data); })
-      .catch(() => { /* A failed dot lookup must not block date selection. */ });
-    return () => controller.abort();
-  }, [month, marked]);
 
   useLayoutEffect(() => {
     const el = ref.current;
@@ -63,15 +120,17 @@ function CalendarPanel({ anchor, value, today, onPick, close, marked }) {
     <motion.div initial={reduced ? false : { y: -9, scale: .93, opacity: 0 }}
       animate={{ y: 0, scale: 1, opacity: 1 }} transition={spring}>
       <header>
+        <div className="month-capsule">
         <motion.button type="button" aria-label="Previous month" disabled={month === '0001-01'}
           onClick={() => move(-1)} whileTap={tap} transition={spring}><ChevronLeft size={19} /></motion.button>
         <strong aria-live="polite">{day.toLocaleDateString('en', { month: 'long', year: 'numeric' })}</strong>
         <motion.button type="button" aria-label="Next month" disabled={month >= today.slice(0, 7)}
           onClick={() => move(1)} whileTap={tap} transition={spring}><ChevronRight size={19} /></motion.button>
+        </div>
         <button type="button" aria-label="Close calendar" onClick={close}><X size={16} /></button>
       </header>
-      <motion.div key={month} className="ns-month" initial={reduced ? false : { x: 6, opacity: .55 }}
-        animate={{ x: 0, opacity: 1 }} transition={spring}>
+      <DateSlide page={month} onStep={move}>
+      <div className="ns-month">
         {['Mo','Tu','We','Th','Fr','Sa','Su'].map(label => <small key={label}>{label}</small>)}
         {Array.from({ length: count }, (_, i) => {
           const key = month + '-' + String(i + 1).padStart(2, '0');
@@ -82,7 +141,8 @@ function CalendarPanel({ anchor, value, today, onPick, close, marked }) {
             aria-label={key + (dot ? marked ? ', alerts' : ', meals logged' : '')} whileTap={tap}
             transition={spring} onClick={() => onPick(key)}>{i + 1}{dot && <i />}</motion.button>;
         })}
-      </motion.div>
+      </div>
+      </DateSlide>
       <footer><span>● {marked ? 'Alerts' : 'Meals logged'}</span>
         {marked && <button type="button" onClick={() => onPick('')}>All dates</button>}
         <button type="button" onClick={() => onPick(today)}>Today</button>

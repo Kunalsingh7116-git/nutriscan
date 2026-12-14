@@ -1,0 +1,20 @@
+.food-avatar { display: block; width: 100%; height: 100%; border-radius: 50%; overflow: hidden; }
+.food-character, .food-eye { transform-origin: center; transform-box: fill-box; }
+html[data-motion=full] .food-character { animation: foodie-float 3.6s ease-in-out infinite; }
+html[data-motion=full] .food-eye { animation: foodie-blink 5s ease-in-out infinite; }
+html[data-motion=full] .face-berry .food-character { animation: foodie-hop 2.7s ease-in-out infinite; }
+html[data-motion=full] .face-flame .food-character { animation: foodie-flame 1.9s ease-in-out infinite; }
+@keyframes foodie-float { 50% { transform: translateY(-3px) rotate(-4deg); } }
+@keyframes foodie-blink { 0%,42%,48%,100% { transform: scaleY(1); } 45% { transform: scaleY(.1); } }
+@keyframes foodie-hop { 50% { transform: translateY(-6px) rotate(6deg); } 60% { transform: scale(1.05,.91); } }
+@keyframes foodie-flame { 50% { transform: scale(.96,1.08); filter: drop-shadow(0 0 4px #ff9a28); } }
+.nav-avatar {
+  display: grid; place-items: center; flex: none; width: 22px; height: 22px;
+  border-radius: 50%; background: #cfede2; color: #1b4d3e; font: 800 12px var(--heading);
+  box-shadow: 0 0 0 1px white; transition: box-shadow .22s;
+}
+.nav-avatar img { width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
+.sidebar-nav .nav-avatar { width: 28px; height: 28px; }
+.mobile-nav-item.active .nav-avatar, .sidebar-nav .active .nav-avatar, .sidebar-account.on-profile .account-avatar {
+  box-shadow: 0 0 0 1px white, 0 0 0 3px #1b4d3e;
+}

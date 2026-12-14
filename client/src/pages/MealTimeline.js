@@ -1,4 +1,4 @@
-import Calendar from '../components/Calendar';
+import Calendar, { DateSlide, useMealDays } from '../components/Calendar';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { AnimatePresence, LayoutGroup, motion } from 'motion/react';
@@ -26,27 +26,54 @@ function shift(date, steps) {
   return dateKey(day);
 }
 
-function DayStrip({ date, today, select }) {
-  const last = date > shift(today, -3) ? today : shift(date, 3);
+function DayStrip({ date, today, select, logged }) {
+  // Keep seven-day pages anchored to today so a swipe never repeats part of the last week.
+  const distance = Math.round((Date.parse(today) - Date.parse(date)) / 86400000);
+  const last = shift(today, -7 * Math.floor(distance / 7));
+  const reduced = useReducedMotion();
+  const tap = reduced ? undefined : { scale: .84 };
+  function moveMonth(step) {
+    const current = new Date(date + 'T12:00');
+    const next = new Date(current);
+    next.setMonth(current.getMonth() + step + 1, 0);
+    next.setDate(Math.min(next.getDate(), current.getDate()));
+    select(dateKey(next) > today ? today : dateKey(next));
+  }
+  const dots = useMealDays(shift(last, -6).slice(0, 7), last.slice(0, 7));
+  if (logged !== undefined) {
+    if (logged) dots.add(date);
+    else dots.delete(date);
+  }
+  function moveWeek(direction) {
+    const next = shift(date, direction * 7);
+    select(next > today ? today : next);
+  }
   const days = Array.from({ length: 7 }, (_, index) => {
     const value = shift(last, index - 6);
     const stamp = new Date(value + 'T12:00');
     return { value, description: stamp.toLocaleDateString(undefined, { dateStyle: 'full' }),
-      label: <><small>{stamp.toLocaleDateString(undefined, { weekday: 'short' })}</small>{stamp.getDate()}</> };
+      label: <><small>{stamp.toLocaleDateString(undefined, { weekday: 'short' })}</small>{stamp.getDate()}{dots.has(value) && <i className="logged-dot" />}</> };
   });
   return <section className="tab-card log-calendar" aria-label="Food log dates">
     <div className="tab-head">
-      <Calendar className="pick-log-day" label="Choose food log date" value={date} onChange={select}>
-        {new Date(date + 'T12:00').toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}
-        <ChevronDown size={15} />
-      </Calendar>
+      <div className="log-month">
+        <motion.button type="button" aria-label="Previous month" whileTap={tap} transition={spring}
+          onClick={() => moveMonth(-1)}><ChevronLeft size={17} /></motion.button>
+        <Calendar className="pick-log-day" label="Choose food log date" value={date} onChange={select}>
+          {new Date(date + 'T12:00').toLocaleDateString('en', { month: 'long', year: 'numeric' })}
+        </Calendar>
+        <motion.button type="button" aria-label="Next month" disabled={date.slice(0, 7) === today.slice(0, 7)}
+          whileTap={tap} transition={spring} onClick={() => moveMonth(1)}><ChevronRight size={17} /></motion.button>
+      </div>
       <div className="week-controls">
-        <button aria-label="Previous week" onClick={() => select(shift(date, -7))}><ChevronLeft size={17} /></button>
+        <button aria-label="Previous week" onClick={() => moveWeek(-1)}><ChevronLeft size={17} /></button>
         <button disabled={date === today} onClick={() => select(today)}>Today</button>
-        <button aria-label="Next week" disabled={date === today} onClick={() => select(shift(date, 7) > today ? today : shift(date, 7))}><ChevronRight size={17} /></button>
+        <button aria-label="Next week" disabled={date === today} onClick={() => moveWeek(1)}><ChevronRight size={17} /></button>
       </div>
     </div>
-    <PillRow className="day-strip" label="Select day" value={date} options={days} onChange={select} />
+    <DateSlide page={last} onStep={moveWeek}>
+      <PillRow className="day-strip" label="Select day" value={date} options={days} onChange={select} />
+    </DateSlide>
   </section>;
 }
 
@@ -118,7 +145,7 @@ export default function MealTimeline() {
 
   return <div className="page sky-tab meal-timeline">
     <SkyHeader title="Food Log" badge={<><Utensils size={14} />{day?.meals ? <><Tech counter>{whole.format(total)}</Tech> kcal logged</> : 'Meal history'}</>} />
-    <DayStrip date={date} today={today} select={day => setParams(day === today ? {} : { date: day }, { replace: true })} />
+    <DayStrip logged={day?.meals?.length} date={date} today={today} select={day => setParams(day === today ? {} : { date: day }, { replace: true })} />
     <PillRow label="Meal filters" options={['All', ...types]} value={filter} onChange={setFilter} />
     <div className="tab-head">
       <h2>{date === today ? 'Today’s meals' : new Date(date + 'T12:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</h2>
