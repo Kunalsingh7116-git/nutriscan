@@ -44,7 +44,11 @@ module.exports = async function checkOnboarding(page, origin) {
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
   }
   async function overview() {
-    await page.waitForSelector('.fuel-ring');
+    await page.waitForSelector('.fuel-ring').catch(async error => {
+      console.log('Overview check', new URL(page.url()).pathname, { signedIn },
+        (await page.locator('body').innerText()).slice(0, 320));
+      throw error;
+    });
     assert.equal(new URL(page.url()).pathname, '/dashboard');
     assert.match(await page.locator('.fuel-ring').textContent(), /2,000 kcal/);
     assert.match(await page.locator('.fuel-water').textContent(), /2,000 ml/);
@@ -110,7 +114,7 @@ module.exports = async function checkOnboarding(page, origin) {
   await page.goto(origin + '/login');
   await page.fill('#login-email', 'sam@example.test');
   await page.fill('#login-password', 'Synthetic password 1');
-  await page.locator('.auth-submit').tap();
+  await page.getByRole('button', { name: 'Sign In', exact: true }).click();
   await overview();
   console.log('PASS email registration, protected route, header skip and subsequent login');
   await page.unroute('**/api/**', respond);
