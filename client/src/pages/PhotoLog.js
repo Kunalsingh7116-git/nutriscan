@@ -5,7 +5,8 @@ import { ArrowLeft, Camera, Check, ChevronDown, CircleHelp, ImagePlus, RotateCcw
 import { SkyHeader, Tech, FoodSticker, spring } from '../components/TabKit';
 import MealTimeline from './MealTimeline';
 import './ScanReview.css';
-import MealCamera, { readMealPhoto } from '../components/MealCamera';
+import { acceptedPhotos, optimizePhoto, asDataURL } from '../utils/photo';
+import MealCamera from '../components/MealCamera';
 import StoredMealPhoto from '../components/StoredMealPhoto';
 import examplePhoto from '../assets/meal-bowl.webp';
 import api from '../utils/api';
@@ -21,8 +22,6 @@ const nutrients = ['calories', 'protein', 'carbs', 'fat', 'fiber', 'sugar', 'sod
 const summary = [['calories', 'Calories', 'kcal'], ['protein', 'Protein', 'g'], ['carbs', 'Carbs', 'g'], ['fat', 'Fat', 'g']];
 const moreNutrition = [['fiber', 'Fiber', 'g'], ['sugar', 'Sugar', 'g'], ['sodium', 'Sodium', 'mg'],
   ['saturatedFat', 'Saturated fat', 'g']];
-const acceptedPhotos = 'image/jpeg,image/png,image/webp,image/heic,image/heif';
-const maxPhotoMb = Number(process.env.REACT_APP_MAX_MEAL_PHOTO_MB) || 10;
 const cameraSpring = { type: 'spring', stiffness: 410, damping: 37 };
 
 function cameraClip(button, panel) {
@@ -77,7 +76,7 @@ function Scanner() {
   const librarySheet = useRef(null);
   const request = useRef(null);
   const saveIdentity = useRef(null);
-  const originalPhoto = useRef(null);
+  const optimizedPhoto = useRef(null);
   const cameraTrigger = useRef(null);
   const [cameraOrigin, setCameraOrigin] = useState(null);
   const [cameraHandoff, setCameraHandoff] = useState(false);
@@ -201,22 +200,18 @@ function Scanner() {
   async function scanFile(file, fromCamera = false) {
     if (!file) return;
     setError('');
-    if (file.size > maxPhotoMb * 1024 * 1024) {
-      setStage('start');
-      setError(`Choose a photo that is ${maxPhotoMb} MB or smaller.`);
-      return;
-    }
     setCameraHandoff(fromCamera);
     setStage('preparing');
     try {
-      const preview = await readMealPhoto(file);
-      originalPhoto.current = file;
+      const jpeg = await optimizePhoto(file);
+      const preview = await asDataURL(jpeg);
+      optimizedPhoto.current = jpeg;
       uploadedPhoto.current = null;
       setSavedFood(null);
       await analyze(preview, fromCamera);
     }
     catch {
-      setError('This photo couldn’t be opened. Try a JPEG, PNG, or WebP.');
+      setError('This photo couldn’t be opened. Try another image.');
       setStage('start');
     }
   }
@@ -247,7 +242,7 @@ function Scanner() {
     setError('');
     setExample(false);
     setSavedFood(null);
-    originalPhoto.current = null;
+    optimizedPhoto.current = null;
     uploadedPhoto.current = null;
     saveIdentity.current = null;
     setSaveChoice(null);
@@ -267,7 +262,7 @@ function Scanner() {
     try {
       const title = mealTitle(scan, items, answers, excluded);
       if (!savedFood && !uploadedPhoto.current) {
-        const { data } = await api.post('/meal-photos', originalPhoto.current, {
+        const { data } = await api.post('/meal-photos', optimizedPhoto.current, {
           headers: { 'Content-Type': 'application/octet-stream' },
         });
         uploadedPhoto.current = data.id;
@@ -323,7 +318,7 @@ function Scanner() {
         <Link className="inline-link" to={'/log-food/manual?date=' + logDate(params.get('date'))}>Log manually</Link>
       </nav>}
       <input ref={uploadInput} type="file" accept={acceptedPhotos} onChange={chooseFile} hidden />
-      <div className="log-scanner">
+      <div className={displayStage === 'start' ? 'log-scanner pb-28' : 'log-scanner'}>
         <section className="card photo-card" aria-label="Log a meal">
           {displayStage === 'start' && <div className="upload-panel meal-camera-host" data-camera-open={cameraVisible || undefined} style={cameraHostStyle}>
             <div {...idleAttributes}>
@@ -363,8 +358,9 @@ function Scanner() {
           </dialog>}
           {!cameraProcessing && (stage === 'preparing' || stage === 'analyzing') && <div className="upload-panel" role="status">
             {photo && stage === 'analyzing' && <img className="meal-photo" src={photo} alt="Meal awaiting analysis" />}
-            <div className="spinner" aria-hidden="true" />
-            <h2 tabIndex={-1} data-focus-target ref={heading}>{stage === 'preparing' ? 'Opening your photo…' : 'Scanning your meal…'}</h2>
+            <motion.div className="spinner" aria-hidden="true" animate={reducedMotion ? undefined : { opacity: [.55, 1, .55] }}
+              transition={{ repeat: Infinity, duration: 1.2, ease: 'easeInOut' }} />
+            <h2 tabIndex={-1} data-focus-target ref={heading}>{stage === 'preparing' ? 'Optimizing photo for AI scan…' : 'Scanning your meal…'}</h2>
             {stage === 'analyzing' && <button type="button" className="text-button" onClick={reset}>Cancel scan</button>}
           </div>}
 

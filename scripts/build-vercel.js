@@ -8,7 +8,7 @@ if (process.env.VERCEL_ENV === 'preview') {
 
 execSync('npm run build', {
   stdio: 'inherit',
-  env: { ...process.env, REACT_APP_MAX_MEAL_PHOTO_MB: '4', GENERATE_SOURCEMAP: 'false', INLINE_RUNTIME_CHUNK: 'false' },
+  env: { ...process.env, GENERATE_SOURCEMAP: 'false', INLINE_RUNTIME_CHUNK: 'false' },
 });
 
 // Keep Chromium out of regular builds. Run this isolated smoke test only when requested.

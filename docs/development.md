@@ -22,7 +22,7 @@ Run these from the repository root after [local setup](../README.md#run-locally)
 | `npm --prefix client test -- --watchAll=false --runInBand` | Run the client tests once. |
 | `npm run build` | Compile the client into `client/build`. |
 | `npm start` | Start Express. Set `NODE_ENV=production` and build first to serve both the client and API at [localhost:5000](http://localhost:5000). |
-| `npm run build:vercel` | Run the [hosted build](../scripts/build-vercel.js) with its 4 MB photo limit. |
+| `npm run build:vercel` | Run the [hosted build](../scripts/build-vercel.js) with client-side JPEG optimization. |
 
 ## Build for Android
 
@@ -57,10 +57,16 @@ Install `android/app/build/outputs/apk/debug/app-debug.apk` on an Android phone 
 3. If using Google sign-in, register the deployed origin’s callback URL. Set environment variables separately for each Vercel environment you use.
 4. Check guest access, registration, scan review and meal logging. On a supported browser, allow notifications under **Alerts**, then select **Test notification**. Scheduled delivery uses Vercel Queues and Web Push.
 
+## Device reminders
+
+The Android 1.5 wrapper schedules alarms locally. Install the new APK to get the bridge. Allow notifications and use the exact alarms link if Android requires special access. Without exact alarm access, Android may delay reminders. Test enable, disable, reboot and time zone changes with networking turned off after opt-in.
+
+On a Capacitor host, install and sync the matching version of `@capacitor/local-notifications`. On Cordova, use `cordova-plugin-local-notification`. The repository ships the Android WebView, with no separate iOS binary. On iOS Safari, install to the Home Screen and open from there. Web Push uses the existing Vercel queue and requires connectivity. A wrapper with no system notification support can show reminders only while running.
+
 ## Troubleshooting
 
 - **Server setup is incomplete.** Check the database URI and use a freshly generated signing secret.
 - **Photo analysis failed.** Check provider credentials, model access and quota. Gemini takes priority if both keys are set. Use **Try an example scan** to test the review UI without a provider.
-- **Photo rejected.** Try a JPEG, PNG or WebP within the upload limit. The hosted build accepts up to 4 MB and the default local build accepts up to 10 MB.
+- **Photo could not be opened.** The client decodes browser-supported formats and loads libheif for unsupported HEIC/HEIF. It caps the longest side at 1600 px and the JPEG below 2.2 MB to fit the 3 MiB JSON scan endpoint after base64 encoding. There is no input byte cutoff. Check that the source can be decoded and the device has enough memory.
 - **Camera unavailable.** Use HTTPS or localhost, allow camera access or choose **Upload a photo**.
 - **Google sign-in failed.** Check the callback URL and, on Android, the package name and signing certificate.

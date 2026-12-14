@@ -265,9 +265,14 @@ module.exports = async function checkTabs(page, origin) {
       assert.equal(await page.locator('.notification').count(), 3);
       await page.locator('.filter-date').tap();
       assert.equal(await page.locator('.clock-pill, .reminder-panel input[type=time]').count(), 0);
-      await page.getByText(/Smart reminders sent automatically/).waitFor();
+      await page.getByText(/Breakfast at 9 AM/).waitFor();
+      // Simulate an explicit denial, independent of the runner's notification policy.
+      await page.evaluate(() => {
+        Object.defineProperty(window, 'Notification', { configurable: true,
+          value: { permission: 'default', requestPermission: async () => 'denied' } });
+      });
       await page.locator('.reminder-switch').tap();
-      await page.locator('.reminder-panel [role=alert]').waitFor();
+      await page.getByText(/Allow notifications in your device/).waitFor();
       assert.equal(await page.locator('.reminder-switch').getAttribute('aria-checked'), 'false');
       await pill('Alert categories', 'Goals & Streaks');
       assert.equal(await page.locator('.notification').count(), 1);

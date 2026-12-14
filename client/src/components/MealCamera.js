@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Camera, Check, ChevronLeft, ImagePlus, RotateCcw, SwitchCamera, Volume2, X, Zap, ZapOff } from 'lucide-react';
 import { motion, useIsPresent } from 'motion/react';
 import useReducedMotion from '../hooks/useReducedMotion';
+import { acceptedPhotos, optimizePhoto } from '../utils/photo';
 import './MealCamera.css';
 
 function photoCanvas(source, width, height, scale = 1) {
@@ -15,21 +16,7 @@ function photoCanvas(source, width, height, scale = 1) {
   return canvas;
 }
 
-export async function readMealPhoto(file) {
-  const url = URL.createObjectURL(file);
-  try {
-    const image = new Image();
-    image.src = url;
-    await image.decode();
-    const scale = Math.min(1, 1280 / Math.max(image.naturalWidth, image.naturalHeight));
-    return photoCanvas(image, image.naturalWidth, image.naturalHeight, scale).toDataURL('image/jpeg', 0.86);
-  } finally {
-    URL.revokeObjectURL(url);
-  }
-}
-
 const framing = 'Fit the whole plate in the frame. Double-tap the viewfinder or use Flip camera to switch cameras.';
-const photoTypes = 'image/jpeg,image/png,image/webp,image/heic,image/heif';
 const cameraStartupTimeout = 15000;
 const pressSpring = { type: 'spring', stiffness: 520, damping: 33 };
 
@@ -41,6 +28,7 @@ function CameraControl({ disabled, ...props }) {
 }
 
 export default function MealCamera({ onCapture, onClose, processing, onCancelAnalysis }) {
+  const reducedMotion = useReducedMotion();
   const video = useRef(null);
   const title = useRef(null);
   const deviceCapture = useRef(null);
@@ -58,6 +46,7 @@ export default function MealCamera({ onCapture, onClose, processing, onCancelAna
   const [canTorch, setCanTorch] = useState(false);
   const [torch, setTorch] = useState(false);
   const [torchPending, setTorchPending] = useState(false);
+  const [optimizing, setOptimizing] = useState(false);
   const [capturing, setCapturing] = useState(false);
   const [shutterFlash, setShutterFlash] = useState(0);
   const [exitFrame, setExitFrame] = useState('');
@@ -199,10 +188,15 @@ export default function MealCamera({ onCapture, onClose, processing, onCancelAna
     }
   }
 
-  function choosePhoto(event) {
+  async function choosePhoto(event) {
     const file = event.target.files[0];
     event.target.value = '';
-    if (file) { setNotice(''); setPhoto(file); }
+    if (!file) return;
+    setNotice('');
+    setOptimizing(true);
+    try { setPhoto(await optimizePhoto(file)); }
+    catch { setNotice('This photo couldn’t be opened. Try another image.'); }
+    finally { setOptimizing(false); }
   }
 
   function retake() {
@@ -225,8 +219,8 @@ export default function MealCamera({ onCapture, onClose, processing, onCancelAna
       inert={!present ? '' : undefined} onKeyDown={event => {
       if (event.key === 'Escape' && !processing) { event.preventDefault(); onClose(); }
     }}>
-      <input ref={deviceCapture} type="file" accept="image/*" capture="environment" onChange={choosePhoto} hidden />
-      <input ref={upload} type="file" accept={photoTypes} onChange={choosePhoto} hidden />
+      <input ref={deviceCapture} type="file" accept={acceptedPhotos} capture="environment" onChange={choosePhoto} hidden />
+      <input ref={upload} type="file" accept={acceptedPhotos} onChange={choosePhoto} hidden />
       <h2 ref={title} className="meal-camera-sr" id="meal-camera-title" tabIndex={-1} data-focus-target>{processing ? 'Analyze meal photo' : photo ? 'Review photo' : 'Take a meal photo'}</h2>
       <div className="meal-camera-viewfinder" onPointerUp={photo ? undefined : tapViewfinder}>
         {photo ? (preview && <img src={preview} alt="Your captured meal photo" onError={() => setNotice('A preview isn’t available for this image. You can retake it or try using it.')} />)
@@ -256,8 +250,10 @@ export default function MealCamera({ onCapture, onClose, processing, onCancelAna
         {window.speechSynthesis && typeof window.SpeechSynthesisUtterance === 'function' &&
           <CameraControl className="meal-camera-icon meal-camera-help" aria-label="Read camera instructions" onClick={readInstructions}><Volume2 size={19} aria-hidden="true" /></CameraControl>}
       </>}
-      {processing ? <div className="meal-camera-actions meal-camera-progress" role="status">
-        <span>{processing === 'preparing' ? 'Preparing photo…' : 'Scanning your meal…'}</span>
+      {processing || optimizing ? <div className="meal-camera-actions meal-camera-progress" role="status">
+        <motion.span animate={reducedMotion ? undefined : { opacity: [.6, 1, .6] }} transition={{ repeat: Infinity, duration: 1.2 }}>
+          {optimizing || processing === 'preparing' ? 'Optimizing photo for AI scan…' : 'Scanning your meal…'}
+        </motion.span>
         {processing === 'analyzing' && <CameraControl className="meal-camera-action" onClick={onCancelAnalysis}>Cancel scan</CameraControl>}
       </div> : photo ? <div className="meal-camera-actions">
         <CameraControl className="meal-camera-action" onClick={retake}><RotateCcw size={17} aria-hidden="true" /> Retake</CameraControl>

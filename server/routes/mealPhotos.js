@@ -41,7 +41,7 @@ router.post('/', auth, uploadLimit, express.raw({ type: 'application/octet-strea
       if (existing) return sendPhotoId(res, existing);
     }
     event('photo.write_failed');
-    return res.status(500).json({ message: 'Couldn’t save the original photo. Try again.' });
+    return res.status(500).json({ message: 'Couldn’t save the photo. Try again.' });
   }
 });
 
@@ -63,7 +63,7 @@ router.get('/:id', auth, async (req, res) => {
 });
 
 router.use((error, req, res, next) => {
-  if (error.type === 'entity.too.large') return res.status(413).json({ message: `Choose a photo that is ${maxPhotoMb} MB or smaller.` });
+  if (error.type === 'entity.too.large') return res.status(413).json({ message: 'The optimized photo could not be stored. Please retry the scan.' });
   next(error);
 });
 

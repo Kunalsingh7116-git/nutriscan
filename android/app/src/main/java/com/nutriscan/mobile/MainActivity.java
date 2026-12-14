@@ -45,6 +45,9 @@ public class MainActivity extends Activity {
     private static final int PHOTO_REQUEST = 1;
     private static final int CAMERA_PERMISSION = 2;
 
+    private static final int NOTIFICATION_PERMISSION = 3;
+    private String bridgeToken;
+    private String pendingReminderToken;
     private WebView webView;
     private URI server;
     private ValueCallback<Uri[]> pendingPhoto;
@@ -69,9 +72,12 @@ public class MainActivity extends Activity {
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         CookieManager.getInstance().setAcceptThirdPartyCookies(webView, false);
 
+        MealReminders.restore(this);
+        webView.addJavascriptInterface(new ReminderBridge(), "NutriScanAlarmHost");
         webView.setWebViewClient(new WebViewClient() {
             @Override
             public void onPageStarted(WebView view, String url, Bitmap favicon) {
+                bridgeToken = null;
                 denyPendingCamera();
             }
 
@@ -106,6 +112,12 @@ public class MainActivity extends Activity {
 
             @Override
             public void onPageFinished(WebView view, String url) {
+                if (sameServer(Uri.parse(url)) && url.equals(view.getUrl()) && bridgeToken == null) {
+                    // Only the trusted top-level document gets this capability, never embedded frames.
+                    bridgeToken = java.util.UUID.randomUUID().toString();
+                    view.evaluateJavascript("window.NutriScanReminders={send:action=>window.NutriScanAlarmHost.send("
+                        + JSONObject.quote(bridgeToken) + ",action)};window.dispatchEvent(new Event('nutriscan:bridge-ready'));", null);
+                }
                 if (resetHistory && sameServer(Uri.parse(url))) {
                     view.clearHistory();
                     resetHistory = false;
@@ -142,7 +154,10 @@ public class MainActivity extends Activity {
                 cleanupCamera();
                 if (params.isCaptureEnabled() && openCamera()) return true;
                 try {
-                    startActivityForResult(params.createIntent(), PHOTO_REQUEST);
+                    // WebView can pass comma-separated extensions as an invalid Android MIME type.
+                    Intent picker = new Intent(Intent.ACTION_GET_CONTENT).setType("image/*")
+                        .addCategory(Intent.CATEGORY_OPENABLE);
+                    startActivityForResult(picker, PHOTO_REQUEST);
                 } catch (ActivityNotFoundException error) {
                     finishPhoto(null);
                 }
@@ -232,6 +247,12 @@ public class MainActivity extends Activity {
     @Override
     public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
         super.onRequestPermissionsResult(code, permissions, results);
+        if (code == NOTIFICATION_PERMISSION) {
+            String token = pendingReminderToken;
+            pendingReminderToken = null;
+            if (token != null) handleReminder(token, "enable", false);
+            return;
+        }
         if (code != CAMERA_PERMISSION) return;
         cameraPermissionInFlight = false;
         PermissionRequest request = pendingCamera;
@@ -242,6 +263,57 @@ public class MainActivity extends Activity {
         } else {
             request.deny();
         }
+    }
+
+    private final class ReminderBridge {
+        @android.webkit.JavascriptInterface
+        public void send(String token, String action) {
+            runOnUiThread(() -> handleReminder(token, action, true));
+        }
+    }
+
+    private void handleReminder(String token, String action, boolean prompt) {
+        if (isDestroyed() || isFinishing() || token == null || !token.equals(bridgeToken)
+            || webView.getUrl() == null || !sameServer(Uri.parse(webView.getUrl()))) return;
+        boolean failed = false;
+        try {
+            switch (action) {
+                case "enable":
+                    if (prompt && android.os.Build.VERSION.SDK_INT >= 33
+                        && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                        if (pendingReminderToken != null) return;
+                        pendingReminderToken = token;
+                        requestPermissions(new String[] { Manifest.permission.POST_NOTIFICATIONS }, NOTIFICATION_PERMISSION);
+                        return;
+                    }
+                    if (MealReminders.allowed(this)) {
+                        MealReminders.setEnabled(this, true);
+                        MealReminders.welcome(this);
+                    }
+                    break;
+                case "disable":
+                    pendingReminderToken = null;
+                    MealReminders.setEnabled(this, false);
+                    break;
+                case "test":
+                    if (MealReminders.enabled(this)) MealReminders.welcome(this);
+                    break;
+                case "exact":
+                    if (!MealReminders.exact(this) && MealReminders.enabled(this)) {
+                        startActivity(new Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                            Uri.parse("package:" + getPackageName())));
+                    }
+                    break;
+                case "status": break;
+                default: return;
+            }
+        } catch (RuntimeException error) {
+            if ("enable".equals(action)) MealReminders.setEnabled(this, false);
+            failed = true;
+        }
+        webView.evaluateJavascript("window.dispatchEvent(new CustomEvent('nutriscan:alarm',{detail:{action:"
+            + JSONObject.quote(action) + ",enabled:" + MealReminders.enabled(this) + ",allowed:"
+            + MealReminders.allowed(this) + ",exact:" + MealReminders.exact(this) + ",failed:" + failed + "}}))", null);
     }
 
     private static int effectivePort(String scheme, int port) {

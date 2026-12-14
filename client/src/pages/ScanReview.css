@@ -1,3 +1,9 @@
+/* Keep the last action reachable above the floating navigation and home indicator. */
+@media (max-width: 860px) {
+  .app-layout .page.photo-page:has(.log-scanner.pb-28) { padding-bottom: 0; }
+  .log-scanner.pb-28 { padding-bottom: max(calc(7rem + env(safe-area-inset-bottom, 0px)), var(--workspace-dock-clearance, 7rem)); }
+  .log-scanner.pb-28 .text-button { scroll-margin-bottom: var(--workspace-dock-clearance, 7rem); }
+}
 .scan-links {
   display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; max-width: 740px; margin: 8px auto 12px;
 }
