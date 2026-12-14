@@ -84,10 +84,9 @@ export default function Login({ welcome = false }) {
     if (!success) return;
     const timer = setTimeout(() => {
       login(success.user);
-      navigate('/dashboard', { replace: true });
     }, 360);
     return () => clearTimeout(timer);
-  }, [login, navigate, success]);
+  }, [login, success]);
 
   const onGoogleSuccess = useCallback(data => {
     setError('');

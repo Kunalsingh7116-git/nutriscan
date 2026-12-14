@@ -1,6 +1,6 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter } from 'react-router-dom';
 import { MotionProvider } from '../hooks/useReducedMotion';
 import AuthExperience from './AuthExperience';
 import Login from '../pages/Login';
@@ -34,27 +34,22 @@ test('reduced motion leaves sign-in immediately available', () => {
 test('the restored form submits the same credentials and completes sign-in', async () => {
   const user = { name: { first: 'Test' } };
   api.post.mockResolvedValue({ data: { user } });
-  render(<MotionProvider><MemoryRouter initialEntries={['/login']}><Routes>
-    <Route path="/login" element={<Login />} /><Route path="/dashboard" element={<h1>Dashboard</h1>} />
-  </Routes></MemoryRouter></MotionProvider>);
+  render(<MotionProvider><MemoryRouter initialEntries={['/login']}><Login /></MemoryRouter></MotionProvider>);
   fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'test@example.com' } });
   fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'example-password' } });
   expect(screen.getByLabelText('Password')).toHaveAttribute('type', 'password');
   fireEvent.click(screen.getByRole('button', { name: 'Sign In', exact: true }));
   expect(await screen.findByText('Signed in successfully.')).toBeVisible();
   expect(mockLogin).not.toHaveBeenCalled();
-  expect(await screen.findByRole('heading', { name: 'Dashboard' })).toBeVisible();
+  await waitFor(() => expect(mockLogin).toHaveBeenCalledWith(user));
   expect(api.post).toHaveBeenCalledWith('/auth/login', { email: 'test@example.com', password: 'example-password' }, expect.objectContaining({ signal: expect.anything() }));
-  expect(mockLogin).toHaveBeenCalledWith(user);
 });
 
 test('guest sign-in skips validation and disables both submits while pending', async () => {
   const user = { isGuest: true, name: { first: 'Guest' } };
   let finish;
   api.post.mockImplementation(() => new Promise(resolve => { finish = resolve; }));
-  render(<MotionProvider><MemoryRouter><Routes>
-    <Route path="/" element={<Login />} /><Route path="/dashboard" element={<h1>Dashboard</h1>} />
-  </Routes></MemoryRouter></MotionProvider>);
+  render(<MotionProvider><MemoryRouter><Login /></MemoryRouter></MotionProvider>);
   const guest = screen.getByRole('button', { name: 'Continue as Guest' });
   const signIn = screen.getByRole('button', { name: 'Sign In', exact: true });
   fireEvent.click(guest);
@@ -65,8 +60,7 @@ test('guest sign-in skips validation and disables both submits while pending', a
   expect(api.post).toHaveBeenCalledWith('/auth/guest', null, expect.objectContaining({ signal: expect.anything() }));
   finish({ data: { user } });
   expect(await screen.findByText('Guest session ready.')).toBeVisible();
-  expect(await screen.findByRole('heading', { name: 'Dashboard' })).toBeVisible();
-  expect(mockLogin).toHaveBeenCalledWith(user);
+  await waitFor(() => expect(mockLogin).toHaveBeenCalledWith(user));
 });
 
 test('first-time guests give their name before an account is created', async () => {
@@ -119,9 +113,7 @@ test('signup sends only email first and requires the emailed code to create an a
   const email = 'audit@example.test';
   const user = { name: { first: 'Audit' } };
   api.post.mockResolvedValueOnce({ status: 202 }).mockResolvedValueOnce({ data: { user } });
-  render(<MotionProvider><MemoryRouter initialEntries={['/register']}><Routes>
-    <Route path="/register" element={<Register />} /><Route path="/dashboard" element={<h1>Dashboard</h1>} />
-  </Routes></MemoryRouter></MotionProvider>);
+  render(<MotionProvider><MemoryRouter initialEntries={['/register']}><Register /></MemoryRouter></MotionProvider>);
   const values = { 'First name': 'Audit', 'Last name': 'Example', Email: email, Password: 'synthetic-test-password', 'Date of birth': '1999-01-01' };
   for (const [label, value] of Object.entries(values)) fireEvent.change(screen.getByLabelText(label), { target: { value } });
   fireEvent.click(screen.getByRole('button', { name: 'Send verification code' }));
@@ -130,7 +122,7 @@ test('signup sends only email first and requires the emailed code to create an a
   expect(mockLogin).not.toHaveBeenCalled();
   fireEvent.change(code, { target: { value: '12345678' } });
   fireEvent.click(screen.getByRole('button', { name: 'Create account' }));
-  expect(await screen.findByRole('heading', { name: 'Dashboard' })).toBeVisible();
+  await waitFor(() => expect(mockLogin).toHaveBeenCalledWith(user));
   expect(api.post).toHaveBeenNthCalledWith(2, '/auth/register', expect.objectContaining({ email, code: '12345678' }));
 });
 

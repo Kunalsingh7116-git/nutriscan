@@ -7,7 +7,7 @@ const { RevokedSession, event, limit, issueSession, clearSession } = require('..
 const input = require('../input');
 const challenge = require('../emailChallenge');
 const guestDevice = require('../guestDevice');
-const publicUser = require('../userProfile');
+const { forSession } = require('../userProfile');
 const { withWrite } = require('../transactions');
 
 router.use('/google', require('./googleAuth'));
@@ -71,7 +71,8 @@ router.post('/guest', guestLimit, async (req, res) => {
       }).select('+sessionVersion');
       if (existing) {
         guestDevice.remember(res, saved);
-        return issueSession(res, existing).json({ user: publicUser(existing) });
+        const profile = await forSession(existing);
+        return issueSession(res, existing).json({ user: profile });
       }
       if (!req.body?.name) guestDevice.forget(res);
     }
@@ -87,7 +88,8 @@ router.post('/guest', guestLimit, async (req, res) => {
       guestRecoveryHash: guestDevice.digest(credential),
     });
     guestDevice.remember(res, credential);
-    issueSession(res, user).status(201).json({ user: publicUser(user) });
+    const profile = await forSession(user);
+    issueSession(res, user).status(201).json({ user: profile });
   } catch {
     event('guest.start_failed');
     res.status(503).json({ message: 'Couldn’t start a guest session. Try again shortly.' });
@@ -131,14 +133,16 @@ router.post('/register', verifyLimit, upgradeAuth, async (req, res) => {
       }, { requireTransaction: true });
       if (!user) return res.status(400).json(codeError);
       guestDevice.forget(res);
-      return issueSession(res, user).status(201).json({ user: publicUser(user) });
+      const profile = await forSession(user);
+      return issueSession(res, user).status(201).json({ user: profile });
     }
     if (!await challenge.consume('signup', email, code)) return res.status(400).json(codeError);
     const user = await User.create({
       name: { first: first_name.trim(), last: last_name.trim() },
       email, password, phone_number: phone_number ? [phone_number.trim()] : [], date_of_birth,
     });
-    issueSession(res, user).status(201).json({ user: publicUser(user) });
+    const profile = await forSession(user);
+    issueSession(res, user).status(201).json({ user: profile });
   } catch (error) {
     if (error.code === 11000) return res.status(400).json({ message: 'Couldn’t create this account. Check your details or sign in.' });
     if (error.status === 409) return res.status(409).json({ message: 'This guest session has changed. Sign in to continue.' });
@@ -163,7 +167,8 @@ router.post('/login', loginLimit, async (req, res) => {
       event('login.rejected');
       return res.status(400).json(invalidCredentials);
     }
-    issueSession(res, user).json({ user: publicUser(user) });
+    const profile = await forSession(user);
+    issueSession(res, user).json({ user: profile });
   } catch {
     event('login.failed');
     res.status(500).json({ message: 'Couldn’t sign in. Try again.' });

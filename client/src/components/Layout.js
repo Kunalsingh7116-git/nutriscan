@@ -28,6 +28,7 @@ const navItems = [
 
 export default function Layout() {
   const { user } = useAuth();
+  const onboarding = !user.hasCompletedOrSkippedHealthProfile;
   const reduced = useReducedMotion();
   const { pathname } = useLocation();
   useEffect(() => startMealClock(user.user_id), [user.user_id]);
@@ -70,7 +71,7 @@ export default function Layout() {
   }, [pathname]);
 
   useEffect(() => {
-    if (!showBadges) {
+    if (onboarding || !showBadges) {
       setUnreadCount(0);
       return;
     }
@@ -94,16 +95,16 @@ export default function Layout() {
       document.removeEventListener('visibilitychange', refreshAlerts);
       window.removeEventListener('nutriscan:alerts-updated', refreshAlerts);
     };
-  }, [showBadges]);
+  }, [showBadges, onboarding]);
 
   return (
-    <div className="app-layout">
+    <div className={onboarding ? 'app-layout health-onboarding' : 'app-layout'}>
       {toast && <motion.div className="meal-toast" role="status" initial={reduced ? false : { opacity: 0, y: -32 }}
         animate={{ opacity: 1, y: 0 }} transition={{ type: 'spring', stiffness: 300, damping: 23 }}>
         <FoodSticker name="bowl" />{toast}
       </motion.div>}
       <a className="skip-content" href="#page-content">Skip to content</a>
-      <aside className="desktop-sidebar" aria-label="Workspace">
+      {!onboarding && <aside className="desktop-sidebar" aria-label="Workspace">
         <Link className="brand-link sidebar-brand" to="/dashboard"><Brand /></Link>
         <span className="sidebar-label">YOUR NUTRITION SPACE</span>
         <nav className="sidebar-nav" aria-label="Desktop navigation">
@@ -125,17 +126,17 @@ export default function Layout() {
         </div>
         <Link className={'sidebar-account' + (pathname.startsWith('/profile') ? ' on-profile' : '')} to="/profile"><ProfileAvatar user={user} className="account-avatar" fallback="N" />
           <span><strong>{user?.displayName || user?.name?.first || 'My account'}</strong><small>Personal workspace</small></span><ChevronRight size={15} aria-hidden="true" /></Link>
-      </aside>
+      </aside>}
       <div className="main-content">
-        <header className="workspace-header">
+        {!onboarding && <header className="workspace-header">
           <div className="app-bar">
             <Link className="brand-link" to="/dashboard"><Brand /></Link>
             <div className="workspace-actions">{user?.isGuest && <Link className="tag tag-green" to="/profile">Guest</Link>}<Link className="icon-button" to="/alerts" aria-label={unreadCount ? `Alerts, ${unreadCount} unread` : 'Alerts'}><Bell size={19} aria-hidden="true" />{unreadCount > 0 && <span className="cloud-unread" aria-hidden="true" />}</Link></div>
           </div>
-        </header>
+        </header>}
         <main id="page-content" tabIndex={-1} data-focus-target key={pathname} className="route-scene"><Suspense fallback={<RouteLoading />}><Outlet context={{ showBadges, toggleBadges }} /></Suspense></main>
       </div>
-      <MobileNavigation items={navItems} activeTab={activeTab} unreadCount={unreadCount} reduced={reduced} />
+      {!onboarding && <MobileNavigation items={navItems} activeTab={activeTab} unreadCount={unreadCount} reduced={reduced} />}
     </div>
   );
 }

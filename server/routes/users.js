@@ -27,7 +27,7 @@ router.get('/me', auth, async (req, res) => {
   try {
     const user = await User.findOne({ user_id: req.user.userId, deletingAt: null }).select('+password');
     if (!user) return res.sendStatus(401);
-    res.set('Cache-Control', 'no-store').json(publicUser(user));
+    res.set('Cache-Control', 'no-store').json(await publicUser.forSession(user));
   } catch {
     event('profile.read_failed');
     res.status(500).json({ message: 'Couldn’t load your account. Try again.' });
@@ -110,7 +110,7 @@ router.put('/me', auth, async (req, res) => {
       { user_id: userId, deletingAt: null, sessionVersion: req.user.sessionVersion || { $in: [0, null] } }, { $set: update }, { session, new: true, runValidators: true }
     ).select('+password'));
     if (!user) return res.sendStatus(401);
-    res.set('Cache-Control', 'no-store').json(publicUser(user));
+    res.set('Cache-Control', 'no-store').json(await publicUser.forSession(user));
   } catch (error) {
     event('profile.update_failed');
     res.status(error.status === 401 ? 401 : 500).json({ message: 'Couldn’t update your account. Try again.' });

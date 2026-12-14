@@ -11,6 +11,7 @@ const UserSchema = new mongoose.Schema({
   email: { type: String, required: true, unique: true, lowercase: true },
   google_sub: { type: String, unique: true, sparse: true, select: false },
   isGuest: Boolean,
+  hasCompletedOrSkippedHealthProfile: Boolean,
   guestRecoveryHash: { type: String, unique: true, sparse: true, select: false },
   displayName: String,
   profileAge: Number,
@@ -28,6 +29,8 @@ const UserSchema = new mongoose.Schema({
 }, { timestamps: true });
 
 UserSchema.pre('save', async function () {
+  // Leave legacy accounts unset so we can recognize profiles saved before onboarding.
+  if (this.isNew) this.hasCompletedOrSkippedHealthProfile ??= false;
   if (this.isModified('password') && this.password) {
     this.password = await bcrypt.hash(this.password, 10);
   }

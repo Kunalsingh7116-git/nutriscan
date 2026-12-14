@@ -69,12 +69,28 @@ router.post('/', auth, async (req, res) => {
   } catch (err) { profileError(res, err); }
 });
 
+// The dashboard already uses 2,000 kcal and 2,000 ml when no target is set.
+// Only mark the decision. Repeated skips must never overwrite a saved plan.
+router.put('/skip', auth, async (req, res) => {
+  try {
+    const account = await User.findOneAndUpdate(
+      { user_id: req.user.userId, deletingAt: null },
+      { $set: { hasCompletedOrSkippedHealthProfile: true } },
+      { new: true }
+    ).select('+password');
+    if (!account) return res.sendStatus(401);
+    res.json({ user: publicUser(account) });
+  } catch (error) { profileError(res, error); }
+});
+
 // Keep the two records in the same account transaction. Never take an owner ID
 // or account fields like email, roles or password from the setup payload.
 router.put('/setup', auth, async (req, res) => {
-  const { profile, age, calories } = req.body || {};
+  const { profile, age, calories, partial } = req.body || {};
   const fields = profileFields(profile || {});
-  if (!validFields(fields) || !requiredFields.every(field => fields[field] != null)
+  // Skipped steps omit measurements or activity. Never invent them for a partial plan.
+  if (!validFields(fields) || !Object.keys(fields).length
+    || !requiredFields.every(field => (partial === true && !Object.hasOwn(fields, field)) || fields[field] != null)
     || (age !== undefined && (!Number.isInteger(age) || age < 1 || age > 130))
     || (calories !== null && (!Number.isInteger(calories) || calories < 100 || calories > 20000))) {
     return res.status(400).json({ message: 'Check your measurements and daily goal.' });
@@ -86,7 +102,7 @@ router.put('/setup', auth, async (req, res) => {
         { user_id }, { $set: fields, $setOnInsert: { profile_id: randomUUID() } },
         { session, new: true, upsert: true, runValidators: true }
       );
-      const update = { calorieGoal: calories, macroPlan: calories !== null };
+      const update = { hasCompletedOrSkippedHealthProfile: true, calorieGoal: calories, macroPlan: calories !== null };
       if (age !== undefined) update.profileAge = age;
       const account = await User.findOneAndUpdate(
         { user_id, deletingAt: null }, { $set: update }, { session, new: true, runValidators: true }

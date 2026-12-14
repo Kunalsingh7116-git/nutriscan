@@ -13,7 +13,7 @@ const { sessionFor, RevokedSession, RateBucket } = require('./security');
 test('food log, hydration and reminder endpoints use the authenticated workspace', async t => {
   process.env.JWT_SECRET = randomBytes(32).toString('hex');
   const user_id = 'fixture';
-  const owner = { user_id, isGuest: true };
+  const owner = { user_id, isGuest: true, hasCompletedOrSkippedHealthProfile: false };
   const date = '2026-03-01';
   const query = value => ({ select() { return this; }, session() { return this; }, lean: async () => value });
   t.mock.method(require('./transactions'), 'withUserWrite', (id, task) => {
@@ -29,6 +29,48 @@ test('food log, hydration and reminder endpoints use the authenticated workspace
   const base = 'http://127.0.0.1:' + server.address().port + '/api';
   const headers = { 'X-NutriScan': '1', Cookie: 'ns_session=' + sessionFor(owner), 'Content-Type': 'application/json' };
   const api = (method, path, body) => fetch(base + path, { method, headers, body: JSON.stringify(body) });
+
+  await t.test('only legacy accounts need a profile lookup before routing', async child => {
+    const { forSession } = require('./userProfile');
+    const lookup = child.mock.method(HealthProfile, 'exists', async filter => filter.user_id === user_id);
+    assert.equal((await forSession(owner)).hasCompletedOrSkippedHealthProfile, false);
+    assert.equal((await forSession({ ...owner, hasCompletedOrSkippedHealthProfile: true })).hasCompletedOrSkippedHealthProfile, true);
+    assert.equal(lookup.mock.callCount(), 0);
+    assert.equal((await forSession({ user_id })).hasCompletedOrSkippedHealthProfile, true);
+    assert.equal((await forSession({ user_id: 'another' })).hasCompletedOrSkippedHealthProfile, false);
+  });
+
+  await t.test('skip marks only the session owner and preserves targets', async child => {
+    const url = '/health-profiles/skip';
+    assert.equal((await fetch(base + url, { method: 'PUT', headers: { 'X-NutriScan': '1' } })).status, 401);
+    child.mock.method(User, 'findOneAndUpdate', (filter, update) => {
+      assert.deepEqual(filter, { user_id, deletingAt: null });
+      assert.deepEqual(update, { $set: { hasCompletedOrSkippedHealthProfile: true } });
+      return { select: () => ({ ...owner, calorieGoal: 2150, ...update.$set }) };
+    });
+    const { user } = await (await api('PUT', url, { user_id: 'other', calorieGoal: 5000 })).json();
+    assert.equal(user.hasCompletedOrSkippedHealthProfile, true);
+    assert.equal(user.calorieGoal, 2150);
+  });
+
+  await t.test('skipping measurements saves goals without making up personal data', async child => {
+    const url = '/health-profiles/setup';
+    const profile = { wellness_goals: ['Muscle Gain'] };
+    const payload = { profile, calories: null, partial: true };
+    for (const height of [null, -1, '170']) {
+      assert.equal((await api('PUT', url, { ...payload, profile: { ...profile, height } })).status, 400);
+    }
+    child.mock.method(HealthProfile, 'findOneAndUpdate', async (filter, update) => {
+      assert.deepEqual(update.$set, profile);
+      return new HealthProfile({ ...profile, user_id });
+    });
+    child.mock.method(User, 'findOneAndUpdate', (_, update) => ({ select: () => ({ ...owner, ...update.$set }) }));
+    const result = await (await api('PUT', url, payload)).json();
+    assert.equal(result.user.hasCompletedOrSkippedHealthProfile, true);
+    assert.equal(result.profile.bmi, null);
+    assert.equal(result.user.age, undefined);
+    assert.deepEqual(result.profile.wellness_goals, profile.wellness_goals);
+  });
 
   await t.test('guided setup validates the plan and writes only to the current user', async child => {
     const profile = { height: 170, weight: 65, target_weight: 66, lifestyle_type: 'Moderate',
@@ -62,10 +104,10 @@ test('food log, hydration and reminder endpoints use the authenticated workspace
     assert.equal(result.user.password, undefined);
     assert.equal(result.user.age, 25);
     assert.deepEqual(result.user.macroGoals, { protein: 116, carbs: 289, fat: 77 });
-    assert.deepEqual(written, { profileAge: 25, calorieGoal: 2310, macroPlan: true });
+    assert.deepEqual(written, { profileAge: 25, calorieGoal: 2310, macroPlan: true, hasCompletedOrSkippedHealthProfile: true });
     const cleared = await api('PUT', url, { profile, calories: null });
     assert.equal((await cleared.json()).user.macroGoals, null);
-    assert.deepEqual(written, { calorieGoal: null, macroPlan: false });
+    assert.deepEqual(written, { calorieGoal: null, macroPlan: false, hasCompletedOrSkippedHealthProfile: true });
   });
 
   await t.test('water changes preserve nutrients and reject invalid writes', async () => {

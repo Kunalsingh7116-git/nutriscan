@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 module.exports = async function checkSetup(page, origin) {
   let health = null;
   let saved;
-  let account = { user_id: 'fixture', displayName: 'Sam Green', isGuest: true };
+  let account = { user_id: 'fixture', displayName: 'Sam Green', isGuest: true, hasCompletedOrSkippedHealthProfile: true };
   await page.route('**/api/**', async route => {
     const url = new URL(route.request().url());
     if (url.origin !== origin) return route.abort();
