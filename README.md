@@ -9,7 +9,7 @@
 Turn a single food photo into estimated calories, protein, carbs and fats, and track your daily progress in one place.
 
 [![Live Demo](https://img.shields.io/badge/Live_Demo-Try_Now-168363?style=for-the-badge&logo=vercel&logoColor=white)](https://nutriscan-six-theta.vercel.app/)
-[![Android](https://img.shields.io/badge/Android-Download_APK-168363?style=for-the-badge&logo=android&logoColor=white)](https://drive.google.com/file/d/13xwcfWZrq6rTIV_z3KvcvCPLviKbS0kw/view?usp=sharing)
+[![Download NutriScan v1.5 Android debug APK](https://img.shields.io/badge/Android-Download_APK-168363?style=for-the-badge&logo=android&logoColor=white)](https://github.com/Kunalsingh7116-git/nutriscan/releases/download/android-v1.5-debug/NutriScan-1.5-debug.apk)
 
 ![React](https://img.shields.io/badge/React_18-20232A?style=flat-square&logo=react&logoColor=61DAFB)
 ![JavaScript](https://img.shields.io/badge/JavaScript-F7DF1E?style=flat-square&logo=javascript&logoColor=black)
@@ -171,7 +171,7 @@ Searching for every ingredient, estimating portions and entering nutritional val
 | Platform | Availability | Get Started |
 | :--- | :---: | :--- |
 | 🌐 Web | Available | [Launch NutriScan](https://nutriscan-six-theta.vercel.app/) |
-| 🤖 Android | Available | [Download APK](https://drive.google.com/file/d/13xwcfWZrq6rTIV_z3KvcvCPLviKbS0kw/view?usp=sharing) |
+| 🤖 Android | v1.5 (debug) | [Download APK](https://github.com/Kunalsingh7116-git/nutriscan/releases/download/android-v1.5-debug/NutriScan-1.5-debug.apk) |
 | 🍎 iPhone | Web App | [Open in Safari](https://nutriscan-six-theta.vercel.app/) → Share → Add to Home Screen |
 
 ---
