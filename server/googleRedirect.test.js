@@ -41,7 +41,8 @@ test('Google redirects preserve PKCE, isolate external claims and distinguish de
     flow = null;
     return result;
   });
-  t.mock.method(User, 'findOne', () => ({ select: async () => ({ user_id: 'test' }) }));
+  const account = { user_id: 'test', hasCompletedOrSkippedHealthProfile: false };
+  t.mock.method(User, 'findOne', () => ({ select: async () => account }));
   t.mock.method(global, 'fetch', async (url, params) => {
     if (url === 'https://oauth2.googleapis.com/token') {
       assert.equal(params.body.get('code_verifier'), flow.verifier);
@@ -76,6 +77,8 @@ test('Google redirects preserve PKCE, isolate external claims and distinguish de
       if (suffix === '&code=ok') {
         assert.equal(response.status, 200);
         assert.equal(value.user.user_id, 'test');
+        assert.equal(value.user.hasCompletedOrSkippedHealthProfile, account.hasCompletedOrSkippedHealthProfile);
+        account.hasCompletedOrSkippedHealthProfile = true;
         assert.match(response.headers.get('set-cookie'), /ns_session=/);
       } else {
         assert.equal(response.status, 400);
