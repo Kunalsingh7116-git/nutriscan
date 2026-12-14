@@ -27,7 +27,7 @@ test('food log, hydration and reminder endpoints use the authenticated workspace
   await new Promise(resolve => server.once('listening', resolve));
   t.after(() => { server.close(); server.closeAllConnections(); });
   const base = 'http://127.0.0.1:' + server.address().port + '/api';
-  const headers = { Authorization: 'Bearer ' + sessionFor(owner), 'Content-Type': 'application/json' };
+  const headers = { 'X-NutriScan': '1', Cookie: 'ns_session=' + sessionFor(owner), 'Content-Type': 'application/json' };
   const api = (method, path, body) => fetch(base + path, { method, headers, body: JSON.stringify(body) });
 
   await t.test('guided setup validates the plan and writes only to the current user', async child => {
@@ -35,7 +35,7 @@ test('food log, hydration and reminder endpoints use the authenticated workspace
       diet_preference: 'Jain', allergies: ['Milk'], medical_conditions: ['Thyroid'], wellness_goals: ['Muscle Gain'] };
     const url = '/health-profiles/setup';
     const payload = { profile, age: 25, calories: 2310 };
-    assert.equal((await fetch(base + url, { method: 'PUT' })).status, 401);
+    assert.equal((await fetch(base + url, { method: 'PUT', headers: { 'X-NutriScan': '1' } })).status, 401);
     for (const invalid of [{ age: -1 }, { calories: '2100' }, { calories: -1 }, { profile: {} },
       { profile: { ...profile, diet_preference: 'bogus' } }, { profile: { ...profile, target_weight: -2 } },
       { profile: { ...profile, wellness_goals: ['Just Staying Fit', 'Muscle Gain'] } }]) {
@@ -69,7 +69,7 @@ test('food log, hydration and reminder endpoints use the authenticated workspace
   });
 
   await t.test('water changes preserve nutrients and reject invalid writes', async () => {
-    assert.equal((await fetch(base + '/daily-intake/water', { method: 'PUT' })).status, 401);
+    assert.equal((await fetch(base + '/daily-intake/water', { method: 'PUT', headers: { 'X-NutriScan': '1' } })).status, 401);
     assert.equal((await api('PUT', '/daily-intake/water', { date, water_ml: -100 })).status, 400);
     t.mock.method(Intake, 'findOneAndUpdate', (filter, update) => {
       assert.deepEqual(filter, { user_id, date });

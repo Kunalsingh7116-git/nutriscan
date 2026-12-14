@@ -1,13 +1,21 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
-  "installCommand": "npm ci && npm ci --prefix client",
+  "installCommand": "npm ci && npm ci --include=dev --prefix client",
   "buildCommand": "npm run build:vercel",
   "outputDirectory": "client/build",
   "headers": [
     {
       "source": "/(.*)",
-      "headers": [{ "key": "Permissions-Policy", "value": "camera=(self), microphone=()" }]
+      "headers": [
+        {"key":"Permissions-Policy","value":"camera=(self), microphone=(), geolocation=(), payment=()"},
+        {"key":"Content-Security-Policy","value":"default-src 'self'; script-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self'; worker-src 'self' blob:; upgrade-insecure-requests"},
+        {"key":"Strict-Transport-Security","value":"max-age=31536000"},
+        {"key":"X-Frame-Options","value":"DENY"},
+        {"key":"X-Content-Type-Options","value":"nosniff"},
+        {"key":"Referrer-Policy","value":"no-referrer"},
+        {"key":"Cross-Origin-Resource-Policy","value":"same-origin"}
+      ]
     }
   ],
   "functions": {

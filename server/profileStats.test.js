@@ -15,9 +15,10 @@ test('meal summaries require auth and only return the owner’s public photo ref
   const Consumption = require('./models/ConsumptionRecord');
   const DailyIntake = require('./models/DailyIntake');
   const MealPhoto = require('./models/MealPhoto');
-  const { sessionFor, RevokedSession } = require('./security');
+  const { sessionFor, RevokedSession, RateBucket } = require('./security');
   const { randomBytes } = require('node:crypto');
   process.env.JWT_SECRET = randomBytes(32).toString('hex');
+  t.mock.method(RateBucket, 'findOneAndUpdate', async () => ({ count: 1 }));
   const server = app.listen(0, '127.0.0.1');
   await new Promise(resolve => server.once('listening', resolve));
   t.after(() => { server.close(); server.closeAllConnections(); });
@@ -25,7 +26,7 @@ test('meal summaries require auth and only return the owner’s public photo ref
   assert.equal((await fetch(url)).status, 401);
   const owner = { user_id: 'test-user', isGuest: true };
   const date = '2026-12-13';
-  const headers = { Authorization: 'Bearer ' + sessionFor(owner) };
+  const headers = { Cookie: 'ns_session=' + sessionFor(owner) };
   function query(result) {
     return { select() { return this; }, sort() { return this; }, limit(n) { assert.equal(n, 3); return this; }, lean: async () => result };
   }

@@ -105,6 +105,7 @@ function ProfileStory({ user, summary, activity, diet }) {
   }
   const navigate = useNavigate();
   const [leaving, setLeaving] = useState(false);
+  const [logoutError, setLogoutError] = useState(false);
   const { state } = useLocation();
   const reduced = useReducedMotion();
   const goal = user.calorieGoal || 2000;
@@ -113,10 +114,16 @@ function ProfileStory({ user, summary, activity, diet }) {
   async function leave() {
     setLeaving(true);
     const ended = await logout();
-    navigate('/login', { replace: true, state: { logoutFailed: !ended } });
+    if (!ended) {
+      setLeaving(false);
+      setLogoutError(true);
+      return;
+    }
+    navigate('/login', { replace: true });
   }
 
   return <>
+    {logoutError && <p className="alert-box alert-error" role="alert">Couldn’t confirm sign-out. Check your connection and try again.</p>}
     <ProfileSky user={user}>
       <Portrait user={user} onOpen={() => setEditingAvatar(true)} />
     </ProfileSky>

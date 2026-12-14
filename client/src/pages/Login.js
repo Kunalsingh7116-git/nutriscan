@@ -76,7 +76,7 @@ export default function Login({ welcome = false }) {
   useEffect(() => {
     if (!success) return;
     const timer = setTimeout(() => {
-      login(success.token, success.user);
+      login(success.user);
       navigate('/dashboard', { replace: true });
     }, 360);
     return () => clearTimeout(timer);
@@ -119,7 +119,7 @@ export default function Login({ welcome = false }) {
       if (action === 'recovery-code') {
         await api.post('/auth/password-reset/code', { email: form.email }, options);
         changeStep(2);
-        setNotice(`Code sent to ${form.email.trim()}. It expires in 15 minutes.`);
+        setNotice(`If this email has a password account, a code will arrive shortly. It expires in 15 minutes.`);
       } else if (action === 'recovery-password') {
         await api.post('/auth/password-reset', { ...form, code }, options);
         changeStep(0);

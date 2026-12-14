@@ -20,7 +20,7 @@ test('dashboard date ranges remain user-scoped and bounded', async t => {
   const server = app.listen(0, '127.0.0.1');
   await new Promise(resolve => server.once('listening', resolve));
   const base = `http://127.0.0.1:${server.address().port}/intake`;
-  const headers = { Authorization: `Bearer ${jwt.sign({ userId: 'scoped-user' }, process.env.JWT_SECRET, { expiresIn: '15m' })}` };
+  const headers = { Cookie: `ns_session=${jwt.sign({ userId: 'scoped-user' }, process.env.JWT_SECRET, { expiresIn: '15m' })}` };
   try {
     let response = await fetch(base + '?from=2026-11-21&to=2026-11-27', { headers });
     assert.equal(response.status, 200);

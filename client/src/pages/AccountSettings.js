@@ -36,6 +36,7 @@ export default function AccountSettings() {
   const { reduced, preference, changePreference } = useMotionPreference();
   const navigate = useNavigate();
   const [signingOut, setSigningOut] = useState(false);
+  const [logoutError, setLogoutError] = useState(false);
   const [savingMotion, setSavingMotion] = useState(false);
   const [motionError, setMotionError] = useState('');
   useEffect(() => { preloadRoute('/profile'); preloadRoute('/profile/edit'); }, []);
@@ -56,7 +57,12 @@ export default function AccountSettings() {
     if (signingOut) return;
     setSigningOut(true);
     const ended = await logout();
-    navigate('/login', { replace: true, state: { logoutFailed: !ended } });
+    if (!ended) {
+      setSigningOut(false);
+      setLogoutError(true);
+      return;
+    }
+    navigate('/login', { replace: true });
   }
 
   return (
@@ -108,6 +114,7 @@ export default function AccountSettings() {
         </div>
       </section>
 
+    {logoutError && <p className="alert-box alert-error" role="alert">Couldn’t confirm sign-out. Check your connection and try again.</p>}
       <button className="btn account-setting-logout" type="button" disabled={signingOut} aria-busy={signingOut} onClick={signOut}>
         <LogOut size={19} aria-hidden="true" />{signingOut ? 'Logging out…' : 'Log out'}
       </button>

@@ -3,8 +3,8 @@ const bcrypt = require('bcryptjs');
 const { imageSize } = require('image-size');
 const auth = require('../middleware/auth');
 const User = require('../models/User');
-const { event, limit } = require('../security');
-const { text } = require('../input');
+const { event, limit, clearSession } = require('../security');
+const { text, phone } = require('../input');
 const { withWrite, withUserWrite } = require('../transactions');
 const { clearFor } = require('../emailChallenge');
 const GoogleSignIn = require('../models/GoogleSignIn');
@@ -80,7 +80,7 @@ function validAvatar(value) {
 router.put('/me', auth, async (req, res) => {
   const { first_name, last_name, phone_number, avatar, displayName, profileAge, calorieGoal, motionPreference, mealReminder } = req.body || {};
   if ((first_name !== undefined && !text(first_name, 80)) || (last_name !== undefined && !text(last_name, 80))
-    || (phone_number !== undefined && phone_number !== '' && !text(phone_number, 32))
+    || (phone_number !== undefined && phone_number !== '' && !phone(phone_number))
     || (displayName !== undefined && !text(displayName, 80))
     || (motionPreference !== undefined && !['full', 'reduced', 'system'].includes(motionPreference))
     || (mealReminder != null && (typeof mealReminder !== 'string' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(mealReminder)))
@@ -102,6 +102,7 @@ router.put('/me', auth, async (req, res) => {
   if (mealReminder !== undefined) update.mealReminder = mealReminder;
   if (calorieGoal !== undefined) update.calorieGoal = calorieGoal;
   if (motionPreference !== undefined) update.motionPreference = motionPreference;
+  if (!Object.keys(update).length) return res.sendStatus(400);
   const userId = req.user.userId;
 
   try {
@@ -128,7 +129,7 @@ router.delete('/me', auth, auth.requireAccount, limit('account.delete', { ip: 16
     const user = await User.findOne(filter).select('+password +sessionVersion');
     if (!user) return res.sendStatus(401);
     if (user.password) {
-      if (typeof password !== 'string' || !password || Buffer.byteLength(password) > 4096
+      if (typeof password !== 'string' || !password || Buffer.byteLength(password) > 72
         || !await bcrypt.compare(password, user.password)) {
         event('account.delete_rejected');
         return res.status(403).json({ message: 'Enter your current password.' });
@@ -146,6 +147,7 @@ router.delete('/me', auth, auth.requireAccount, limit('account.delete', { ip: 16
       await clearFor(user.email, session);
       await User.deleteOne({ _id: user._id }, { session });
     }, { requireTransaction: true });
+    clearSession(res);
     event('account.deleted');
     if (reason) event('account.deletion_reason.' + reason);
     res.sendStatus(204);

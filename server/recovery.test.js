@@ -7,14 +7,14 @@ const User = require('./models/User');
 const { RateBucket } = require('./security');
 const Challenge = mongoose.model('EmailChallenge');
 
-test('password recovery checks the account and only confirms accepted mail', async t => {
+test('password recovery uses generic responses and stores one-time code hashes', async t => {
   const nativeFetch = global.fetch;
   const server = app.listen(0, '127.0.0.1');
   await new Promise(resolve => server.once('listening', resolve));
   t.after(() => { server.close(); server.closeAllConnections(); });
   const url = 'http://127.0.0.1:' + server.address().port + '/api/auth/password-reset';
   const post = (path, body) => nativeFetch(url + path, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+    method: 'POST', headers: { 'X-NutriScan': '1', 'Content-Type': 'application/json' }, body: JSON.stringify(body),
   });
   process.env.JWT_SECRET = randomBytes(32).toString('hex');
   delete process.env.RESEND_API_KEY;
@@ -42,15 +42,15 @@ test('password recovery checks the account and only confirms accepted mail', asy
     return Response.json({}, { status: accepted ? 200 : 403 });
   });
   const send = () => post('/code', { email: ' Recover@Example.test ' });
-  assert.equal((await (await send()).json()).code, 'ACCOUNT_NOT_FOUND');
-  account = { google_sub: 'test' };
-  assert.equal((await (await send()).json()).code, 'GOOGLE_SIGN_IN');
-  account = { password: 'hash' };
   assert.equal((await send()).status, 503);
   assert.equal(message, undefined);
   process.env.RESEND_API_KEY = 'test-key';
   process.env.ACCOUNT_EMAIL_FROM = 'sender@example.test';
-  assert.equal((await send()).status, 503);
+  const generic = await (await send()).json();
+  account = { google_sub: 'test' };
+  assert.deepEqual(await (await send()).json(), generic);
+  account = { password: 'hash' };
+  assert.deepEqual(await (await send()).json(), generic);
   assert.equal(record, null);
   accepted = true;
   const result = await send();
