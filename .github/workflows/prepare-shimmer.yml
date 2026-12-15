@@ -1,0 +1,36 @@
+name: Package tested NutriScan web assets
+on:
+  push:
+    branches: [chore/shimmer-preview-779d0e8]
+permissions:
+  actions: read
+  contents: write
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    env:
+      ZIP: NutriScan-Web-544c2e4.zip
+      TAG: web-shimmer-544c2e4
+      TARGET: 544c2e405286a1c4ed329f4258bff56df2dce3f0
+    steps:
+      - name: Verify and attach the unchanged build from the passing test run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/commits/$TARGET" --jq .tree.sha)" = "$(gh api "repos/$GITHUB_REPOSITORY/git/commits/84c7d96a6916e33b12563cec385ea938ef63f9d3" --jq .tree.sha)"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16884830734/zip" > "$ZIP"
+          echo "103c34a2b9974e6d2acfe3beceef76518719480bc64fdd4622767f0cdd9c58d3  $ZIP" | sha256sum -c -
+          unzip -tq "$ZIP"
+          unzip -q "$ZIP" -d web
+          test -s web/index.html
+          grep -rl --include='*.css' 'ns-sweep' web
+          grep -rl --include='*.js' 'Scanning your meal' web
+          if find web -type f | grep -Ei '(/\.env|\.pem$|\.key$|\.map$|\.p12$)'; then exit 1; fi
+          sha256sum "$ZIP" | tee "$ZIP.sha256"
+          gh release create "$TAG" "$ZIP" "$ZIP.sha256" --repo "$GITHUB_REPOSITORY" --target "$TARGET" --prerelease --title "NutriScan web preview · Skeleton loading" --notes "Compiled web frontend from #23. Serve these assets with the NutriScan API and SPA fallback. This package does not contain the Worker backend or Android APK. Tested with 48 React tests and simulated API responses at 390px and 1366px. Production deployment remains unchanged."
+      - name: Compare the public download with the test artifact
+        run: |
+          curl -fsSL --retry 5 --retry-all-errors --retry-delay 3 "https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/$ZIP" -o downloaded.zip
+          cmp "$ZIP" downloaded.zip
