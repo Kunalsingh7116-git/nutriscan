@@ -1,0 +1,29 @@
+name: NutriScan production
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions: {}
+jobs:
+  live:
+    name: Cloudflare web and Google sign-in config
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    env:
+      ORIGIN: https://nutriscan.dummybunny966.workers.dev
+    steps:
+      - name: Verify the public site and OAuth origin without signing in
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3; do
+            if curl -fsS --max-time 15 "$ORIGIN/" -o home.html &&
+               grep -iq 'nutriscan' home.html &&
+               curl -fsS --max-time 15 "$ORIGIN/api/auth/google/config" -o config.json &&
+               jq -e --arg origin "$ORIGIN" '.origin == $origin' config.json; then
+              echo "Cloudflare served NutriScan and the configured Google origin matches."
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then sleep 5; fi
+          done
+          echo "::error::Check the live NutriScan homepage and Google OAuth origin."
+          exit 1
