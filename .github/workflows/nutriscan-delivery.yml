@@ -68,37 +68,49 @@ jobs:
                   assert nr['script_runtime']['assets'].get(k)==assets.get(k),k
               assert sorted(nr['bindings'],key=lambda x:x['name'])==sorted(r['bindings'],key=lambda x:x['name']), 'binding change'
               print('All runtime settings, headers, routes and bindings match')
-          root=pathlib.Path('web')
-          manifest={}
-          files={}
-          for f in root.rglob('*'):
-              if not f.is_file(): continue
-              data=f.read_bytes()
-              path='/'+f.relative_to(root).as_posix()
-              mime={'.js':'application/javascript','.css':'text/css','.webmanifest':'application/manifest+json','.svg':'image/svg+xml','.html':'text/html'}.get(f.suffix) or mimetypes.guess_type(f.name)[0] or 'application/octet-stream'
-              if mime.startswith('text/') or f.suffix=='.js': mime+='; charset=utf-8'
-              h=hashlib.sha256(mime.encode()+b'\x00'+data).hexdigest()[:32]
-              manifest[path]={'hash':h,'size':len(data)}
-              files[h]=(h,base64.b64encode(data),mime)
-          print('Verified',len(manifest),'assets')
-          assert '/index.html' in manifest and any(b'ns-sweep' in f.read_bytes() for f in root.rglob('*.css'))
-          session=api(script+'/assets-upload-session','POST',json={'manifest':manifest})
-          token=session['jwt']
-          completion=None if session['buckets'] else token
-          for batch in session['buckets']:
-              data=api('/assets/upload?base64=true','POST',token=token,files={h:files[h] for h in batch})
-              if data and data.get('jwt'): completion=data['jwt']
-          assert completion
-          config={'not_found_handling':assets['not_found_handling'],'run_worker_first':assets['raw_run_worker_first'],'_headers':assets['raw_headers']}
-          metadata={'main_module':'api.js','compatibility_date':runtime['compatibility_date'],'compatibility_flags':runtime['compatibility_flags'],
-            'keep_bindings':['plain_text','secret_text','durable_object_namespace'],
-            'assets':{'jwt':completion,'config':config},
-            'annotations':{'workers/message':'NutriScan shimmer UI 544c2e4; retain deployed API'}}
-          assert deployed()==old
-          candidate=api(script+'/versions','POST',files={'metadata':(None,json.dumps(metadata),'application/json'),'api.js':('api.js',parts['api.js'][1],parts['api.js'][0])})
-          new=candidate['id']
-          print('Created inactive version',new)
+          new='a14afc7d-c20b-48dc-944f-9fa606c9f50b'
           verify(new)
+          root=pathlib.Path('web')
+          def switch(target):
+              api(script+'/deployments','POST',json={'strategy':'percentage','versions':[{'version_id':target,'percentage':100}]})
+          def smoke():
+              assert deployed()==new
+              web=requests.Session()
+              def check(path):
+                  res=web.get(origin+path,headers={'Cache-Control':'no-cache'},timeout=10)
+                  assert res.status_code==200, path
+                  return res
+              page=check('/')
+              assert page.content==(root/'index.html').read_bytes(), 'index mismatch'
+              assert 'content-security-policy' in page.headers
+              assert check('/dashboard').content==page.content
+              assert check('/api/auth/google/config').json()['origin']==origin
+              assert parse(api(script+'/content/v2',raw=True))==parts, 'API differs'
+              found=set()
+              for f in root.rglob('*'):
+                  if f.suffix not in ['.css','.js']: continue
+                  data=f.read_bytes()
+                  for mark in [b'ns-sweep',b'Scanning your meal...',b'data-skeleton']:
+                      if mark in data and mark not in found:
+                          path='/'+f.relative_to(root).as_posix()
+                          assert check(path).content==data,path
+                          found.add(mark)
+                          print('Verified live',path)
+              assert len(found)==3
+              print('Verified deployed homepage, dashboard, shimmer CSS, scan UI, OAuth origin and identical API bytes.')
           assert deployed()==old
-          print('Traffic unchanged')
+          switch(new)
+          for attempt in range(7):
+              time.sleep(5)
+              try:
+                  smoke()
+                  break
+              except Exception as exc:
+                  print('Waiting for propagation',attempt+1,type(exc).__name__,str(exc)[:85] if isinstance(exc,AssertionError) else '')
+          else:
+              if deployed()==new:
+                  switch(old)
+                  print('Restored previous deployment')
+              raise RuntimeError('Release checks did not pass')
+          print('Production ready',new)
           PY
