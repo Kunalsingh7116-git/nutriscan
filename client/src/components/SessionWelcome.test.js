@@ -21,7 +21,7 @@ beforeEach(() => {
 });
 afterEach(() => { jest.useRealTimers(); });
 
-test('one cloud splash spans auth, overlapping data waits and the exit transition', () => {
+test('one cloud splash spans initial auth and data, then permanently releases ordinary waits', () => {
   const { container, rerender } = render(<TestApp auth />);
   const splash = screen.getByRole('status', { name: 'Opening NutriScan' });
   expect(container.querySelector('.session-pages')).toHaveAttribute('inert');
@@ -38,7 +38,8 @@ test('one cloud splash spans auth, overlapping data waits and the exit transitio
   expect(container.querySelector('.logo-welcome')).toHaveAttribute('data-leaving');
   rerender(<TestApp auth />);
   advance(500);
-  expect(screen.getByRole('status')).toBe(splash);
+  expect(screen.getByText('Loading...')).toBeVisible();
+  expect(container.querySelector('.session-pages')).not.toHaveAttribute('inert');
   rerender(<TestApp />);
   finish();
   expect(container.querySelector('.logo-welcome')).toBeNull();
@@ -52,6 +53,9 @@ test('a new wait after navigation retains cancellation without replay on visibil
   fireEvent(document, new Event('visibilitychange'));
   expect(screen.queryByRole('status')).toBeNull();
   rerender(<TestApp data cancel={cancel} />);
+  expect(screen.getByText('Loading...').querySelector('.spinner')).toBeTruthy();
+  expect(screen.queryByText('Your meals. Your nutrition.')).toBeNull();
+  expect(screen.getByRole('heading')).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'Cancel scan' }));
   expect(cancel).toHaveBeenCalledTimes(1);
   rerender(<TestApp />);
@@ -68,4 +72,58 @@ test('reduced motion keeps static branding during a wait and exits without a fad
   advance(32);
   expect(screen.queryByRole('status')).toBeNull();
   expect(screen.getByRole('heading')).toBeVisible();
+});
+
+test('only a hidden to visible transition reopens the sky, even while data is pending', () => {
+  const hidden = jest.spyOn(document, 'hidden', 'get').mockReturnValue(false);
+  const { rerender, container } = render(<TestApp />);
+  finish();
+  rerender(<TestApp data />);
+  fireEvent.focus(window);
+  fireEvent(document, new Event('visibilitychange'));
+  expect(container.querySelector('.logo-welcome')).toBeNull();
+  hidden.mockReturnValue(true);
+  fireEvent(document, new Event('visibilitychange'));
+  expect(container.querySelector('.logo-welcome')).toBeNull();
+  hidden.mockReturnValue(false);
+  fireEvent(document, new Event('visibilitychange'));
+  expect(screen.getByRole('status', { name: 'Opening NutriScan' })).toBeVisible();
+  advance(880);
+  advance(250);
+  expect(container.querySelector('.logo-welcome')).toBeNull();
+  expect(screen.getByText('Loading...')).toBeVisible();
+  hidden.mockRestore();
+});
+
+test('Capacitor waits for backgrounding and cleans up its listener', async () => {
+  let notify;
+  const remove = jest.fn();
+  window.Capacitor = { isNativePlatform: () => true, Plugins: { App: {
+    addListener: jest.fn((name, callback) => { notify = callback; return Promise.resolve({ remove }); }),
+  } } };
+  const view = render(<TestApp />);
+  finish();
+  await act(async () => {});
+  expect(window.Capacitor.Plugins.App.addListener).toHaveBeenCalledWith('appStateChange', expect.any(Function));
+  act(() => notify({ isActive: true }));
+  expect(screen.queryByRole('status')).toBeNull();
+  act(() => { notify({ isActive: false }); notify({ isActive: true }); });
+  expect(screen.getByRole('status', { name: 'Opening NutriScan' })).toBeVisible();
+  view.unmount();
+  expect(remove).toHaveBeenCalledTimes(1);
+  delete window.Capacitor;
+});
+
+test('the Android lifecycle signal reopens the splash without resetting the route', () => {
+  const agent = jest.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue('NutriScanAndroid NutriScanLifecycle');
+  const view = render(<TestApp />);
+  finish();
+  const page = screen.getByRole('heading');
+  fireEvent(window, new Event('nutriscan:resume'));
+  expect(screen.getByRole('status', { name: 'Opening NutriScan' })).toBeVisible();
+  advance(900);
+  advance(240);
+  expect(screen.getByRole('heading')).toBe(page);
+  view.unmount();
+  agent.mockRestore();
 });

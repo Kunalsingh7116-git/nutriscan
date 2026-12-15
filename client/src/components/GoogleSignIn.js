@@ -1,4 +1,4 @@
-import { useSplash } from './RouteLoading';
+import { useBootWait } from './RouteLoading';
 import { useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
@@ -22,11 +22,13 @@ export default function GoogleSignIn({ disabled, onAuthenticated, onPendingChang
   const request = useRef(null);
   const container = useRef(null);
   const pending = Boolean(claim || starting);
-  useSplash(pending, external && claim ? 'Cancel Google sign-in' : undefined, () => {
+  function cancelGoogle() {
     forgetFlow(true);
     setClaim(null);
     setNotice(true);
-  });
+  }
+  const canCancel = external && Boolean(claim);
+  const booting = useBootWait(pending, canCancel ? 'Cancel Google sign-in' : undefined, cancelGoogle);
 
   useEffect(() => {
     onPendingChange?.(pending);
@@ -149,10 +151,12 @@ export default function GoogleSignIn({ disabled, onAuthenticated, onPendingChang
       </p>}
       <button type="button" className="btn btn-outline" disabled={disabled || !available || pending || unsupported}
         aria-busy={pending} aria-live="polite" onClick={start}>
+        {pending && !booting && <span className="spinner" aria-hidden="true" />}
         {pending ? (claim && !external ? 'Verifying Google sign-in…' : 'Connecting to Google…')
           : <><img src={googleLogo} alt="" width="18" height="18" /> Continue with Google</>}
       </button>
 
+      {canCancel && !booting && <button className="google-dismiss" type="button" onClick={cancelGoogle}>Cancel Google sign-in</button>}
       {unsupported ? <p>Open NutriScan in Safari or Chrome to sign in with Google.</p>
         : available === false && !pending && <p>Google sign-in is unavailable on this server address.</p>}
     </div>

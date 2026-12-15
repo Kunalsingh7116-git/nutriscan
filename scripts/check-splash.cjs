@@ -8,6 +8,10 @@ module.exports = async function checkSplash(page, origin) {
   const auth = new Promise(resolve => { releaseAuth = resolve; });
   const data = new Promise(resolve => { releaseData = resolve; });
   let fail = false;
+  let holdDate = false;
+  let releaseDate, releaseAlerts;
+  const dateWait = new Promise(resolve => { releaseDate = resolve; });
+  const alertsWait = new Promise(resolve => { releaseAlerts = resolve; });
   const handler = async route => {
     const { pathname } = new URL(route.request().url());
     if (pathname.startsWith('/static/js/index.')) await bundle;
@@ -18,6 +22,12 @@ module.exports = async function checkSplash(page, origin) {
     }
     if (pathname === '/api/daily-intake' || pathname === '/api/consumption') {
       await data;
+      if (holdDate) await dateWait;
+      return route.fulfill({ json: [] });
+    }
+    if (pathname === '/api/alerts/daily') return route.fulfill({ json: { created: false } });
+    if (pathname === '/api/alerts') {
+      await alertsWait;
       return route.fulfill({ json: [] });
     }
     return route.fallback();
@@ -41,6 +51,41 @@ module.exports = async function checkSplash(page, origin) {
     await page.waitForSelector('.fuel-ring');
     await page.waitForSelector('.logo-welcome', { state: 'detached' });
     assert.equal(await page.locator('.session-pages[inert]').count(), 0);
+    assert.notEqual(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), 'rgb(124, 196, 248)');
+    await page.evaluate(() => {
+      window.skyReplayed = false;
+      new MutationObserver(changes => {
+        if (changes.some(change => [...change.addedNodes].some(node => node.matches?.('.logo-welcome')))) {
+          window.skyReplayed = true;
+        }
+      }).observe(document.body, { childList: true, subtree: true });
+    });
+    holdDate = true;
+    await page.getByRole('button', { name: 'Previous day', exact: true }).tap();
+    await page.waitForSelector('.fuel-card .loading .spinner');
+    assert.ok(await page.locator('.fuel-today').isVisible());
+    assert.equal(await page.locator('.session-pages[inert]').count(), 0);
+    releaseDate();
+    await page.waitForSelector('.fuel-ring');
+    await page.locator('.mobile-nav-item[href="/alerts"]').tap();
+    await page.waitForSelector('.alerts-wrap .loading .spinner');
+    assert.equal(await page.locator('.alerts-wrap .loading').textContent(), 'Loading...');
+    assert.equal(await page.locator('.session-pages[inert]').count(), 0);
+    releaseAlerts();
+    await page.waitForSelector('.alerts-heading');
+    assert.equal(await page.evaluate(() => window.skyReplayed), false);
+    console.log('PASS inline calendar and Alerts loading with no splash replay');
+    await page.evaluate(() => {
+      Object.defineProperty(document, 'hidden', { configurable: true, value: true });
+      document.dispatchEvent(new Event('visibilitychange'));
+      delete document.hidden;
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await page.waitForSelector('.logo-welcome');
+    await page.waitForSelector('.logo-welcome', { state: 'detached' });
+    await page.waitForSelector('.alerts-heading');
+    assert.equal(new URL(page.url()).pathname, '/alerts');
+    console.log('PASS background resume preserves active tab');
     fail = true;
     await page.goto(origin + '/login');
     await page.waitForSelector('.session-retry button');
@@ -50,7 +95,7 @@ module.exports = async function checkSplash(page, origin) {
     await page.waitForSelector('.logo-welcome', { state: 'detached' });
     console.log('PASS sky before JS, slow auth, continuous lazy route and data handoff, retry and fade');
   } finally {
-    start(); releaseAuth(); releaseData();
+    start(); releaseAuth(); releaseData(); releaseDate(); releaseAlerts();
     await page.unroute('**/*', handler);
   }
 };

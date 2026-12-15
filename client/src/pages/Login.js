@@ -1,4 +1,3 @@
-import { useSplash } from '../components/RouteLoading';
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowLeft, Check, Eye, EyeOff } from 'lucide-react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
@@ -71,7 +70,6 @@ export default function Login({ welcome = false }) {
   const request = useRef(null);
   const shouldFocusTitle = useRef(false);
   const busy = Boolean(pending || success || googlePending);
-  useSplash(pending === 'guest' || pending === 'login' || Boolean(success));
 
   useEffect(() => {
     const query = window.matchMedia('(prefers-reduced-motion: reduce)');

@@ -181,7 +181,7 @@ export default function Dashboard() {
     finally { setSaving(false); }
   }
 
-  if (!activeData && !error) return <RouteLoading />;
+  const waiting = !activeData && !error;
   return <div className="page sky-tab sky-overview">
     <SkyHeader title={firstName ? Array.from(firstName).slice(0, 18).join('') : 'Overview'} eyebrow={greeting + (firstName ? ',' : '')}
       badge={<><Flame size={15} fill="#ffac45" color="#d45617" />{streak == null ? 'Daily overview' : streak + ' day streak'}</>} />
@@ -202,6 +202,7 @@ export default function Dashboard() {
         </div>
       </div>
       {error && <div className="alert-box alert-error" role="alert">Nutrition data couldn’t load. <button className="text-button" onClick={() => setAttempt(attempt + 1)}>Try again</button></div>}
+      {waiting ? <RouteLoading /> : <>
       <div className="fuel-grid" aria-busy={refreshing}>
         <EnergyRing calories={calories} goal={calorieGoal} ready={!!activeData} personal={!!user?.calorieGoal}
           expanded={detail === 'calories'} onToggle={() => setDetail(detail === 'calories' ? null : 'calories')} />
@@ -251,12 +252,13 @@ export default function Dashboard() {
           <Link className="inline-link" to="/profile/health" state={{ from: 'overview' }}>Edit daily targets</Link>
         </>}
       </motion.div>}
+      </>}
       <MotionLink className="btn btn-primary fuel-scan" to={scanLink} transition={spring}
         whileHover={reduced ? undefined : { y: -2 }} whileTap={reduced ? undefined : { scale: .97 }}>
         <Camera size={20} /> Scan Meal
       </MotionLink>
     </section>
-    <div className="overview-pair">
+    {!waiting && <div className="overview-pair">
       <section className="meal-reel">
         <div className="tab-head"><h2>{date === today ? 'Today’s Meal Highlights' : 'Meal Highlights'}</h2><Link className="inline-link" to={logLink}>View food log</Link></div>
         {meals.length ? <div className="reel-track">
@@ -275,6 +277,6 @@ export default function Dashboard() {
             <Suspense fallback={<RouteLoading />}><WeeklyChart week={week} date={date} /></Suspense>
           </div>
         </section>
-    </div>
+    </div>}
   </div>;
 }

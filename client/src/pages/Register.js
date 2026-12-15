@@ -1,4 +1,3 @@
-import { useSplash } from '../components/RouteLoading';
 import React, { useState } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
 import { Link } from 'react-router-dom';
@@ -28,7 +27,6 @@ export default function Register() {
   }
   const [codeSent, setCodeSent] = useState(false);
   const [code, setCode] = useState('');
-  useSplash(loading && codeSent);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
