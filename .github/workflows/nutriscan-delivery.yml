@@ -53,9 +53,10 @@ jobs:
           import base64
           def module(version):
               info=api('/workers/nutriscan/versions/'+version+'?include=modules')
-              assert info['main_module']=='api.js' and len(info['modules'])==1
+              report('Module count '+str(len(info['modules']))+' main api.js '+str(info['main_module']=='api.js')+' sizes '+str([len(base64.b64decode(m['content_base64'])) for m in info['modules']]))
+              assert len(info['modules'])==1
               m=info['modules'][0]
-              assert m['name']=='api.js'
+              assert m['name']==info['main_module'] and m['name'].lstrip('/')=='api.js'
               return m['content_type'],base64.b64decode(m['content_base64'])
           parts={'api.js':module(old)}
           report('Active module bytes '+str(len(parts['api.js'][1])))
