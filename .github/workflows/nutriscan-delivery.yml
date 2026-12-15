@@ -269,6 +269,21 @@ jobs:
           cat test.mjs >> run.mjs
           OWNER=test@example.org node run.mjs
           cp audience.js insights.html insights.css insights.js web/
+      - name: Check live production assets and anonymous access
+        if: github.event_name == 'push'
+        run: |
+          set -euo pipefail
+          origin=https://nutriscan.dummybunny966.workers.dev
+          curl -fsSL "$origin/" -o home.html
+          grep -q 'audience.js' home.html
+          for file in insights.js audience.js insights.css; do
+            curl -fsSL "$origin/$file" -o "live-$file"
+            cmp "$file" "live-$file"
+          done
+          curl -fsSL "$origin/insights" -o live-report.html
+          grep -q 'OWNER ONLY' live-report.html
+          test "$(curl -sS -o /dev/null -w '%{http_code}' "$origin/api/insights")" = 401
+          test "$(curl -sS -o /dev/null -w '%{http_code}' "$origin/api/users/me")" = 401
       - name: Preserve existing NutriScan API and check release
         if: github.event_name == 'workflow_dispatch'
         env:
