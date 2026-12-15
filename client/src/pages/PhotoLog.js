@@ -1,4 +1,4 @@
-import RouteLoading from '../components/RouteLoading';
+import { LoadSlot } from '../components/RouteLoading';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
@@ -333,7 +333,7 @@ function Scanner() {
             {cameraLayer}
           </div>}
 
-          {stage === 'library-loading' && <RouteLoading />}
+
           {stage === 'library-error' && <div className="upload-panel">
             <p role="alert">{error}</p><Link className="btn btn-outline" to="/food-products">Back to Food Library</Link>
           </div>}
@@ -355,8 +355,7 @@ function Scanner() {
             </div>
             {saveChoice === null && <button type="button" className="text-button" onClick={() => { setError(''); setStage('review'); }}>Back to review</button>}
           </dialog>}
-          {!cameraProcessing && (stage === 'preparing' || stage === 'analyzing') &&
-            <RouteLoading cancelLabel={stage === 'analyzing' ? 'Cancel scan' : undefined} onCancel={reset} />}
+
 
           {(displayStage === 'failed' || displayStage === 'retake' || displayStage === 'setup') && <div className="upload-panel meal-camera-host" data-camera-open={cameraVisible || undefined} style={cameraHostStyle}>
             <div {...idleAttributes}>
@@ -372,6 +371,9 @@ function Scanner() {
             {cameraLayer}
           </div>}
 
+          <LoadSlot kind={savedId ? 'food' : 'scan'}
+            pending={stage === 'library-loading' || (!cameraProcessing && (stage === 'preparing' || stage === 'analyzing'))}
+            cancelLabel={stage === 'analyzing' ? 'Cancel scan' : undefined} onCancel={reset}>
           {foodQuestion && <div className="photo-review">
             <img className="meal-photo" src={photo} alt={example ? 'Example chicken and quinoa bowl' : 'Your selected meal'} />
             <div className="review-label">{example ? 'Example scan' : 'Quick check'} · {scan.foods.slice(0, questionIndex + 1).filter(food => food.question).length} of {scan.foods.filter(food => food.question).length}</div>
@@ -430,6 +432,7 @@ function Scanner() {
                 aria-label="Start over" title="Start over"><RotateCcw size={18} /><span>Start over</span></button>}
             </motion.div>
           </div>}
+          </LoadSlot>
         </section>
 
       </div>

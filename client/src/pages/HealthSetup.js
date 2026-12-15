@@ -1,4 +1,4 @@
-import RouteLoading from '../components/RouteLoading';
+import { LoadSlot } from '../components/RouteLoading';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { motion } from 'motion/react';
@@ -257,10 +257,12 @@ export default function HealthSetup() {
 
 function EditHealthProfile() {
   const { profile, state, retry } = useHealthProfile();
-  if (state === 'ready') return <Wizard profile={profile} />;
-  return <div className="page sky-tab sky-subpage">
-    <SkyHeader title="Health profile" />
-    {state === 'loading' ? <RouteLoading />
-      : <div className="tab-card tab-empty" role="alert">Couldn’t load your profile.<button className="btn btn-primary" onClick={retry}>Try again</button></div>}
-  </div>;
+  return <LoadSlot pending={state === 'loading'} kind="health">
+    {state === 'ready' ? <Wizard profile={profile} /> : (
+      <div className="page sky-tab sky-subpage">
+        <SkyHeader title="Health profile" />
+        <div className="tab-card tab-empty" role="alert">Couldn’t load your profile.<button className="btn btn-primary" onClick={retry}>Try again</button></div>
+      </div>
+    )}
+  </LoadSlot>;
 }

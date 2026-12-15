@@ -1,3 +1,4 @@
+import { ScanSkeleton } from './Skeleton';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Camera, Check, ChevronLeft, ImagePlus, RotateCcw, SwitchCamera, Volume2, X, Zap, ZapOff } from 'lucide-react';
 import { motion, useIsPresent } from 'motion/react';
@@ -248,9 +249,7 @@ export default function MealCamera({ onCapture, onClose, processing, onCancelAna
           <CameraControl className="meal-camera-icon meal-camera-help" aria-label="Read camera instructions" onClick={readInstructions}><Volume2 size={19} aria-hidden="true" /></CameraControl>}
       </>}
       {processing || optimizing ? <div className="meal-camera-actions meal-camera-progress" role="status">
-        <span className="camera-load" aria-label={optimizing || processing === 'preparing' ? 'Optimizing photo' : 'Scanning meal'}>
-          <span className="spinner" aria-hidden="true" />Loading...
-        </span>
+        <ScanSkeleton />
         {processing === 'analyzing' && <CameraControl className="meal-camera-action" onClick={onCancelAnalysis}>Cancel scan</CameraControl>}
       </div> : photo ? <div className="meal-camera-actions">
         <CameraControl className="meal-camera-action" onClick={retake}><RotateCcw size={17} aria-hidden="true" /> Retake</CameraControl>

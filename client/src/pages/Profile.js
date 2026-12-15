@@ -1,4 +1,4 @@
-import RouteLoading from '../components/RouteLoading';
+import { LoadSlot } from '../components/RouteLoading';
 import { useEffect, useState } from 'react';
 import { Activity, Camera, Check, Cloud, LogOut, Target, UserRound, ChevronDown, ChevronRight, Flame, HeartPulse, Pencil, Ruler, Settings, Shield, Weight, Zap } from 'lucide-react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
@@ -71,9 +71,9 @@ function MealMemories({ summary }) {
       <h2 id="memories-title"><ShinyText>Today’s Meal Memories</ShinyText></h2>
       <Link className="icon-button" to="/log-food?scan=1" aria-label="Log a meal photo"><Camera size={20} /></Link>
     </div>
-    {summary.error ? <div className="memory-empty" role="alert">
+    <LoadSlot pending={!summary.error && !summary.data} kind="memory">{summary.error ? <div className="memory-empty" role="alert">
       <p>Your meals couldn’t load.</p><button type="button" className="btn btn-outline" onClick={summary.retry}>Try again</button>
-    </div> : !summary.data ? <RouteLoading />
+    </div> : !summary.data ? null
       : !photos.length ? <Link to="/log-food?scan=1" className="memory-empty">
         <Camera size={25} aria-hidden="true" /><strong>Log a meal photo</strong>
         <span>Today’s photos will appear here.</span>
@@ -91,7 +91,7 @@ function MealMemories({ summary }) {
             <span className="memory-caption">{photo.meal_name || 'Meal'} · {photo.time}</span>
           </motion.button>;
         })}
-      </div>}
+      </div>}</LoadSlot>
   </section>;
 }
 
@@ -188,8 +188,7 @@ function AccountProfile({ user, summary }) {
         </dl>
       </section>
 
-      {state === 'loading' ? <RouteLoading />
-        : state === 'error' ? <section className="card profile-load-error" aria-label="Health profile">
+      <LoadSlot pending={state === 'loading'} kind="profile">{state === 'error' ? <section className="card profile-load-error" aria-label="Health profile">
           <p role="alert">Your health profile couldn’t load.</p>
           <button className="btn btn-outline" type="button" onClick={retry}>Try again</button>
         </section> : <div className="profile-sections" id="health-profile">
@@ -223,7 +222,7 @@ function AccountProfile({ user, summary }) {
               </div>)}
             </dl>
           </section>
-        </div>}
+        </div>}</LoadSlot>
 
       <details className="card profile-references">
         <summary>{user.calorieGoal ? 'Daily targets and references' : 'Daily nutrition reference values'} <ChevronDown size={19} aria-hidden="true" /></summary>
