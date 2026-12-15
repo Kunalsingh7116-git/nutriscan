@@ -123,6 +123,8 @@ html[data-motion="full"] .meal-camera-flash { animation: meal-camera-shutter-fla
   color: #fff;
   font-size: 13px;
 }
+.camera-load { display: inline-flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 99px; background: var(--bg); color: var(--text-muted); }
+.camera-load .spinner { width: 18px; height: 18px; flex: none; border-top-color: #1b4d3e; }
 .meal-camera-progress .meal-camera-action { background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; }
 .meal-camera-note {
   position: absolute;

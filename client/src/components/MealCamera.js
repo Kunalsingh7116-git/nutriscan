@@ -28,7 +28,6 @@ function CameraControl({ disabled, ...props }) {
 }
 
 export default function MealCamera({ onCapture, onClose, processing, onCancelAnalysis }) {
-  const reducedMotion = useReducedMotion();
   const video = useRef(null);
   const title = useRef(null);
   const deviceCapture = useRef(null);
@@ -251,9 +250,9 @@ export default function MealCamera({ onCapture, onClose, processing, onCancelAna
           <CameraControl className="meal-camera-icon meal-camera-help" aria-label="Read camera instructions" onClick={readInstructions}><Volume2 size={19} aria-hidden="true" /></CameraControl>}
       </>}
       {processing || optimizing ? <div className="meal-camera-actions meal-camera-progress" role="status">
-        <motion.span animate={reducedMotion ? undefined : { opacity: [.6, 1, .6] }} transition={{ repeat: Infinity, duration: 1.2 }}>
-          {optimizing || processing === 'preparing' ? 'Optimizing photo for AI scan…' : 'Scanning your meal…'}
-        </motion.span>
+        <span className="camera-load" aria-label={optimizing || processing === 'preparing' ? 'Optimizing photo' : 'Scanning meal'}>
+          <span className="spinner" aria-hidden="true" />Loading...
+        </span>
         {processing === 'analyzing' && <CameraControl className="meal-camera-action" onClick={onCancelAnalysis}>Cancel scan</CameraControl>}
       </div> : photo ? <div className="meal-camera-actions">
         <CameraControl className="meal-camera-action" onClick={retake}><RotateCcw size={17} aria-hidden="true" /> Retake</CameraControl>

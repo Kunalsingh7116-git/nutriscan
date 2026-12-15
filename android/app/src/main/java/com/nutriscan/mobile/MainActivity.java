@@ -49,6 +49,8 @@ public class MainActivity extends Activity {
     private static final int NOTIFICATION_PERMISSION = 3;
     private String bridgeToken;
     private String pendingReminderToken;
+    private static final int SURFACE = 0xFFF5F7F4;
+    private boolean backgrounded;
     private static final int SKY = 0xFF7CC4F8;
     private FrameLayout container;
     private WebView launch;
@@ -73,7 +75,7 @@ public class MainActivity extends Activity {
         webView.setBackgroundColor(SKY);
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
-        settings.setUserAgentString(settings.getUserAgentString() + " NutriScanAndroid NutriScanNativeGoogle NutriScanInlineCamera");
+        settings.setUserAgentString(settings.getUserAgentString() + " NutriScanAndroid NutriScanNativeGoogle NutriScanInlineCamera NutriScanLifecycle");
         settings.setDomStorageEnabled(true);
         settings.setAllowFileAccess(false);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
@@ -465,6 +467,23 @@ public class MainActivity extends Activity {
     }
 
     @Override
+    protected void onStop() {
+        // A photo picker or credential prompt belongs to the current flow.
+        backgrounded = pendingPhoto == null && googleRequest == null && launch == null;
+        super.onStop();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (!backgrounded) return;
+        backgrounded = false;
+        if (webView.getUrl() != null && sameServer(Uri.parse(webView.getUrl()))) {
+            webView.evaluateJavascript("window.dispatchEvent(new Event('nutriscan:resume'))", null);
+        }
+    }
+
+    @Override
     public void onBackPressed() {
         if (webView.canGoBack()) {
             webView.goBack();
@@ -491,6 +510,11 @@ public class MainActivity extends Activity {
         container.removeView(launch);
         launch.destroy();
         launch = null;
+        container.setBackgroundColor(SURFACE);
+        webView.setBackgroundColor(SURFACE);
+        getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(SURFACE));
+        getWindow().setStatusBarColor(SURFACE);
+        getWindow().setNavigationBarColor(SURFACE);
     }
 
     @Override
