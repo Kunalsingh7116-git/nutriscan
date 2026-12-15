@@ -22,12 +22,19 @@ jobs:
         run: |
           python - <<'PY'
           import os, json, requests, email, email.policy, pathlib, hashlib, re, time, mimetypes
+          import sys,traceback
+          def report(msg):
+              with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as f: print(msg+'  ',file=f)
+          def failed(kind,value,tb):
+              report(kind.__name__+' at '+str([x.lineno for x in traceback.extract_tb(tb) if x.filename=='<stdin>']))
+          sys.excepthook=failed
           account,key=os.environ.pop('CF_AUTH').split(':',1)
           base=f'https://api.cloudflare.com/client/v4/accounts/{account}/workers'
           script='/scripts/nutriscan'
           def api(path, method='GET', token=key, raw=False, **options):
               resp=requests.request(method,base+path,headers={'Authorization':'Bearer '+token},timeout=50,allow_redirects=False,**options)
               if not resp.ok:
+                  report('API response '+str(resp.status_code))
                   try: codes=[e.get('code') for e in resp.json()['errors']]
                   except Exception: codes=[]
                   print('Failed',method,path,resp.status_code,codes)
@@ -51,6 +58,7 @@ jobs:
               assert m['name']=='api.js'
               return m['content_type'],base64.b64decode(m['content_base64'])
           parts={'api.js':module(old)}
+          report('Active module bytes '+str(len(parts['api.js'][1])))
           assert list(parts)==['api.js'] and len(parts['api.js'][1])==3464936
           runtime=r['script_runtime']
           assets=runtime['assets']
@@ -74,6 +82,7 @@ jobs:
           assert html.count(b'</head>')==1 and b'rel="icon"' not in html
           live=requests.get(origin+'/',timeout=30)
           live.raise_for_status()
+          report('HTML bytes '+str((len(html),len(live.content)))+' equal after trimming '+str(live.content.strip()==html.strip()))
           assert live.content==html, 'Live HTML differs from pinned frontend'
           page.write_bytes(html.replace(b'</head>',b'<link rel="icon" type="image/svg+xml" sizes="any" href="/leaf.svg"></head>'))
           manifest={}
