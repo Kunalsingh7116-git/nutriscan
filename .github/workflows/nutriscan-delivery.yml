@@ -335,8 +335,8 @@ jobs:
           assert js.count(anchor)==1 and js.count(export)==1
           assert 'n.use("/api/users",AA())' in js and 'p.get("/me",u,' in js
           js=js.replace(anchor,'async insights(value){return nsStore(this.ctx.storage.sql,value)}'+anchor)
-          js=js.replace(export,Path('insights.mjs').read_text()+'\nconst nsWorker={...Gy,fetch(req,env,ctx){return nsHandle(req,env,ctx,Gy.fetch)}};export{Hy as NutriScanAPI,nsWorker as default};')
-          Path('release.mjs').write_text(js)
+          js=js.replace(export,pathlib.Path('insights.mjs').read_text()+'\nconst nsWorker={...Gy,fetch(req,env,ctx){return nsHandle(req,env,ctx,Gy.fetch)}};export{Hy as NutriScanAPI,nsWorker as default};')
+          pathlib.Path('release.mjs').write_text(js)
           subprocess.run(['node','--check','release.mjs'],check=True)
           manifest={}
           files={}
