@@ -2,7 +2,7 @@ plugins {
     id 'com.android.application'
 }
 
-def productionServer = 'https://nutriscan-six-theta.vercel.app'
+def productionServer = 'https://nutriscan.dummybunny966.workers.dev'
 def debugServer = providers.gradleProperty('nutriscanServer').orElse(productionServer).get()
 
 android {
@@ -16,8 +16,8 @@ android {
         applicationId 'com.nutriscan.mobile'
         minSdk 24
         targetSdk 34
-        versionCode 8
-        versionName '1.7'
+        versionCode 9
+        versionName '1.8'
         buildConfigField 'String', 'DEFAULT_SERVER', groovy.json.JsonOutput.toJson(productionServer)
     }
 
