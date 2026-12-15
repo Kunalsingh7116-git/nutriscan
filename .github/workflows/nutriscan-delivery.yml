@@ -54,13 +54,17 @@ jobs:
           def module(version):
               info=api('/workers/nutriscan/versions/'+version+'?include=modules')
               report('Module count '+str(len(info['modules']))+' main api.js '+str(info['main_module']=='api.js')+' sizes '+str([len(base64.b64decode(m['content_base64'])) for m in info['modules']]))
-              assert len(info['modules'])==1
-              m=info['modules'][0]
-              assert m['name']==info['main_module'] and m['name'].lstrip('/')=='api.js'
-              return m['content_type'],base64.b64decode(m['content_base64'])
-          parts={'api.js':module(old)}
+              assert info['main_module']=='api.js'
+              modules={m['name']:(m['content_type'],base64.b64decode(m['content_base64'])) for m in info['modules']}
+              assert len(modules)==len(info['modules'])
+              if 'metadata' in modules:
+                  assert 'main_module' in json.loads(modules['metadata'][1])
+                  del modules['metadata']
+              assert 'api.js' in modules
+              return modules
+          parts=module(old)
           report('Active module bytes '+str(len(parts['api.js'][1])))
-          assert list(parts)==['api.js'] and len(parts['api.js'][1])==3464936
+          assert len(parts['api.js'][1])==3464936
           runtime=r['script_runtime']
           assets=runtime['assets']
           assert assets['raw_run_worker_first']==['/api','/api/*']
@@ -112,11 +116,11 @@ jobs:
             'assets':{'jwt':completion,'config':config},
             'annotations':{'workers/message':'NutriScan leaf tab icon 458ef6b; retain deployed API'}}
           assert deployed()==old
-          candidate=api(script+'/versions','POST',files={'metadata':(None,json.dumps(metadata),'application/json'),'api.js':('api.js',parts['api.js'][1],parts['api.js'][0])})
+          candidate=api(script+'/versions','POST',files={'metadata':(None,json.dumps(metadata),'application/json'),**{n:(n,b,mime) for n,(mime,b) in parts.items()}})
           new=candidate['id']
           print('Created inactive version',new)
           verify(new)
-          assert module(new)==parts['api.js']
+          assert module(new)==parts
           assert deployed()==old
           print('API matches active version')
           api(script+'/deployments','POST',json={'strategy':'percentage','versions':[{'version_id':new,'percentage':100}],'annotations':{'workers/message':'Activate verified NutriScan tab icon'}})
