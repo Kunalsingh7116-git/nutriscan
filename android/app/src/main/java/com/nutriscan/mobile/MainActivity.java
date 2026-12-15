@@ -197,7 +197,10 @@ public class MainActivity extends Activity {
             ? getPreferences(MODE_PRIVATE).getString("server", BuildConfig.DEFAULT_SERVER)
             : BuildConfig.DEFAULT_SERVER;
         try {
-            connect(parseOrigin(saved));
+            // Upgrade the retired production origin while preserving custom debug servers.
+            URI previous = parseOrigin(saved);
+            connect(URI.create("https://nutriscan-six-theta.vercel.app").equals(previous)
+                ? URI.create(BuildConfig.DEFAULT_SERVER) : previous);
         } catch (URISyntaxException error) {
             connect(URI.create(BuildConfig.DEFAULT_SERVER));
         }
