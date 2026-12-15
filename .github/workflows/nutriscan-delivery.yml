@@ -1,0 +1,63 @@
+name: NutriScan frontend delivery
+on:
+  push:
+    branches: [deploy/nutriscan-ui-544c2e4]
+permissions: {}
+jobs:
+  delivery:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - name: Verify release and extract static files
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 'https://github.com/Kunalsingh7116-git/nutriscan/releases/download/web-shimmer-544c2e4/NutriScan-Web-544c2e4.zip' -o app.zip
+          echo "103c34a2b9974e6d2acfe3beceef76518719480bc64fdd4622767f0cdd9c58d3  app.zip" | sha256sum -c -
+          unzip -q app.zip -d web
+          test -s web/index.html
+          find web -maxdepth 1 -type f -printf '%f\n'
+      - name: Preserve existing NutriScan API and check release
+        env:
+          CF_AUTH: ${{ secrets.NUTRISCAN_RELEASE_544C2E4 }}
+        run: |
+          python - <<'PY'
+          import os, json, requests, email, email.policy, pathlib, hashlib, re, time, mimetypes
+          account,key=os.environ.pop('CF_AUTH').split(':',1)
+          base=f'https://api.cloudflare.com/client/v4/accounts/{account}/workers'
+          script='/scripts/nutriscan'
+          def api(path, method='GET', token=key, raw=False, **options):
+              resp=requests.request(method,base+path,headers={'Authorization':'Bearer '+token},timeout=50,allow_redirects=False,**options)
+              if not resp.ok:
+                  try: codes=[e.get('code') for e in resp.json()['errors']]
+                  except Exception: codes=[]
+                  print('Failed',method,path,resp.status_code,codes)
+                  raise RuntimeError('Cloudflare request failed')
+              if raw: return resp
+              return resp.json()['result']
+          def deployed():
+              deploy=api(script+'/deployments')['deployments'][0]['versions']
+              assert len(deploy)==1 and deploy[0]['percentage']==100
+              return deploy[0]['version_id']
+          old=deployed()
+          assert old.startswith('7640e1ad')
+          v=api(script+'/versions/'+old)
+          print('Version fields',list(v),list(v['resources']))
+          r=v['resources']
+          print('Runtime',r.get('script_runtime'))
+          print('Bindings',[(b.get('name'),b.get('type')) for b in r['bindings']])
+          print('Script fields',list(r.get('script',{})))
+          settings=api(script+'/settings')
+          print('Settings fields',list(settings))
+          print('Asset config',list(settings.get('assets') or {}))
+          resp=api(script+'/content/v2',raw=True)
+          print('Content',resp.headers.get('content-type','').split(';')[0],len(resp.content))
+          def parse(response):
+              content=response.headers['content-type']
+              assert 'multipart/' in content
+              raw=('Content-Type: '+content+'\r\nMIME-Version: 1.0\r\n\r\n').encode()+response.content
+              return {p.get_param('name',header='content-disposition') or p.get_filename():(p.get_content_type(),p.get_payload(decode=True)) for p in email.message_from_bytes(raw,policy=email.policy.default).iter_parts()}
+          parts=parse(resp)
+          print('Module inventory',[(n,t,len(d)) for n,(t,d) in parts.items()][:12])
+          if 'metadata' in parts: print('Metadata fields',list(json.loads(parts['metadata'][1])))
+          print('Active code digest',hashlib.sha256(resp.content).hexdigest()[:8])
+          PY
