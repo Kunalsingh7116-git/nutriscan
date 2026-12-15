@@ -1,0 +1,53 @@
+name: Publish verified NutriScan Android 1.8 APK
+on:
+  push:
+    branches: ['publish/android-1.8-1b8872a']
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    env:
+      APK: NutriScan-1.8-debug.apk
+      TAG: android-v1.8-debug
+      SOURCE: 1b8872a1bd9b1e4245ffb429feb131d80fa10082
+    steps:
+      - name: Verify build 11 and check Android signing compatibility
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16879631320/zip" > build.zip
+          echo '8e7153c08084564fd66fe227bd9a17ea2bd483bbeffbe8009a20ab866c48d21a  build.zip' | sha256sum -c -
+          unzip -p build.zip app-debug.apk > "$APK"
+          tools="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
+          "$tools/apksigner" verify --verbose --print-certs "$APK" > cert.txt
+          cat cert.txt
+          "$tools/aapt" dump badging "$APK" > info.txt
+          grep "^package: name='com.nutriscan.mobile' versionCode='9' versionName='1.8'" info.txt
+          unzip -p "$APK" 'classes*.dex' > app.dex
+          grep -aFq 'https://nutriscan.dummybunny966.workers.dev' app.dex
+          unzip -t "$APK" assets/sky.html
+          sha256sum "$APK" | tee "$APK.sha256"
+          echo 'NutriScan 1.8 (debug) connects to Cloudflare. Saved legacy production URLs migrate on startup. Custom debug servers are preserved. You may need to sign in again on the new domain.' > notes.txt
+          gh release download android-v1.7-debug --repo "$GITHUB_REPOSITORY" --pattern '*.apk' --output old.apk
+          "$tools/apksigner" verify --print-certs old.apk > old-cert.txt
+          grep 'Signer #1 certificate SHA-256 digest:' cert.txt > current.txt
+          if grep -Fxqf current.txt old-cert.txt; then
+            echo 'The signing certificate matches the 1.7 debug APK.' | tee -a notes.txt
+          else
+            echo 'The signing certificate differs from 1.7. Android cannot install this over 1.7. Keep your existing app until your data is synced. Uninstalling clears guest sessions and local settings.' | tee -a notes.txt
+          fi
+      - name: Publish the verified APK and checksum
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release create "$TAG" "$APK" "$APK.sha256" --repo "$GITHUB_REPOSITORY" --target "$SOURCE" --prerelease --title 'NutriScan 1.8 for Android (Cloudflare debug build)' --notes-file notes.txt
+      - name: Verify anonymous download
+        run: |
+          curl -fsSL --retry 5 --retry-all-errors --retry-delay 3 "https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/$APK" -o public.apk
+          cmp "$APK" public.apk
+          sha256sum public.apk
