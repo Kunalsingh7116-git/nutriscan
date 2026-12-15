@@ -34,6 +34,11 @@ jobs:
               dest.pathname = u.pathname;
               dest.search = u.search;
               const r = await fetch(dest.href,{method:req.method,headers,body:req.body,redirect:'manual'});
+              if (u.origin===domain && u.pathname==='/api/auth/google/config' && req.method==='GET' && r.ok) {
+                const data = await r.json();
+                if (data.origin===upstream) data.origin=domain;
+                return Response.json(data,{headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
+              }
               const res = new Response(r.body,r);
               if (api) res.headers.set('cache-control','private, no-store');
               if (res.headers.get('access-control-allow-origin')===upstream) res.headers.set('access-control-allow-origin',u.origin);
@@ -86,13 +91,150 @@ jobs:
           for i in range(15):
               try:
                   r=requests.get(site+'/',allow_redirects=False,timeout=10)
-                  if r.ok and '/leaf.svg' in r.text: break
+                  if r.status_code==200 and '/leaf.svg' in r.text: break
               except requests.RequestException: pass
               time.sleep(3)
           for path in ['/','/dashboard','/leaf.svg','/manifest.webmanifest','/api/auth/google/config']:
-              r=requests.get(site+path,allow_redirects=False,timeout=15)
+              for i in range(5):
+                  r=requests.get(site+path,allow_redirects=False,timeout=20)
+                  if r.status_code==200: break
+                  time.sleep(3)
               report(path+' '+str(r.status_code)+' '+r.headers.get('content-type','unknown'))
               assert r.status_code==200
               if path in ['/','/dashboard']: assert '/leaf.svg' in r.text and 'NutriScan' in r.text
               if path.startswith('/api'): assert 'origin' in r.json()
+          PY
+  return-page:
+    needs: pages
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - name: Verify release and extract static files
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 'https://github.com/Kunalsingh7116-git/nutriscan/releases/download/web-shimmer-544c2e4/NutriScan-Web-544c2e4.zip' -o app.zip
+          echo "103c34a2b9974e6d2acfe3beceef76518719480bc64fdd4622767f0cdd9c58d3  app.zip" | sha256sum -c -
+          unzip -q app.zip -d web
+          test -s web/index.html
+          find web -maxdepth 1 -type f -printf '%f\n'
+      - name: Preserve existing NutriScan API and check release
+        env:
+          CF_AUTH: ${{ secrets.NUTRISCAN_RETURN_TEMP }}
+        run: |
+          python - <<'PY'
+          import os, json, requests, email, email.policy, pathlib, hashlib, re, time, mimetypes
+          import sys,traceback
+          def report(msg):
+              with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as f: print(msg+'  ',file=f)
+          def failed(kind,value,tb):
+              report(kind.__name__+' at '+str([x.lineno for x in traceback.extract_tb(tb) if x.filename=='<stdin>']))
+          sys.excepthook=failed
+          account,key=os.environ.pop('CF_AUTH').split(':',1)
+          base=f'https://api.cloudflare.com/client/v4/accounts/{account}/workers'
+          script='/scripts/nutriscan'
+          def api(path, method='GET', token=key, raw=False, **options):
+              resp=requests.request(method,base+path,headers={'Authorization':'Bearer '+token},timeout=50,allow_redirects=False,**options)
+              if not resp.ok:
+                  report('API response '+str(resp.status_code))
+                  try: codes=[e.get('code') for e in resp.json()['errors']]
+                  except Exception: codes=[]
+                  print('Failed',method,path,resp.status_code,codes)
+                  if codes: print(re.sub(r'[\w.=-]{22,}', '[id]',resp.json()['errors'][0]['message'][:230].replace(key,'[key]').replace(account,'[account]')))
+                  raise RuntimeError('Cloudflare request failed')
+              if raw: return resp
+              return resp.json()['result']
+          def deployed():
+              deploy=api(script+'/deployments')['deployments'][0]['versions']
+              assert len(deploy)==1 and deploy[0]['percentage']==100
+              return deploy[0]['version_id']
+          old=deployed()
+          assert old.startswith('57e0c862')
+          v=api(script+'/versions/'+old)
+          r=v['resources']
+          import base64
+          def module(version):
+              info=api('/workers/nutriscan/versions/'+version+'?include=modules')
+              report('Module count '+str(len(info['modules']))+' main api.js '+str(info['main_module']=='api.js')+' sizes '+str([len(base64.b64decode(m['content_base64'])) for m in info['modules']]))
+              assert info['main_module']=='api.js'
+              modules={m['name']:(m['content_type'],base64.b64decode(m['content_base64'])) for m in info['modules']}
+              assert len(modules)==len(info['modules'])
+              if 'metadata' in modules:
+                  assert 'main_module' in json.loads(modules['metadata'][1])
+                  del modules['metadata']
+              assert 'api.js' in modules
+              return modules
+          parts=module(old)
+          report('Active module bytes '+str(len(parts['api.js'][1])))
+          assert len(parts['api.js'][1])==3464936
+          runtime=r['script_runtime']
+          assets=runtime['assets']
+          assert assets['raw_run_worker_first']==['/api','/api/*']
+          assert assets['not_found_handling']=='single-page-application'
+          assert {b['type'] for b in r['bindings']}=={'plain_text','secret_text','durable_object_namespace'}
+          origin='https://nutriscan.dummybunny966.workers.dev'
+          assert next(b['text'] for b in r['bindings'] if b['name']=='APP_ORIGIN')==origin
+          def verify(new):
+              nr=api(script+'/versions/'+new)['resources']
+              for k in ('compatibility_date','compatibility_flags','migration_tag','usage_model'):
+                  assert nr['script_runtime'].get(k)==runtime.get(k),k
+              for k in ('not_found_handling','raw_run_worker_first','raw_headers','serve_directly','static_routing','base_path','html_handling'):
+                  assert nr['script_runtime']['assets'].get(k)==assets.get(k),k
+              assert sorted(nr['bindings'],key=lambda x:x['name'])==sorted(r['bindings'],key=lambda x:x['name']), 'binding change'
+              print('All runtime settings, headers, routes and bindings match')
+          root=pathlib.Path('web')
+          page=root/'index.html'
+          html=page.read_bytes()
+          assert (root/'leaf.svg').is_file()
+          assert html.count(b'</head>')==1 and b'rel="icon"' not in html
+          html=html.replace(b'</head>',b'<link rel="icon" type="image/svg+xml" sizes="any" href="/leaf.svg"></head>')
+          live=requests.get(origin+'/',timeout=30)
+          live.raise_for_status()
+          report('HTML bytes '+str((len(html),len(live.content)))+' equal after trimming '+str(live.content.strip()==html.strip()))
+          assert live.content==html, 'Live HTML differs from pinned frontend'
+          (root/'nutriscan-domain-return.js').write_text("""(() => {
+            if (location.origin !== 'https://nutriscan.dummybunny966.workers.dev' || location.pathname !== '/auth/google' || location.search || location.hash) return;
+            try {
+              if (sessionStorage.getItem('ns_google_claim') || localStorage.getItem('ns_google_return') || /NutriScanAndroid|NutriScanNativeGoogle/.test(navigator.userAgent)) return;
+              location.replace('https://nutriscan.runs-on.dev/auth/google');
+            } catch {}
+          })();""")
+          page.write_bytes(html.replace(b'<head>', b'<head><script src="/nutriscan-domain-return.js"></script>'))
+          manifest={}
+          files={}
+          for f in root.rglob('*'):
+              if not f.is_file(): continue
+              data=f.read_bytes()
+              path='/'+f.relative_to(root).as_posix()
+              mime={'.js':'application/javascript','.css':'text/css','.webmanifest':'application/manifest+json','.svg':'image/svg+xml','.html':'text/html'}.get(f.suffix) or mimetypes.guess_type(f.name)[0] or 'application/octet-stream'
+              if mime.startswith('text/') or f.suffix=='.js': mime+='; charset=utf-8'
+              h=hashlib.sha256(mime.encode()+b'\x00'+data).hexdigest()[:32]
+              manifest[path]={'hash':h,'size':len(data)}
+              files[h]=(h,base64.b64encode(data),mime)
+          print('Verified',len(manifest),'assets')
+          assert '/index.html' in manifest and any(b'ns-sweep' in f.read_bytes() for f in root.rglob('*.css'))
+          session=api(script+'/assets-upload-session','POST',json={'manifest':manifest})
+          token=session['jwt']
+          completion=None if session['buckets'] else token
+          for batch in session['buckets']:
+              data=api('/assets/upload?base64=true','POST',token=token,files={h:files[h] for h in batch})
+              if data and data.get('jwt'): completion=data['jwt']
+          assert completion
+          config={'not_found_handling':assets['not_found_handling'],'run_worker_first':assets['raw_run_worker_first'],'_headers':assets['raw_headers']}
+          metadata={'main_module':'api.js','compatibility_date':runtime['compatibility_date'],'compatibility_flags':runtime['compatibility_flags'],
+            'keep_bindings':['plain_text','secret_text','durable_object_namespace'],
+            'assets':{'jwt':completion,'config':config},
+            'annotations':{'workers/message':'NutriScan Google return for runs-on.dev; retain deployed API'}}
+          assert deployed()==old
+          candidate=api(script+'/versions','POST',files={'metadata':(None,json.dumps(metadata),'application/json'),'api.js':('api.js',parts['api.js'][1],parts['api.js'][0])})
+          new=candidate['id']
+          print('Created inactive version',new)
+          verify(new)
+          staged=module(new)
+          report('API unchanged '+str(staged['api.js']==parts['api.js'])+' modules identical '+str(staged==parts))
+          assert staged==parts
+          assert deployed()==old
+          print('API matches active version')
+          api(script+'/deployments','POST',json={'strategy':'percentage','versions':[{'version_id':new,'percentage':100}],'annotations':{'workers/message':'Enable Google return for NutriScan domain'}})
+          assert deployed()==new
+          print('Activated',new)
           PY
