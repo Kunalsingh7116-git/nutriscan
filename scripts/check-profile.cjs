@@ -96,12 +96,12 @@ async function check() {
     await page.locator('.auth-forgot').click();
     await page.fill('#login-email', 'sam@example.test');
     await page.locator('.auth-submit').click();
-    await page.waitForSelector('.auth-submit[aria-busy=true] .spinner');
+    await page.waitForSelector('.auth-submit[aria-busy=true] .ns-inline');
     await page.fill('#reset-code', '12345678');
     await page.fill('#login-password', 'Synthetic password 1');
     await page.locator('.auth-submit').click();
     await page.getByText(/password was changed/).waitFor();
-    console.log('PASS sign-in cleanup, sending spinner, code form and password confirmation');
+    console.log('PASS sign-in cleanup, sending placeholder, code form and password confirmation');
     await page.goto(origin + '/register');
     await page.waitForSelector('#register-first');
     assert.equal(await page.locator('.cloud-auth .tab-intro h1').textContent(), 'Create your account');

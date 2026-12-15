@@ -1,4 +1,4 @@
-import RouteLoading from '../components/RouteLoading';
+import { LoadSlot } from '../components/RouteLoading';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import api from '../utils/api';
@@ -236,13 +236,12 @@ export default function FoodProducts() {
     </div>
     {notice && <p role="status" className="pantry-notice">{notice} <Link to="/log-food">View log</Link></p>}
     {!!warning.length && <p className="alert-box alert-error" role="alert">Couldn’t load {warning.join(', ')}. <button className="text-button" onClick={() => setAttempt(attempt + 1)}>Try again</button></p>}
-    {loading ? <RouteLoading />
-      : filtered.length ? <SavedFoods foods={filtered} onAdded={added} />
+    <LoadSlot pending={loading} kind="food">{!loading && (filtered.length ? <SavedFoods foods={filtered} onAdded={added} />
         : <section className="tab-card tab-empty">
           <PackageOpen size={32} /><h2>{search || category || filter !== 'All' ? 'No matching foods' : 'Your library is empty'}</h2>
           <p>{filter === 'Saved' ? 'Save a meal after scanning it to find it here.' : filter === 'Trending' ? 'Log a catalog item or saved meal to see it here.' : 'Try another filter, log a custom food, or scan your meal.'}</p>
           <Link className="btn btn-outline" to="/log-food?scan=1">Scan a meal</Link>
-        </section>}
+        </section>)}</LoadSlot>
     {showModal && <AddProductModal onClose={() => setShowModal(false)} onAdded={p => { clear(); setProducts(prev => [p, ...prev]); }} />}
     {showCustomFood && <LogCustomFoodModal onClose={() => setShowCustomFood(false)} />}
   </div>;

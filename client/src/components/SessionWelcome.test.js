@@ -37,7 +37,7 @@ test('one cloud splash spans initial auth and data, then permanently releases or
   expect(container.querySelector('.logo-welcome')).toHaveAttribute('data-leaving');
   rerender(<TestApp auth />);
   advance(500);
-  expect(screen.getByText('Loading...')).toBeVisible();
+  expect(document.querySelector('[data-skeleton]')).toBeVisible();
   expect(container.querySelector('.session-pages')).not.toHaveAttribute('inert');
   rerender(<TestApp />);
   finish();
@@ -52,7 +52,7 @@ test('a new wait after navigation retains cancellation without replay on visibil
   fireEvent(document, new Event('visibilitychange'));
   expect(screen.queryByRole('status')).toBeNull();
   rerender(<TestApp data cancel={cancel} />);
-  expect(screen.getByText('Loading...').querySelector('.spinner')).toBeTruthy();
+  expect(document.querySelector('[data-skeleton] .ns-sk')).toBeTruthy();
   expect(screen.queryByText('Your meals. Your nutrition.')).toBeNull();
   expect(screen.getByRole('heading')).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'Cancel scan' }));
@@ -93,7 +93,7 @@ test('only a hidden to visible transition reopens the sky, even while data is pe
   advance(880);
   advance(250);
   expect(container.querySelector('.logo-welcome')).toBeNull();
-  expect(screen.getByText('Loading...')).toBeVisible();
+  expect(document.querySelector('[data-skeleton]')).toBeVisible();
   hidden.mockRestore();
 });
 

@@ -1,4 +1,4 @@
-import RouteLoading from '../components/RouteLoading';
+import { LoadSlot } from '../components/RouteLoading';
 import Calendar, { DateSlide, useMealDays } from '../components/Calendar';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -148,15 +148,14 @@ export default function MealTimeline() {
       <h2>{date === today ? 'Today’s meals' : new Date(date + 'T12:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</h2>
       <Link className="inline-link" to={'/log-food/manual?date=' + date}>Log manually</Link>
     </div>
-    {!day ? <RouteLoading />
-      : day.error ? <div className="tab-card tab-empty" role="alert">Couldn’t load meals.
+    <LoadSlot pending={!day} kind="log">{day && (day.error ? <div className="tab-card tab-empty" role="alert">Couldn’t load meals.
         <button className="btn btn-outline" onClick={() => { setData(null); setAttempt(attempt + 1); }}>Try again</button>
       </div> : !shown.length ? <div className="tab-card tab-empty">
         <Utensils size={26} /><strong>{filter === 'All' ? 'No meals logged yet' : 'No entries for ' + filter.toLowerCase()}</strong>
         <Link to={scan} className="inline-link">Take or upload a photo</Link>
       </div> : <LayoutGroup><ul className="log-list">
         {shown.map(item => <MealCard key={item.record_id} item={item} active={item.record_id === params.get('entry')} onChange={change} onRemove={change} />)}
-      </ul></LayoutGroup>}
+      </ul></LayoutGroup>)}</LoadSlot>
     <motion.div className="log-floating" initial={{ scale: .85, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}
       transition={spring} whileTap={{ scale: .93 }}>
       <Link className="btn btn-primary" to={scan}><Plus size={21} />Log Food</Link>

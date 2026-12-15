@@ -1,4 +1,4 @@
-import RouteLoading from '../components/RouteLoading';
+import RouteLoading, { LoadSlot } from '../components/RouteLoading';
 import Calendar from '../components/Calendar';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
@@ -198,7 +198,7 @@ export default function Dashboard() {
         </div>
       </div>
       {error && <div className="alert-box alert-error" role="alert">Nutrition data couldn’t load. <button className="text-button" onClick={() => setAttempt(attempt + 1)}>Try again</button></div>}
-      {waiting ? <RouteLoading /> : <>
+      <LoadSlot pending={waiting} kind="fuel">{!waiting && <>
       <div className="fuel-grid" aria-busy={refreshing}>
         <EnergyRing calories={calories} goal={calorieGoal} ready={!!activeData} personal={!!user?.calorieGoal}
           expanded={detail === 'calories'} onToggle={() => setDetail(detail === 'calories' ? null : 'calories')} />
@@ -248,13 +248,13 @@ export default function Dashboard() {
           <Link className="inline-link" to="/profile/health" state={{ from: 'overview' }}>Edit daily targets</Link>
         </>}
       </motion.div>}
-      </>}
+      </>}</LoadSlot>
       <MotionLink className="btn btn-primary fuel-scan" to={scanLink} transition={spring}
         whileHover={{ y: -2 }} whileTap={{ scale: .97 }}>
         <Camera size={20} /> Scan Meal
       </MotionLink>
     </section>
-    {!waiting && <div className="overview-pair">
+    <LoadSlot pending={waiting} kind="summary">{!waiting && <div className="overview-pair">
       <section className="meal-reel">
         <div className="tab-head"><h2>{date === today ? 'Today’s Meal Highlights' : 'Meal Highlights'}</h2><Link className="inline-link" to={logLink}>View food log</Link></div>
         {meals.length ? <div className="reel-track">
@@ -270,9 +270,9 @@ export default function Dashboard() {
       <section className="card insights-card">
           <div className="section-heading"><div><h2>Calorie trend</h2><p>Daily intake over 7 days</p></div></div>
           <div className="weekly-chart" role="img" aria-label={activeData ? week.map(day => `${day.label} ${day.calories} kcal`).join(', ') : 'Calorie trend unavailable'}>
-            <Suspense fallback={<RouteLoading />}><WeeklyChart week={week} date={date} /></Suspense>
+            <Suspense fallback={<RouteLoading kind="chart" />}><WeeklyChart week={week} date={date} /></Suspense>
           </div>
         </section>
-    </div>}
+    </div>}</LoadSlot>
   </div>;
 }

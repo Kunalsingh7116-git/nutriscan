@@ -1,3 +1,4 @@
+import { Skeleton } from '../components/Skeleton';
 import { useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import { BackHeader, spring } from '../components/TabKit';
@@ -95,7 +96,7 @@ export default function EditProfile() {
         {error && <p className="alert-box alert-error" role="alert">{error}</p>}
         <motion.button className="btn btn-primary profile-save" type="submit" disabled={saving}
           whileHover={{ y: -2 }} whileTap={{ scale: .96 }} transition={spring}>
-          {saving ? <><span className="spinner" aria-hidden="true" /> Saving…</> : <><Check size={17} /> Save changes</>}
+          {saving ? <><Skeleton className="ns-inline" /> Saving…</> : <><Check size={17} /> Save changes</>}
         </motion.button>
       </form>
       <Link className="card profile-card-heading profile-account-link" to="/profile/health"

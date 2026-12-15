@@ -1,4 +1,4 @@
-import RouteLoading from '../components/RouteLoading';
+import { LoadSlot } from '../components/RouteLoading';
 import Calendar from '../components/Calendar';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -227,8 +227,7 @@ export default function Alerts() {
             'Compare fibre per serving in two breakfast options.'][Math.floor(Date.parse(today) / 86400000) % 3]}</p>
           {!loadError && <button className="text-button" onClick={() => setLoadAttempt(value => value + 1)}>Retry personalized tips</button>}
         </aside>}
-      {loading ? <RouteLoading />
-        : loadError && !alerts.length ? <div className="tab-card tab-empty" role="alert">
+      <LoadSlot pending={loading} kind="alerts">{!loading && (loadError && !alerts.length ? <div className="tab-card tab-empty" role="alert">
           <CircleAlert size={28} /><h2>Alerts couldn’t be loaded</h2>
           <button className="btn btn-outline" onClick={() => setLoadAttempt(value => value + 1)}>Try again</button>
         </div> : <>
@@ -263,7 +262,7 @@ export default function Alerts() {
             </div>}
           </motion.div>
           <div className="tab-head"><p className="tab-note">Based on your logged meals and daily references.</p><Link to="/dashboard" className="inline-link">View overview</Link></div>
-        </>}
+        </>)}</LoadSlot>
     </div>
   </div>;
 }

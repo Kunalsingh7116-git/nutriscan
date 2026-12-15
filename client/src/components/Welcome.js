@@ -1,3 +1,4 @@
+import { Skeleton } from './Skeleton';
 import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion, useSpring } from 'motion/react';
@@ -115,7 +116,7 @@ export default function Welcome({ onGuest, busy, ready, error }) {
       </motion.button>
       <motion.button type="button" className="tour-guest" disabled={busy} aria-busy={busy}
         whileTap={{ scale: .95 }} transition={bounce} onClick={onGuest}>
-        {busy && !ready && <span className="spinner" aria-hidden="true" />}
+        {busy && !ready && <Skeleton className="ns-inline" />}
         {ready ? 'Guest session ready.' : 'Continue as Guest'}
       </motion.button>
       {error && <p role="alert">{error}</p>}

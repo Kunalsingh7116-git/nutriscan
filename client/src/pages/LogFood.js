@@ -1,6 +1,6 @@
-import RouteLoading from '../components/RouteLoading';
+import RouteLoading, { LoadSlot } from '../components/RouteLoading';
 import Calendar from '../components/Calendar';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import MealActions from '../components/MealActions';
 import { BackHeader } from '../components/TabKit';
@@ -19,6 +19,8 @@ export default function LogFood() {
   const [catalogStatus, setCatalogStatus] = useState('loading');
   const [form, setForm] = useState({ product_id: '', quantity: 1, date: today, time: now });
   const [logs, setLogs] = useState([]);
+  const [pendingLogs, setPendingLogs] = useState(true);
+  const lastRequest = useRef(0);
   const [success, setSuccess] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -33,8 +35,18 @@ export default function LogFood() {
   }, [today]);
 
   const fetchLogs = async (date) => {
-    const { data } = await getAll('/consumption', { params: { date } });
-    setLogs(data.filter(log => log.product_id));
+    const request = ++lastRequest.current;
+    setPendingLogs(true);
+    try {
+      const { data } = await getAll('/consumption', { params: { date } });
+      if (lastRequest.current === request) setLogs(data.filter(log => log.product_id));
+    } catch {
+      if (lastRequest.current !== request) return;
+      setLogs([]);
+      setError('Could not load food entries for this date.');
+    } finally {
+      if (lastRequest.current === request) setPendingLogs(false);
+    }
   };
 
   const handleProductChange = (pid) => {
@@ -71,7 +83,7 @@ export default function LogFood() {
             <h3 style={{ fontSize: '0.9rem', fontWeight: 800, marginBottom: 16, color: 'var(--text-dim)' }}>Choose a product</h3>
             {success && <div className="alert-box alert-success">{success}</div>}
             {error && <div className="alert-box alert-error">{error}</div>}
-            {catalogStatus === 'loading' && <RouteLoading />}
+            {catalogStatus === 'loading' && <RouteLoading kind="compact" />}
             {(catalogStatus === 'empty' || catalogStatus === 'error') && (
               <div className="empty-state">
                 <p role="status">{catalogStatus === 'empty'
@@ -137,7 +149,7 @@ export default function LogFood() {
           <h3 style={{ fontSize: '0.9rem', fontWeight: 800, marginBottom: 16, color: 'var(--text-dim)' }}>
             CONSUMPTION RECORDS · {form.date}
           </h3>
-          {logs.length === 0 ? (
+          <LoadSlot pending={pendingLogs} kind="log">{logs.length === 0 ? (
             <div className="empty-state"><p>No food logged for this date</p></div>
           ) : (
             <table className="table">
@@ -168,7 +180,7 @@ export default function LogFood() {
                 ))}
               </tbody>
             </table>
-          )}
+          )}</LoadSlot>
         </div>
       </div>
     </div>

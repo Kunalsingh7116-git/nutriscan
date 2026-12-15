@@ -1,3 +1,4 @@
+import { Skeleton } from './Skeleton';
 import { useEffect, useRef, useState } from 'react';
 import { Utensils } from 'lucide-react';
 import api from '../utils/api';
@@ -19,7 +20,7 @@ export default function StoredMealPhoto({ id, className = '', alt = '' }) {
         objectUrl = URL.createObjectURL(data);
         setSource({ id, url: objectUrl });
       } catch {
-        // Keep the placeholder if the image is unavailable.
+        if (!controller.signal.aborted) setSource({ id, url: null });
       }
     }
     if ('IntersectionObserver' in window) {
@@ -40,8 +41,8 @@ export default function StoredMealPhoto({ id, className = '', alt = '' }) {
   }, [id]);
 
   return <span ref={container} className={`stored-meal-photo ${className}`}>
-    {source && source.id === id
-      ? <img src={source.url} alt={alt} onError={() => setSource(null)} />
+    {id && source?.id !== id ? <Skeleton shape="block" height="100%" /> : source?.url && source.id === id
+      ? <img src={source.url} alt={alt} onError={() => setSource({ id, url: null })} />
       : <Utensils size={18} aria-hidden="true" />}
   </span>;
 }

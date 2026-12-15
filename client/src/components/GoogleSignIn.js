@@ -1,3 +1,4 @@
+import { Skeleton } from './Skeleton';
 import { useBootWait } from './RouteLoading';
 import { useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
@@ -151,7 +152,7 @@ export default function GoogleSignIn({ disabled, onAuthenticated, onPendingChang
       </p>}
       <button type="button" className="btn btn-outline" disabled={disabled || !available || pending || unsupported}
         aria-busy={pending} aria-live="polite" onClick={start}>
-        {pending && !booting && <span className="spinner" aria-hidden="true" />}
+        {pending && !booting && <Skeleton className="ns-inline" />}
         {pending ? (claim && !external ? 'Verifying Google sign-in…' : 'Connecting to Google…')
           : <><img src={googleLogo} alt="" width="18" height="18" /> Continue with Google</>}
       </button>
