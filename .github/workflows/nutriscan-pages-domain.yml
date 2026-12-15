@@ -1,0 +1,98 @@
+name: NutriScan Pages domain
+on:
+  push:
+    branches: [deploy/nutriscan-pages-domain]
+permissions: {}
+jobs:
+  pages:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Prepare the Pages function
+        run: |
+          mkdir site
+          echo 'NutriScan' > site/index.html
+          cat > site/_worker.js <<'JS'
+          const upstream = 'https://nutriscan.dummybunny966.workers.dev';
+          const domain = 'https://nutriscan.runs-on.dev';
+          const staging = 'https://nutriscan-web-458ef6b.pages.dev';
+          export default {
+            async fetch(req) {
+              const u = new URL(req.url);
+              if (![domain, staging].includes(u.origin)) return new Response('Unknown host',{status:404});
+              const headers = new Headers(req.headers);
+              const origin = headers.get('origin');
+              const api = u.pathname === '/api' || u.pathname.startsWith('/api/');
+              const write = !['GET','HEAD','OPTIONS'].includes(req.method);
+              if (origin && origin !== u.origin || write && (origin !== u.origin || headers.get('X-NutriScan') !== '1' || ['same-site','cross-site'].includes(headers.get('sec-fetch-site')))) {
+                return new Response('Request rejected',{status:403});
+              }
+              if (origin) headers.set('origin',upstream);
+              for (const k of ['host','forwarded','x-forwarded-host','x-original-url','x-rewrite-url']) headers.delete(k);
+              if (headers.has('referer')) headers.set('referer',upstream+'/');
+              const dest = new URL(upstream);
+              dest.pathname = u.pathname;
+              dest.search = u.search;
+              const r = await fetch(dest.href,{method:req.method,headers,body:req.body,redirect:'manual'});
+              const res = new Response(r.body,r);
+              if (api) res.headers.set('cache-control','private, no-store');
+              if (res.headers.get('access-control-allow-origin')===upstream) res.headers.set('access-control-allow-origin',u.origin);
+              if (res.headers.has('location')) {
+                const loc = new URL(res.headers.get('location'),dest);
+                if (loc.origin===upstream) res.headers.set('location',u.origin+loc.pathname+loc.search+loc.hash);
+              }
+              return res;
+            }
+          };
+          JS
+          node --check --input-type=module < site/_worker.js
+          npm install --no-audit --no-fund --ignore-scripts wrangler@4
+      - name: Deploy only the NutriScan Pages project
+        env:
+          TEMP_PAGES: ${{ secrets.NUTRISCAN_PAGES_TEMP_DOMAIN }}
+          WRANGLER_SEND_METRICS: "false"
+        run: |
+          set -eu
+          export CLOUDFLARE_ACCOUNT_ID="${TEMP_PAGES%%:*}"
+          export CLOUDFLARE_API_TOKEN="${TEMP_PAGES#*:}"
+          echo "::add-mask::$CLOUDFLARE_API_TOKEN"
+          echo "::add-mask::$CLOUDFLARE_ACCOUNT_ID"
+          unset TEMP_PAGES
+          export PROJECT=nutriscan-web-458ef6b
+          python - <<'PY'
+          import requests,os
+          def report(x):
+              with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as f: print(x+'  ',file=f)
+          site='https://nutriscan.dummybunny966.workers.dev'
+          c=requests.get(site+'/api/auth/google/config',timeout=15)
+          report('Google config '+str(c.status_code)+' '+str(c.json().get('origin')))
+          base='https://api.cloudflare.com/client/v4/accounts/'+os.environ['CLOUDFLARE_ACCOUNT_ID']+'/pages/projects'
+          h={'Authorization':'Bearer '+os.environ['CLOUDFLARE_API_TOKEN']}
+          name=os.environ['PROJECT']
+          p=requests.get(base+'/'+name,headers=h)
+          if p.status_code==404:
+              p=requests.post(base,headers=h,json={'name':name,'production_branch':'main'})
+          report('Project status '+str(p.status_code))
+          assert p.ok and p.json()['result']['subdomain']==name+'.pages.dev'
+          PY
+          ./node_modules/.bin/wrangler pages deploy site --project-name "$PROJECT" --branch main --commit-dirty=true
+      - name: Check public routes before DNS changes
+        run: |
+          python - <<'PY'
+          import requests,os,time
+          site='https://nutriscan-web-458ef6b.pages.dev'
+          def report(x):
+              with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as f: print(x+'  ',file=f)
+          for i in range(15):
+              try:
+                  r=requests.get(site+'/',allow_redirects=False,timeout=10)
+                  if r.ok and '/leaf.svg' in r.text: break
+              except requests.RequestException: pass
+              time.sleep(3)
+          for path in ['/','/dashboard','/leaf.svg','/manifest.webmanifest','/api/auth/google/config']:
+              r=requests.get(site+path,allow_redirects=False,timeout=15)
+              report(path+' '+str(r.status_code)+' '+r.headers.get('content-type','unknown'))
+              assert r.status_code==200
+              if path in ['/','/dashboard']: assert '/leaf.svg' in r.text and 'NutriScan' in r.text
+              if path.startswith('/api'): assert 'origin' in r.json()
+          PY
