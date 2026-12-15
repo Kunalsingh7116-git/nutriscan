@@ -3,7 +3,6 @@ import Calendar from '../components/Calendar';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'motion/react';
-import useReducedMotion from '../hooks/useReducedMotion';
 import Reminder from '../components/Reminder';
 import { meals } from '../utils/reminders';
 import { dateKey } from '../utils/mealDate';
@@ -65,20 +64,19 @@ function dayTitle(key, today) {
 function AlertRow({ alert, onMarkRead, busy }) {
   const title = slotNames[alert.mealSlot] ? slotNames[alert.mealSlot] + ' reminder' : alert.alert_type;
   const unread = alert.status === 'Unread';
-  const reduced = useReducedMotion();
   const { Icon, tone } = alertStyles[alert.alert_type] || { Icon: CircleAlert, tone: 'amber' };
   const stamp = new Date(alert.createdAt);
   const hasTime = alert.createdAt && Number.isFinite(stamp.valueOf());
   const date = hasTime ? stamp.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : formatDate(alert.date);
   const swipe = unread && !busy;
-  return <motion.li className="alert-track" initial={reduced ? false : { opacity: 0, y: 14 }}
+  return <motion.li className="alert-track" initial={{ opacity: 0, y: 14 }}
     animate={{ opacity: 1, y: 0 }} transition={spring}>
     {unread && <span className="read-tray" aria-hidden="true"><CheckCheck size={21} />Read</span>}
     <motion.article className={'notification tab-card' + (unread ? ' fresh' : '')}
       drag={swipe ? 'x' : false} dragConstraints={{ left: 0, right: 0 }} dragElastic={{ left: .48, right: 0 }}
       dragMomentum={false} dragSnapToOrigin dragTransition={{ bounceStiffness: 410, bounceDamping: 34 }}
       onDragEnd={(_, info) => { if (swipe && info.offset.x < -72) onMarkRead(alert.alert_id); }}
-      whileHover={reduced ? undefined : { y: -2 }} transition={reduced ? { duration: 0 } : spring}>
+      whileHover={{ y: -2 }} transition={spring}>
       <span className={'alert-art tone-' + tone}><Icon size={22} aria-hidden="true" /></span>
       <div className="notification-copy">
         <div className="notification-title"><h3>{title}</h3>{unread && <span className="tab-chip chip-purple">Unread</span>}</div>
@@ -96,7 +94,6 @@ function AlertRow({ alert, onMarkRead, busy }) {
 }
 
 export default function Alerts() {
-  const reduced = useReducedMotion();
   const today = useToday();
   const [selectedDate, setDate] = useState('');
   const [shown, setShown] = useState(5);
@@ -243,8 +240,8 @@ export default function Alerts() {
           </div>
           {selectedDate && <button className="filter-date" type="button" onClick={() => selectDate('')}
             aria-label="Clear date filter">{formatDate(selectedDate)} ×</button>}
-          <AlertFilters filter={filter} counts={[group.length, unread, group.length - unread]} onChange={next => { setShown(5); setFilter(next); }} reduced={reduced} />
-          <motion.div key={category + filter + selectedDate} aria-live="polite" initial={reduced ? false : { opacity: .7, y: 6 }}
+          <AlertFilters filter={filter} counts={[group.length, unread, group.length - unread]} onChange={next => { setShown(5); setFilter(next); }} />
+          <motion.div key={category + filter + selectedDate} aria-live="polite" initial={{ opacity: .7, y: 6 }}
             animate={{ opacity: 1, y: 0 }} transition={spring}>
             {filtered.length ? <>
               {Array.from(sections, ([day, entries]) => <section className="alert-day" key={day}>
@@ -255,7 +252,7 @@ export default function Alerts() {
                 </ul>
               </section>)}
               {filtered.length > shown && <motion.button className="more-alerts" type="button"
-                whileTap={reduced ? undefined : { scale: .94 }} transition={spring} onClick={() => setShown(count => count + 5)}>
+                whileTap={{ scale: .94 }} transition={spring} onClick={() => setShown(count => count + 5)}>
                 <ChevronDown size={18} />Show more alerts
               </motion.button>}
             </> : category === 'Tips' && syncError && !selectedDate && filter === 'All' ? null : <div className="tab-card tab-empty">

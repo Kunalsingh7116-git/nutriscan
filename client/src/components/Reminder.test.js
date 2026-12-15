@@ -5,7 +5,6 @@ import Reminder from './Reminder';
 
 jest.mock('../utils/api', () => ({ get: jest.fn(), put: jest.fn(), post: jest.fn(), delete: jest.fn() }));
 jest.mock('../context/AuthContext', () => ({ useAuth: () => ({ user: { user_id: 'demo' }, setUser: jest.fn() }) }));
-jest.mock('../hooks/useReducedMotion', () => () => true);
 
 test('request permission only on opt-in, schedule automatically, test push and unsubscribe', async () => {
   const endpoint = 'https://fcm.googleapis.com/fcm/send/example';

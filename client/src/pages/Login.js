@@ -7,7 +7,6 @@ import AuthExperience from '../components/AuthExperience';
 import Welcome from '../components/Welcome';
 import GoogleSignIn from '../components/GoogleSignIn';
 import SmoothButton from '../components/ui/SmoothButton';
-import { useMotionPreference } from '../hooks/useReducedMotion';
 import { LoginScrollControls } from '../components/LoginControls';
 import './Login.css';
 
@@ -56,9 +55,6 @@ export default function Login({ welcome = false }) {
   const nameInput = useRef(null);
   const namingGuest = guestName !== null;
   const { login } = useAuth();
-  const { reduced, preference } = useMotionPreference();
-  const [systemReduced, setSystemReduced] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-  const reducedMotion = reduced || systemReduced;
   const navigate = useNavigate();
   const { state } = useLocation();
   const [resetStep, setResetStep] = useState(0);
@@ -71,13 +67,6 @@ export default function Login({ welcome = false }) {
   const shouldFocusTitle = useRef(false);
   const busy = Boolean(pending || success || googlePending);
 
-  useEffect(() => {
-    const query = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const update = () => setSystemReduced(query.matches);
-    query.addEventListener('change', update);
-    update();
-    return () => query.removeEventListener('change', update);
-  }, []);
   useEffect(() => () => request.current?.abort(), []);
 
   useEffect(() => {
@@ -139,7 +128,7 @@ export default function Login({ welcome = false }) {
         setNotice('Your password was changed. Sign in with your new password.');
       } else {
         const endpoint = action === 'guest' ? '/auth/guest' : '/auth/login';
-        const body = action === 'guest' ? (namingGuest ? { name: guestName.trim(), motionPreference: preference } : null) : form;
+        const body = action === 'guest' ? (namingGuest ? { name: guestName.trim() } : null) : form;
         const { data } = await api.post(endpoint, body, options);
         if (action === 'guest' && data.needsName) setGuestName('');
         else setSuccess(data);
@@ -234,7 +223,7 @@ export default function Login({ welcome = false }) {
                 value={guestName} maxLength={80} required readOnly={busy} onChange={event => { setGuestName(event.target.value); setError(''); }} />
             </div>
             <SmoothButton type="submit" className="btn btn-primary auth-submit" loading={pending === 'guest'}
-              disabled={busy} reduceMotion={reducedMotion}>Continue as Guest</SmoothButton>
+              disabled={busy}>Continue as Guest</SmoothButton>
           </form> : <form noValidate onSubmit={handleSubmit}>
             <div className="form-group">
               <label className="form-label" htmlFor="login-email">Email</label>
@@ -270,7 +259,7 @@ export default function Login({ welcome = false }) {
               {resetStep === 2 ? <p id="reset-password-help" className="auth-field-help">Use at least 12 characters.</p>
                 : <button type="button" className="btn auth-flow-link auth-forgot" disabled={busy} onClick={() => changeStep(1)}>Forgot password?</button>}
             </div>}
-            <SmoothButton type="submit" loading={Boolean(formPending)} disabled={busy} reduceMotion={reducedMotion} className="btn btn-primary auth-submit">
+            <SmoothButton type="submit" loading={Boolean(formPending)} disabled={busy} className="btn btn-primary auth-submit">
               {['Sign In', 'Send recovery code', 'Change password'][resetStep]}
             </SmoothButton>
             {resetStep === 2 && <button type="button" className="btn auth-flow-link" disabled={busy} onClick={() => changeStep(1)}>
@@ -280,7 +269,7 @@ export default function Login({ welcome = false }) {
           {!namingGuest && resetStep === 0 && <>
             <div className="login-divider">or</div>
             <SmoothButton type="button" className="btn btn-outline login-guest-button" loading={pending === 'guest'}
-              disabled={busy} reduceMotion={reducedMotion}
+              disabled={busy}
               onClick={() => run('guest')}>Continue as Guest</SmoothButton>
             <GoogleSignIn disabled={Boolean(pending || success)} onAuthenticated={onGoogleSuccess}
               onPendingChange={setGooglePending} />
@@ -289,7 +278,7 @@ export default function Login({ welcome = false }) {
             </p></>}
         </div>
       </AuthExperience>
-      <LoginScrollControls page={page} title={title} reducedMotion={reducedMotion} />
+      <LoginScrollControls page={page} title={title} />
     </div>
   );
 }

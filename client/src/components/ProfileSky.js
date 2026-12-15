@@ -2,7 +2,6 @@ import { motion, useSpring } from 'motion/react';
 import './Sky.css';
 import { Link } from 'react-router-dom';
 import { Settings } from 'lucide-react';
-import useReducedMotion from '../hooks/useReducedMotion';
 
 const spring = { stiffness: 360, damping: 19, mass: .68 };
 
@@ -47,20 +46,20 @@ export function FoodSticker({ name }) {
   </svg>;
 }
 
-function Sticker({ name, reduced }) {
+function Sticker({ name }) {
   const x = useSpring(0, spring);
   const y = useSpring(0, spring);
   function attract(event) {
-    if (reduced || event.pointerType !== 'mouse') return;
+    if (event.pointerType !== 'mouse') return;
     const rect = event.currentTarget.getBoundingClientRect();
     x.set((event.clientX - rect.left - rect.width / 2) * .25);
     y.set((event.clientY - rect.top - rect.height / 2) * .25);
   }
   return <div className={'sky-sticker sticker-' + name} aria-hidden="true"
     onPointerMove={attract} onPointerLeave={() => { x.set(0); y.set(0); }}>
-    <motion.div tabIndex={-1} style={reduced ? undefined : { x, y }}
-      initial={false} whileHover={reduced ? undefined : { scale: 1.14, rotate: 9 }}
-      whileTap={reduced ? undefined : { scale: .82, rotate: -12 }} transition={{ type: 'spring', ...spring }}>
+    <motion.div tabIndex={-1} style={{ x, y }}
+      initial={false} whileHover={{ scale: 1.14, rotate: 9 }}
+      whileTap={{ scale: .82, rotate: -12 }} transition={{ type: 'spring', ...spring }}>
       <FoodSticker name={name} />
     </motion.div>
   </div>;
@@ -76,11 +75,10 @@ export function CloudWaves({ className = 'sky-clouds' }) {
 }
 
 export function Sky({ children, action, className = '' }) {
-  const reduced = useReducedMotion();
   return <header className={`profile-sky ${className}`}>
     <div className="sky-art">
       <CloudWaves />
-      {Object.keys(stickers).map(name => <Sticker key={name} name={name} reduced={reduced} />)}
+      {Object.keys(stickers).map(name => <Sticker key={name} name={name} />)}
       {children}
     </div>
     {action}
@@ -88,9 +86,8 @@ export function Sky({ children, action, className = '' }) {
 }
 
 export default function ProfileSky({ user, children }) {
-  const reduced = useReducedMotion();
   return <Sky action={!user.isGuest && <Link to="/profile/account" className="icon-button sky-settings" aria-label="Open account settings"
-      viewTransition={!reduced}><Settings size={19} aria-hidden="true" /></Link>}>
+      viewTransition><Settings size={19} aria-hidden="true" /></Link>}>
     {children}
   </Sky>;
 }

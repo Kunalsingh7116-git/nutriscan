@@ -2,7 +2,6 @@ import { useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import { Check, Plus, X } from 'lucide-react';
 import { spring } from './TabKit';
-import useReducedMotion from '../hooks/useReducedMotion';
 import './AllergyChips.css';
 
 const choices = [
@@ -14,7 +13,6 @@ const legacyIcons = new Map([['Milk', '🥛'], ['Wheat', '🌾'], ['Fish', '🐟
 const same = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
 export default function AllergyChips({ selected, onChange }) {
-  const reduced = useReducedMotion();
   const [open, setOpen] = useState(false);
   const [other, setOther] = useState('');
   const button = useRef(null);
@@ -45,10 +43,10 @@ export default function AllergyChips({ selected, onChange }) {
       {options.map(([icon, label]) => {
         const active = selected.some(item => same(item, label));
         return <motion.button type="button" key={label} aria-pressed={active} disabled={full && !active}
-          whileTap={reduced ? undefined : { scale: .95 }} transition={spring}
+          whileTap={{ scale: .95 }} transition={spring}
           onClick={() => onChange(active ? selected.filter(item => !same(item, label)) : [...selected, label])}>
           <motion.span className="allergy-sticker" aria-hidden="true" initial={false}
-            animate={{ rotate: active && !reduced ? -12 : 0, scale: active && !reduced ? 1.22 : 1 }}
+            animate={{ rotate: active ? -12 : 0, scale: active ? 1.22 : 1 }}
             transition={{ ...spring, damping: 12 }}>{icon}</motion.span>
           <span>{label}</span>
           {active && <Check aria-hidden="true" className="allergy-check" size={16} strokeWidth={3} />}

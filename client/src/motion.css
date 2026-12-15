@@ -14,7 +14,6 @@
 .mobile-nav-item svg { flex: none; }
 .metric-track > div { width: 100%; transform-origin: left center; }
 
-/* MotionProvider resolves the device preference and an explicit in-app choice. */
 @media all {
   .route-scene { animation: page-arrive 240ms var(--motion-ease); }
   .mobile-nav-item { transition: color 180ms ease; }
@@ -70,9 +69,3 @@
   from { transform: scale(1.04) translateY(-2px); }
   to { transform: scale(1) translateY(3px); }
 }
-
-
-/* Keep content fully available when motion is disabled or unsupported. */
-html[data-motion="reduced"] *, html[data-motion="reduced"] *::before, html[data-motion="reduced"] *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
-html[data-motion="reduced"] .scan-hero-art, html[data-motion="reduced"] .mobile-nav-item svg,
-html[data-motion="reduced"] button:active, html[data-motion="reduced"] a:active { transform: none; }

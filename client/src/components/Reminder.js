@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import { BellRing } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useAuth } from '../context/AuthContext';
-import useReducedMotion from '../hooks/useReducedMotion';
 import { spring } from './TabKit';
 import {
   disableReminders, enableReminders, meals, needsInstallation, requestExact, restoreReminders, testReminder, toast,
@@ -15,7 +14,6 @@ export default function Reminder({ onSchedule }) {
   const [saving, setSaving] = useState(false);
   const [checking, setChecking] = useState(true);
   const [error, setError] = useState('');
-  const reduced = useReducedMotion();
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
   const enabled = Boolean(device);
   const install = needsInstallation();
@@ -104,7 +102,7 @@ export default function Reminder({ onSchedule }) {
       </div>
       <button type="button" className="reminder-switch" role="switch" aria-checked={enabled} aria-labelledby="reminder-name"
         disabled={busy || (install && !enabled)} onClick={() => update(enabled ? 'off' : 'on')}>
-        <motion.span initial={false} animate={{ x: enabled ? 21 : 0 }} transition={reduced ? { duration: 0 } : spring} />
+        <motion.span initial={false} animate={{ x: enabled ? 21 : 0 }} transition={spring} />
       </button>
     </div>
     <ul className="reminder-times" aria-label="Daily reminder times">
@@ -120,12 +118,12 @@ export default function Reminder({ onSchedule }) {
     {device?.mode === 'timer' && <p>Reminders work while NutriScan is open. Update the app for background notifications.</p>}
     {enabled && <div className="reminder-actions">
       <motion.button type="button" className="reminder-test" disabled={busy} onClick={() => update('test')}
-        whileTap={reduced ? undefined : { scale: .95 }} transition={spring}>
+        whileTap={{ scale: .95 }} transition={spring}>
         <span aria-hidden="true">🔔</span>Test notification
       </motion.button>
       {device.mode === 'android' && device.exact === false &&
         <motion.button type="button" className="reminder-exact" disabled={busy} onClick={() => update('exact')}
-          whileTap={reduced ? undefined : { scale: .95 }} transition={spring}>
+          whileTap={{ scale: .95 }} transition={spring}>
           <span aria-hidden="true">⏰</span>Allow exact alarms
         </motion.button>}
     </div>}

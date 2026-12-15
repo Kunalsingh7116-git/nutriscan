@@ -1,5 +1,5 @@
 @supports (background-clip: text) or (-webkit-background-clip: text) {
-  @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  @media (forced-colors: none) {
     html[data-motion="full"] .ns-shine {
       background-image: linear-gradient(110deg, currentColor 41%, #61a576 50%, currentColor 59%);
       background-size: 270% 100%;

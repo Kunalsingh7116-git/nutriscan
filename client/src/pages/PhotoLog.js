@@ -14,7 +14,6 @@ import api from '../utils/api';
 import { useAuth } from '../context/AuthContext';
 import { exampleMeal } from '../utils/exampleMeal';
 import { logDate, timeKey } from '../utils/mealDate';
-import useReducedMotion from '../hooks/useReducedMotion';
 
 const portions = [
   [0.5, 'Half'], [0.75, '¾ portion'], [1, 'Estimated'], [1.25, '1¼ portions'], [1.5, '1½ portions'], [2, 'Double'],
@@ -68,7 +67,6 @@ export default function PhotoLog() {
 function Scanner() {
   const { workspaceCache } = useAuth();
   const navigate = useNavigate();
-  const reducedMotion = useReducedMotion();
   const location = useLocation();
   const [params, setParams] = useSearchParams();
   const savedId = params.get('saved');
@@ -296,10 +294,10 @@ function Scanner() {
     if (cameraTrigger.current?.isConnected) cameraTrigger.current.focus({ preventScroll: true });
   }}>
     {cameraVisible && <motion.div key="meal-camera-layer" className="meal-camera-layer"
-      initial={reducedMotion ? false : { clipPath: cameraOrigin.collapsed }}
+      initial={{ clipPath: cameraOrigin.collapsed }}
       animate={{ clipPath: cameraOrigin.expanded }}
-      exit={{ clipPath: reducedMotion ? cameraOrigin.expanded : cameraOrigin.collapsed }}
-      transition={reducedMotion ? { duration: 0 } : cameraSpring}>
+      exit={{ clipPath: cameraOrigin.collapsed }}
+      transition={cameraSpring}>
       <MealCamera onCapture={useCameraPhoto} onClose={closeCamera} processing={cameraProcessing ? stage : ''}
         onCancelAnalysis={reset} />
     </motion.div>}
@@ -422,7 +420,7 @@ function Scanner() {
             </div>
             {stage === 'review' && error && <p className="alert-box alert-error" role="alert">{error}</p>}
             <motion.div className="scan-actions review-actions"
-              initial={reducedMotion ? false : { y: 10, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={spring}>
+              initial={{ y: 10, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={spring}>
               {example ? <button type="button" className="btn btn-primary" onClick={reset}><Check size={16} /> Finish example</button> :
                 <button type="button" className="btn btn-primary" disabled={saving || !items.length} onClick={() => {
                   if (savedFood) save(items);

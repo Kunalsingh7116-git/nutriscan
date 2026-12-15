@@ -8,7 +8,6 @@ import { useAuth } from '../context/AuthContext';
 import { dateKey, mealTime } from '../utils/mealDate';
 import api from '../utils/api';
 import { getAll } from '../utils/paginatedApi';
-import useReducedMotion from '../hooks/useReducedMotion';
 import { FoodArt, FoodSticker, number, whole, SkyHeader, spring, Tech, useToday } from '../components/TabKit';
 import LiquidWater from '../components/LiquidWater';
 import './Overview.css';
@@ -32,19 +31,17 @@ function daysEnding(date) {
 const MotionLink = motion.create(Link);
 
 function EnergyRing({ calories, goal, ready, personal, expanded, onToggle }) {
-  const reduced = useReducedMotion();
   const fraction = Math.min(1, calories / goal);
-  const target = useMotionValue(reduced ? fraction : 0);
+  const target = useMotionValue(0);
   const animated = useSpring(target, { stiffness: 108, damping: 21, mass: .9 });
   const tip = useTransform(animated, [0, 1], [0, 360]);
   useEffect(() => {
-    if (reduced) animated.jump(fraction);
     target.set(fraction);
-  }, [fraction, target, animated, reduced]);
+  }, [fraction, target]);
   const over = calories > goal;
   return <motion.button type="button" className="fuel-ring" aria-expanded={expanded} onClick={onToggle}
     aria-label={ready ? whole.format(calories) + ' of ' + whole.format(goal) + ' daily calories, show breakdown' : 'Daily calories'}
-    whileTap={reduced ? undefined : { scale: .97 }} transition={spring}>
+    whileTap={{ scale: .97 }} transition={spring}>
     <svg viewBox="0 0 180 180" aria-hidden="true">
       <defs>
         <linearGradient id="fuel-energy" x1="0" y1="0" x2="1" y2="1">
@@ -56,9 +53,9 @@ function EnergyRing({ calories, goal, ready, personal, expanded, onToggle }) {
       <circle cx="90" cy="90" r="76" stroke="#e5f2f2" />
       {ready && calories > 0 && <>
         <g transform="rotate(-90 90 90)">
-          <motion.circle cx="90" cy="90" r="76" stroke="url(#fuel-energy)" strokeLinecap="round" style={{ pathLength: reduced ? fraction : animated }} />
+          <motion.circle cx="90" cy="90" r="76" stroke="url(#fuel-energy)" strokeLinecap="round" style={{ pathLength: animated }} />
         </g>
-        <motion.g style={{ rotate: reduced ? fraction * 360 : tip, transformOrigin: '90px 90px', transformBox: 'view-box' }}>
+        <motion.g style={{ rotate: tip, transformOrigin: '90px 90px', transformBox: 'view-box' }}>
           <circle cx="90" cy="14" r="14" fill={over ? '#ff9a6766' : '#39d6b855'} />
           <circle cx="90" cy="14" r="7" fill={over ? '#ef7851' : '#1ab394'} stroke="white" strokeWidth="3" />
         </motion.g>
@@ -84,14 +81,13 @@ export default function Dashboard() {
   const [waterError, setWaterError] = useState('');
   const waterRipple = useRef(null);
   const waterControls = useRef(null);
-  const reduced = useReducedMotion();
   useEffect(() => {
     if (detail !== 'water') return;
     const frame = requestAnimationFrame(() => {
-      waterControls.current?.scrollIntoView({ block: 'nearest', behavior: reduced ? 'instant' : 'smooth' });
+      waterControls.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     });
     return () => cancelAnimationFrame(frame);
-  }, [detail, reduced]);
+  }, [detail]);
   useEffect(() => {
     const controller = new AbortController();
     api.get('/consumption/profile', { signal: controller.signal, params: { date: today } })
@@ -192,13 +188,13 @@ export default function Dashboard() {
       <div className="tab-head"><h2 id="fuel-heading"><span className="fuel-sprout"><FoodSticker name="avocado" /></span>Daily nutrition</h2>
         <div className="fuel-day">
           <motion.button type="button" disabled={saving} onClick={() => moveDate(-1)} aria-label="Previous day"
-            whileTap={reduced ? undefined : { scale: .8, x: -2 }} transition={spring}><ChevronLeft size={17} /></motion.button>
+            whileTap={{ scale: .8, x: -2 }} transition={spring}><ChevronLeft size={17} /></motion.button>
           <Calendar className="fuel-today" value={date} disabled={saving} label={'Choose nutrition date, ' + dateLabel}
             onChange={key => { setDate(key === today ? null : key); setSplash(0); setWaterError(''); setError(false); }}>
             {dateLabel}
           </Calendar>
           <motion.button type="button" onClick={() => moveDate(1)} disabled={date >= today || saving} aria-label="Next day"
-            whileTap={reduced ? undefined : { scale: .8, x: 2 }} transition={spring}><ChevronRight size={17} /></motion.button>
+            whileTap={{ scale: .8, x: 2 }} transition={spring}><ChevronRight size={17} /></motion.button>
         </div>
       </div>
       {error && <div className="alert-box alert-error" role="alert">Nutrition data couldn’t load. <button className="text-button" onClick={() => setAttempt(attempt + 1)}>Try again</button></div>}
@@ -213,20 +209,20 @@ export default function Dashboard() {
             const progress = Math.min(1, value / goal);
             return <div key={key} className="fuel-cell">
               <motion.button type="button" className={'fuel-tile tap-card fuel-' + key}
-              whileTap={reduced ? undefined : { scale: .95 }} transition={spring}
+              whileTap={{ scale: .95 }} transition={spring}
               aria-expanded={detail === key} onClick={() => setDetail(detail === key ? null : key)}>
               {key === 'water' && <LiquidWater progress={progress} rippleRef={waterRipple} />}
               <span className="fuel-label"><Icon size={16} />{name}</span>
               <span className="fuel-total"><strong>{activeData ? <Tech counter key={value}>{key === 'carbs' && incompleteCarbs ? '≥' + number.format(value) : number.format(value)}</Tech> : '—'}</strong> / {whole.format(goal)} {unit}</span>
-              <span className="fuel-rail"><motion.span initial={reduced ? false : { scaleX: 0 }} animate={{ scaleX: progress }}
-                transition={reduced ? { duration: 0 } : spring} /></span>
+              <span className="fuel-rail"><motion.span initial={{ scaleX: 0 }} animate={{ scaleX: progress }}
+                transition={spring} /></span>
             </motion.button>
             {key === 'water' && <>
               <motion.button disabled={saving || !activeData || refreshing} className="water-quick" aria-label="Quick add 250 ml of water"
-                {...waterButton(250)} whileTap={reduced ? undefined : { scale: .76, rotate: 25 }} transition={spring}>
+                {...waterButton(250)} whileTap={{ scale: .76, rotate: 25 }} transition={spring}>
                 <Plus size={16} strokeWidth={2.8} />
               </motion.button>
-              {splash > 0 && !reduced && <motion.span className="water-splash" key={splash} aria-hidden="true"
+              {splash > 0 && <motion.span className="water-splash" key={splash} aria-hidden="true"
                 initial={{ opacity: 0, y: 0, scale: .85 }} animate={{ opacity: [0,1,1,0], y: -19, scale: 1.05 }}
                 transition={{ duration: .82 }}>+250 ml</motion.span>}
             </>}
@@ -235,7 +231,7 @@ export default function Dashboard() {
         </div>
       </div>
       {selectedMetric && <motion.div key={detail} className="metric-detail" ref={waterControls}
-        initial={reduced ? false : { y: -4, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={spring}>
+        initial={{ y: -4, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={spring}>
         {detail === 'water' ? <>
           <div className="water-controls">
             <button aria-label="Remove 250 ml" disabled={saving || !activeData || refreshing || !water} {...waterButton(-250)}><Minus size={18} /></button>
@@ -254,7 +250,7 @@ export default function Dashboard() {
       </motion.div>}
       </>}
       <MotionLink className="btn btn-primary fuel-scan" to={scanLink} transition={spring}
-        whileHover={reduced ? undefined : { y: -2 }} whileTap={reduced ? undefined : { scale: .97 }}>
+        whileHover={{ y: -2 }} whileTap={{ scale: .97 }}>
         <Camera size={20} /> Scan Meal
       </MotionLink>
     </section>

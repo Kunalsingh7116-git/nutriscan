@@ -1,6 +1,6 @@
 # NutriScan UI sources
 
-The redesign adapts free component sources to React 18, NutriScan's plain CSS tokens, and its saved full/reduced motion preference. It does not install the paid template collections or migrate the application to a new framework.
+The redesign adapts free component sources to React 18, NutriScan's plain CSS tokens, and built-in spring animations. It does not install the paid template collections or migrate the application to a new framework.
 
 - Magic UI Number Ticker: https://magicui.design/r/number-ticker.json — spring-driven numeric updates. Source repository: https://github.com/magicuidesign/magicui (MIT).
 - Unlumen UI Shimmer Skeleton: https://ui.unlumen.com/r/shimmer-skeleton.json — accessible skeleton with a lightweight sweeping highlight. License: https://unlumen-ui-docs.vercel.app/docs/license (free component).

@@ -1,17 +1,15 @@
 import { motion } from 'motion/react';
 import Brand from './Brand';
 import { CloudWaves, FoodSticker } from './ProfileSky';
-import useReducedMotion from '../hooks/useReducedMotion';
 import './EntrySky.css';
 
 export const bounce = { type: 'spring', stiffness: 260, damping: 20 };
 
 export function Pop({ children, className = '', delay = 0, angle = 0 }) {
-  const reduced = useReducedMotion();
   return <motion.div className={'entry-pop ' + className} aria-hidden="true"
-    initial={reduced ? false : { y: 54, opacity: 0, scale: .34, rotate: angle - 16 }}
+    initial={{ y: 54, opacity: 0, scale: .34, rotate: angle - 16 }}
     animate={{ y: 0, opacity: 1, scale: 1, rotate: angle }}
-    transition={reduced ? { duration: 0 } : { ...bounce, delay }}>
+    transition={{ ...bounce, delay }}>
     <div className="entry-float" style={{ animationDelay: -delay * 7 + 's' }}>{children}</div>
   </motion.div>;
 }
@@ -26,8 +24,7 @@ export function Accent({ name, index }) {
 }
 
 export function EntryBrand() {
-  const reduced = useReducedMotion();
-  return <motion.div className="entry-brand" layoutId={reduced ? undefined : 'entry-brand'} transition={bounce}>
+  return <motion.div className="entry-brand" layoutId="entry-brand" transition={bounce}>
     <Brand />
   </motion.div>;
 }

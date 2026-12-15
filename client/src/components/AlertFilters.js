@@ -11,7 +11,7 @@ const options = [
 ];
 const spring = { type: 'spring', stiffness: 430, damping: 42 };
 
-export default function AlertFilters({ filter, counts, onChange, reduced }) {
+export default function AlertFilters({ filter, counts, onChange }) {
   const group = useRef(null);
   const bounds = useRef([]);
   const first = useRef(true);
@@ -25,7 +25,7 @@ export default function AlertFilters({ filter, counts, onChange, reduced }) {
     const box = bounds.current[index];
     if (!box) return;
     animation.current.forEach(control => control.stop());
-    if (instant || reduced) {
+    if (instant) {
       left.set(box.left);
       width.set(box.width);
     } else {
@@ -41,7 +41,7 @@ export default function AlertFilters({ filter, counts, onChange, reduced }) {
       }));
     }
     measure();
-    if (first.current || reduced) {
+    if (first.current) {
       first.current = false;
       left.set(bounds.current[active].left);
       width.set(bounds.current[active].width);
@@ -63,7 +63,7 @@ export default function AlertFilters({ filter, counts, onChange, reduced }) {
       observer?.disconnect();
       animation.current.forEach(control => control.stop());
     };
-  }, [active, left, width, reduced]);
+  }, [active, left, width]);
 
   const scrub = useHorizontalScrub({
     active,

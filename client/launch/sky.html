@@ -19,10 +19,8 @@
   #ns-launch strong span { color:#89ad60; }
   #ns-launch i { width:min(52vw,230px); height:6px; border-radius:8px; overflow:hidden; background:#93b36c; }
   #ns-launch i::after { content:''; display:block; height:100%; background:#1b4d3e; border-radius:inherit; transform-origin:left; }
-  @media (prefers-reduced-motion:no-preference) {
-    #ns-launch i::after { animation:ns-boot 3s ease-out both; }
-    #ns-launch .center > svg { animation:ns-drift 2.1s ease-in-out infinite alternate; }
-  }
+  #ns-launch i::after { animation:ns-boot 3s ease-out both; }
+  #ns-launch .center > svg { animation:ns-drift 2.1s ease-in-out infinite alternate; }
   @keyframes ns-boot { from {transform:scaleX(.12)} to {transform:scaleX(.85)} }
   @keyframes ns-drift { to { translate:0 -4px; } }
   @media (max-height:420px) { #ns-launch strong {font-size:28px} #ns-launch .center {gap:8px} }

@@ -4,54 +4,35 @@ import { Link, useNavigate, useOutletContext } from 'react-router-dom';
 import DeleteAccountAction from '../components/DeleteAccountAction';
 import { accountName, ProfileAvatar } from '../components/ProfileIdentity';
 import { useAuth } from '../context/AuthContext';
-import { useMotionPreference } from '../hooks/useReducedMotion';
 import { preloadRoute } from '../utils/routeLoaders';
-import api from '../utils/api';
 import { motion } from 'motion/react';
 import { BackHeader } from '../components/TabKit';
 import ShinyText from '../components/ui/ShinyText';
 import './Profile.css';
 import './AccountSettings.css';
 
-function PreferenceSwitch({ label, checked, disabled, onChange }) {
-  const { reduced } = useMotionPreference();
+function PreferenceSwitch({ label, checked, onChange }) {
   return <button className="account-setting-switch" type="button" role="switch"
-    aria-checked={checked} aria-labelledby={label} disabled={disabled} onClick={onChange}>
+    aria-checked={checked} aria-labelledby={label} onClick={onChange}>
     <motion.span initial={false} animate={{ x: checked ? 22 : 0 }}
-      transition={reduced ? { duration: 0 } : { type: 'spring', stiffness: 480, damping: 27 }} />
+      transition={{ type: 'spring', stiffness: 480, damping: 27 }} />
   </button>;
 }
 
 function SettingLink({ to, Icon, title, state, shared = false }) {
-  const { reduced } = useMotionPreference();
   const content = <><span className="account-setting-icon"><Icon size={19} aria-hidden="true" /></span><strong>{title}</strong><ChevronRight size={17} aria-hidden="true" /></>;
-  return shared ? <Link className="account-setting" to={to} state={state} viewTransition={!reduced}
+  return shared ? <Link className="account-setting" to={to} state={state} viewTransition
     onFocus={() => preloadRoute(to)} onPointerEnter={() => preloadRoute(to)}>{content}</Link>
     : <Link className="account-setting" to={to}>{content}</Link>;
 }
 
 export default function AccountSettings() {
   const { showBadges, toggleBadges } = useOutletContext();
-  const { user, logout, setUser } = useAuth();
-  const { reduced, preference, changePreference } = useMotionPreference();
+  const { user, logout } = useAuth();
   const navigate = useNavigate();
   const [signingOut, setSigningOut] = useState(false);
   const [logoutError, setLogoutError] = useState(false);
-  const [savingMotion, setSavingMotion] = useState(false);
-  const [motionError, setMotionError] = useState('');
   useEffect(() => { preloadRoute('/profile'); preloadRoute('/profile/edit'); }, []);
-
-  async function saveMotion(next) {
-    setSavingMotion(true);
-    setMotionError('');
-    changePreference(next);
-    try {
-      const { data } = await api.put('/users/me', { motionPreference: next });
-      setUser(current => current?.user_id === data.user_id ? { ...current, motionPreference: data.motionPreference } : current);
-    } catch {
-      setMotionError('Motion preference changed on this device. Its account copy couldn’t be saved. Try again.');
-    } finally { setSavingMotion(false); }
-  }
 
   async function signOut() {
     if (signingOut) return;
@@ -86,24 +67,13 @@ export default function AccountSettings() {
       <section className="account-settings-group" aria-labelledby="settings-preferences">
         <h2 id="settings-preferences"><ShinyText>Preferences</ShinyText></h2>
         <div className="account-settings-list">
-          <div className="account-setting account-setting-motion">
+          <div className="account-setting account-setting-preference">
             <span className="account-setting-icon"><Bell size={19} aria-hidden="true" /></span>
             <div><strong id="badges-label">Unread alert badges</strong><small>Show counts on this device</small></div>
             <PreferenceSwitch label="badges-label" checked={showBadges} onChange={toggleBadges} />
           </div>
-          <div className="account-setting account-setting-motion">
-            <span className="account-setting-icon"><Activity size={19} aria-hidden="true" /></span>
-            <div><strong id="motion-switch-label">Reduce motion</strong>
-              {preference === 'system' ? <small>Following your device setting</small>
-                : <button className="text-button account-setting-reset" type="button" disabled={savingMotion} onClick={() => saveMotion('system')}>Follow device setting</button>}
-            </div>
-            <PreferenceSwitch label="motion-switch-label" checked={reduced} disabled={savingMotion}
-              onChange={() => saveMotion(reduced ? 'full' : 'reduced')} />
-          </div>
         </div>
       </section>
-
-      {motionError && <p className="alert-box alert-error" role="alert">{motionError}</p>}
 
       <section className="account-settings-group" aria-labelledby="settings-account">
         <h2 id="settings-account"><ShinyText>Privacy &amp; account</ShinyText></h2>

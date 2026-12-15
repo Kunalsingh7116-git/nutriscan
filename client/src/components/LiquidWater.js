@@ -1,5 +1,4 @@
 import { useEffect, useId, useLayoutEffect, useRef } from 'react';
-import useReducedMotion from '../hooks/useReducedMotion';
 
 import './LiquidWater.css';
 
@@ -60,7 +59,6 @@ function wave(phase, tilt, amplitude) {
 }
 
 export default function LiquidWater({ progress, rippleRef, sensors = true }) {
-  const reduced = useReducedMotion();
   const svg = useRef(null);
   const water = useRef(null);
   const rear = useRef(null);
@@ -80,12 +78,6 @@ export default function LiquidWater({ progress, rippleRef, sensors = true }) {
     const surface = water.current;
     const frame = svg.current;
     const card = frame.parentElement;
-    if (reduced) {
-      level.current = target.current;
-      front.current.setAttribute('d', still);
-      rear.current.setAttribute('d', still);
-      return;
-    }
     let active = true, visible = true, running = false, animation = 0, previousTime = 0;
     let phase = 0, lift = 0, tilt = 0, velocity = 0, ripple = 0;
     let pointer = 0, gravity = 0, lastSample = null;
@@ -208,7 +200,7 @@ export default function LiquidWater({ progress, rippleRef, sensors = true }) {
       card.removeEventListener('pointerleave', release);
       card.removeEventListener('pointerdown', splash);
     };
-  }, [reduced, rippleRef, sensors]);
+  }, [rippleRef, sensors]);
 
   return <svg ref={svg} viewBox="0 0 160 100" preserveAspectRatio="none" aria-hidden="true" className="water-glass">
     <defs>
@@ -216,10 +208,10 @@ export default function LiquidWater({ progress, rippleRef, sensors = true }) {
         <stop stopColor="#9ce7ff" /><stop offset=".65" stopColor="#53bcf5" /><stop offset="1" stopColor="#319de3" />
       </linearGradient>
     </defs>
-    <g ref={water} transform={'translate(0 ' + (reduced ? 100 - 100 * fill : 100) + ')'}>
+    <g ref={water} transform="translate(0 100)">
       <path ref={rear} d={still} fill="#52c4fd" opacity=".72" />
       <path ref={front} d={still} fill={'url(#' + gradient + ')'} stroke="#ffffffb5" strokeWidth="1.25" />
-      {!reduced && [13, 122, 46, 146, 95, 70].map((x, i) =>
+      {[13, 122, 46, 146, 95, 70].map((x, i) =>
         <circle key={x} cx={x} cy="0" r={1.55 + i % 3 * .83} className="water-bubble"
           style={{ animationDelay: -i * 1.3 + 's', animationDuration: 4 + i % 3 + 's' }} />)}
     </g>

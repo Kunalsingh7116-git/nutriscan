@@ -104,12 +104,11 @@ module.exports = async function checkOnboarding(page, origin) {
   await tap('Continue');
   await singleSkip(2);
   const age = page.getByRole('slider', { name: 'Age', exact: true });
-  await age.press('Home');
-  assert.equal(await age.getAttribute('aria-valuenow'), '1');
-  await age.press('End');
-  assert.equal(await age.getAttribute('aria-valuenow'), '130');
-  await age.press('ArrowLeft');
-  assert.equal(await age.getAttribute('aria-valuenow'), '129');
+  for (const [key, value] of [['Home', '1'], ['End', '130'], ['ArrowLeft', '129']]) {
+    await age.press(key);
+    // The ruler now animates through intermediate ticks on every device.
+    await age.and(page.locator('[aria-valuenow="' + value + '"]')).waitFor();
+  }
   await tap('Continue');
   await singleSkip(3);
   await tap('Continue');

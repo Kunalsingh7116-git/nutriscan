@@ -178,7 +178,6 @@ select.form-input { cursor: pointer; }
 .library-sheet .btn { justify-content: center; }
 .library-sheet .text-button { justify-self: center; }
 @keyframes library-sheet-enter { from { transform: translateY(100%); } to { transform: translateY(0); } }
-@media (prefers-reduced-motion: reduce) { .library-sheet[open] { animation: none; } }
 .google-sign-in > p:not(.alert-box) { color: var(--text-muted); font-size: 13px; text-align: center; }
 .alert-box { padding: 10px 12px; border-radius: var(--radius-sm); margin-bottom: 12px; font-size: 14px; }
 .alert-error { background: #fcf0f0; border: 1px solid #f2d2d5; color: var(--danger); }
@@ -283,9 +282,6 @@ select.form-input { cursor: pointer; }
   .scan-cta { margin-top: 15px; }
   .metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .card { padding: 14px; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .spinner { animation: none; }
 }
 
 .meal-toast {

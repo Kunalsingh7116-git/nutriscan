@@ -9,7 +9,6 @@ import api from '../utils/api';
 jest.mock('../context/AuthContext', () => ({ useAuth: () => ({ user: { name: { first: 'Demo' }, hasCompletedOrSkippedHealthProfile: true }, logout: jest.fn() }) }));
 jest.mock('../utils/api', () => ({ get: jest.fn(() => Promise.resolve({ data: [] })) }));
 jest.mock('../utils/routeLoaders', () => ({ preloadRoute: jest.fn() }));
-jest.mock('../hooks/useReducedMotion', () => () => true);
 
 test('the workspace stays mounted behind one splash while a route downloads', async () => {
   api.get.mockResolvedValue({ data: [] });

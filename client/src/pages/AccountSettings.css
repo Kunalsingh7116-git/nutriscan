@@ -30,8 +30,7 @@
 .account-setting:focus-visible { outline-offset: -2px; }
 .account-setting-delete, .account-setting-delete .account-setting-icon { color: var(--danger); }
 .account-setting-delete .account-setting-icon { background: transparent; }
-.account-setting-motion { cursor: default; }
-.account-setting-reset { display: block; text-align: start; min-height: 28px; font-size: 12px; }
+.account-setting-preference { cursor: default; }
 .account-setting-switch {
   position: relative;
   flex: none;
@@ -72,7 +71,6 @@
 }
 html[data-motion="full"] .account-setting-logout svg { transition: transform 150ms var(--motion-ease); }
 html[data-motion="full"] .account-setting-logout:active svg { transform: translateX(3px) scale(.88); }
-html[data-motion="reduced"] .account-setting-switch::before, html[data-motion="reduced"] .account-setting-switch span { transition: none; }
 @media (hover: hover) {
   a.account-setting:hover, button.account-setting:hover { color: var(--accent); }
   button.account-setting-delete:hover { color: var(--danger); }

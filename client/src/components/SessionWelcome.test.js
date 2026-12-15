@@ -1,16 +1,15 @@
 import { StrictMode } from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import '@testing-library/jest-dom';
-import { MotionProvider } from '../hooks/useReducedMotion';
 import SessionWelcome from './SessionWelcome';
 import RouteLoading from './RouteLoading';
 
 function TestApp({ auth, data, cancel }) {
-  return <StrictMode><MotionProvider><SessionWelcome>
+  return <StrictMode><SessionWelcome>
     {auth && <RouteLoading />}
     {data && <RouteLoading cancelLabel={cancel && 'Cancel scan'} onCancel={cancel} />}
     <h1>Dashboard</h1>
-  </SessionWelcome></MotionProvider></StrictMode>;
+  </SessionWelcome></StrictMode>;
 }
 function advance(ms) { act(() => { jest.advanceTimersByTime(ms); }); }
 function finish() { advance(32); advance(250); }
@@ -63,14 +62,17 @@ test('a new wait after navigation retains cancellation without replay on visibil
   expect(screen.queryByRole('status')).toBeNull();
 });
 
-test('reduced motion keeps static branding during a wait and exits without a fade', () => {
+test('the splash still fades with a legacy preference and device motion reduction', () => {
+  localStorage.setItem('ns_motion', 'reduced');
   window.matchMedia = () => ({ matches: true, addEventListener: jest.fn(), removeEventListener: jest.fn() });
   const { rerender } = render(<TestApp auth />);
   advance(3000);
   expect(screen.getByText('NutriScan')).toBeVisible();
   rerender(<TestApp />);
   advance(32);
-  expect(screen.queryByRole('status')).toBeNull();
+  expect(document.querySelector('.logo-welcome')).toHaveAttribute('data-leaving');
+  advance(250);
+  expect(document.querySelector('.logo-welcome')).toBeNull();
   expect(screen.getByRole('heading')).toBeVisible();
 });
 

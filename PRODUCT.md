@@ -21,7 +21,7 @@ Responsive website, also used through an Android wrapper. The user has supplied 
 ## Capabilities and Constraints
 
 - Existing React 18 application with Express API, account sign-in, Google sign-in, food library, photo analysis, daily nutrition dashboard, alerts, and health profile.
-- Preserve working authentication, data, photo review, logging, alert-read actions, profile editing, and saved full/reduced motion preference.
+- Preserve working authentication, data, photo review, logging, alert-read actions, profile editing, and unread badge preferences.
 - The user reviewed the working app preview and authorized deployment of that redesign on 2026-11-27. The alternative direction sketches were not selected.
 - Preview content is synthetic; no fabricated commercial, clinical, or accuracy claims.
 
@@ -32,7 +32,7 @@ Responsive website, also used through an Android wrapper. The user has supplied 
 - User references: Unlumen UI, Magic UI, and Smooth UI. Use their free component approaches and preserve attribution where required.
 - The user selected a simple centered login card over a split photo layout.
 - Use the app logo for automatic welcome animations, before sign-in and between successful sign-in and the dashboard. No Play or Skip buttons.
-- User chose full motion in NutriScan; preserve the app's explicit motion setting.
+- Keep spring animations, floating stickers and kinetic transitions enabled throughout NutriScan.
 - Current forest-green palette is established in code and prior screenshots; exact future colour values are a design decision.
 
 ## Evidence on Hand

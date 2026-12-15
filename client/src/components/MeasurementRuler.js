@@ -2,14 +2,12 @@ import { useEffect, useRef, useState } from 'react';
 import { animate, motion, useMotionValue, useMotionValueEvent, useTransform } from 'motion/react';
 import { Check, Minus, Plus, X } from 'lucide-react';
 import { spring, Tech } from './TabKit';
-import useReducedMotion from '../hooks/useReducedMotion';
 import './MeasurementRuler.css';
 
 const pitch = 13; // CSS pixels per tick
 const clamp = (n, low, high) => Math.min(high, Math.max(low, n));
 
 export default function MeasurementRuler({ label, unit, min, max, step = 1, value, start, change, clearable }) {
-  const reduced = useReducedMotion();
   const shown = value ?? start;
   const low = Math.min(min, shown);
   const high = Math.max(max, shown);
@@ -39,7 +37,7 @@ export default function MeasurementRuler({ label, unit, min, max, step = 1, valu
     const target = clamp(+next.toFixed(1), low, high);
     destination.current = target;
     position.stop();
-    if (reduced || Math.abs(position.get() - target / step) < .01) {
+    if (Math.abs(position.get() - target / step) < .01) {
       position.jump(target / step);
       setMoving(false);
     } else {
@@ -85,7 +83,7 @@ export default function MeasurementRuler({ label, unit, min, max, step = 1, valu
       return;
     }
     const rect = event.currentTarget.getBoundingClientRect();
-    const coast = !reduced && event.timeStamp - d.time < 80 ? clamp(d.velocity * 105 / pitch, -14, 14) : 0;
+    const coast = event.timeStamp - d.time < 80 ? clamp(d.velocity * 105 / pitch, -14, 14) : 0;
     const offset = d.moved ? coast : (event.clientX - rect.left - rect.width / 2) / pitch;
     settle(Math.round(position.get() + offset) * step);
   }
@@ -155,7 +153,7 @@ export default function MeasurementRuler({ label, unit, min, max, step = 1, valu
         onPointerCancel={finish} onLostPointerCapture={finish}>
         <motion.div className="scale-strip" aria-hidden="true" style={{ x }}>{ticks}</motion.div>
         <motion.span className="scale-needle" aria-hidden="true" initial={false}
-          animate={{ scaleY: !reduced && display % major === 0 ? 1.14 : 1 }}
+          animate={{ scaleY: display % major === 0 ? 1.14 : 1 }}
           transition={{ ...spring, damping: 14 }} />
       </div>
       <button type="button" aria-label={'Increase ' + label} disabled={shown >= high}

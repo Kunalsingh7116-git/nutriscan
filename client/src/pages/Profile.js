@@ -4,7 +4,6 @@ import { Activity, Camera, Check, Cloud, LogOut, Target, UserRound, ChevronDown,
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { accountName } from '../components/ProfileIdentity';
-import useReducedMotion from '../hooks/useReducedMotion';
 import api from '../utils/api';
 import { dateKey } from '../utils/mealDate';
 import { healthFields, lifestyles, useHealthProfile } from '../utils/healthProfile';
@@ -65,7 +64,6 @@ function useMealSummary(userId) {
 }
 
 function MealMemories({ summary }) {
-  const reduced = useReducedMotion();
   const [front, setFront] = useState(null);
   const photos = summary.data?.photos || [];
   return <section className="meal-memories" aria-labelledby="memories-title">
@@ -87,8 +85,8 @@ function MealMemories({ summary }) {
             aria-pressed={selected} onClick={() => setFront(selected ? null : photo.record_id)}
             style={{ zIndex: selected ? 4 : index === 1 ? 2 : 1 }}
             initial={false} animate={{ rotate: selected ? 0 : angle, y: selected ? -8 : Math.abs(angle), scale: selected ? 1.1 : 1 }}
-            whileTap={reduced ? undefined : { scale: .96 }}
-            transition={reduced ? { duration: 0 } : { type: 'spring', stiffness: 340, damping: 24 }}>
+            whileTap={{ scale: .96 }}
+            transition={{ type: 'spring', stiffness: 340, damping: 24 }}>
             <StoredMealPhoto id={photo.photo_id} />
             <span className="memory-caption">{photo.meal_name || 'Meal'} · {photo.time}</span>
           </motion.button>;
@@ -108,7 +106,6 @@ function ProfileStory({ user, summary, activity, diet }) {
   const [leaving, setLeaving] = useState(false);
   const [logoutError, setLogoutError] = useState(false);
   const { state } = useLocation();
-  const reduced = useReducedMotion();
   const goal = user.calorieGoal || 2000;
   const { data } = summary;
 
@@ -145,7 +142,7 @@ function ProfileStory({ user, summary, activity, diet }) {
         {activity && <span><Activity size={13} />{activity.label} activity</span>}
       </div>
       <div className="story-actions">
-        <Link to={editPath} className="btn btn-outline" viewTransition={!reduced}><Pencil size={15} />Edit profile</Link>
+        <Link to={editPath} className="btn btn-outline" viewTransition><Pencil size={15} />Edit profile</Link>
         {user.isGuest && <button type="button" className="btn btn-outline" disabled={leaving} onClick={leave}>
           <LogOut size={15} />{leaving ? 'Signing out…' : 'Sign out'}</button>}
       </div>
@@ -173,7 +170,6 @@ export default function Profile() {
 }
 
 function AccountProfile({ user, summary }) {
-  const reduced = useReducedMotion();
   const { profile, state, retry } = useHealthProfile();
   const activity = lifestyles.find(item => item.value === profile?.lifestyle_type);
   const intake = summary.data;
@@ -210,7 +206,7 @@ function AccountProfile({ user, summary }) {
               </div>)}
             </dl> : <div className="profile-empty">
               <p>Add your height, weight, and activity level to see them here.</p>
-              <Link to="/profile/health" className="btn btn-primary" viewTransition={!reduced}>Set up health profile</Link>
+              <Link to="/profile/health" className="btn btn-primary" viewTransition>Set up health profile</Link>
             </div>}
           </section>
           <section className="card profile-card" aria-labelledby="health-details-title">
@@ -233,7 +229,7 @@ function AccountProfile({ user, summary }) {
         <summary>{user.calorieGoal ? 'Daily targets and references' : 'Daily nutrition reference values'} <ChevronDown size={19} aria-hidden="true" /></summary>
         <dl>{dailyTargets(user).map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
       </details>
-      {!user.isGuest && <Link to={settingsPath} className="card profile-card profile-card-heading profile-account-link" viewTransition={!reduced}
+      {!user.isGuest && <Link to={settingsPath} className="card profile-card profile-card-heading profile-account-link" viewTransition
         onFocus={() => preloadRoute(settingsPath)} onPointerEnter={() => preloadRoute(settingsPath)}>
         <span className="profile-icon"><Settings size={20} aria-hidden="true" /></span>
         <div><h2><ShinyText>Account Settings</ShinyText></h2></div><ChevronRight size={19} aria-hidden="true" />

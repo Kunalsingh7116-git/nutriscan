@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import { BackHeader, spring } from '../components/TabKit';
 import ActionDialog from '../components/ActionDialog';
-import useReducedMotion from '../hooks/useReducedMotion';
 import { Check, HeartPulse, ChevronRight } from 'lucide-react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
@@ -21,7 +20,6 @@ export default function EditProfile() {
   const { state: routeState } = useLocation();
   const [personal, setPersonal] = useState({});
   const [leaving, setLeaving] = useState(false);
-  const reduced = useReducedMotion();
   const [saving, setSaving] = useState(false);
   const [editingAvatar, setEditingAvatar] = useState(false);
   const [error, setError] = useState('');
@@ -96,7 +94,7 @@ export default function EditProfile() {
         </fieldset>
         {error && <p className="alert-box alert-error" role="alert">{error}</p>}
         <motion.button className="btn btn-primary profile-save" type="submit" disabled={saving}
-          whileHover={reduced ? undefined : { y: -2 }} whileTap={reduced ? undefined : { scale: .96 }} transition={spring}>
+          whileHover={{ y: -2 }} whileTap={{ scale: .96 }} transition={spring}>
           {saving ? <><span className="spinner" aria-hidden="true" /> Saving…</> : <><Check size={17} /> Save changes</>}
         </motion.button>
       </form>

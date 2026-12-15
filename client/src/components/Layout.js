@@ -11,7 +11,6 @@ import { ProfileAvatar } from './ProfileIdentity';
 import RouteLoading from './RouteLoading';
 import MobileNavigation from './MobileNavigation';
 import { preloadRoute } from '../utils/routeLoaders';
-import useReducedMotion from '../hooks/useReducedMotion';
 
 function NavigationAvatar() {
   const { user } = useAuth();
@@ -29,7 +28,6 @@ const navItems = [
 export default function Layout() {
   const { user } = useAuth();
   const onboarding = !user.hasCompletedOrSkippedHealthProfile;
-  const reduced = useReducedMotion();
   const { pathname } = useLocation();
   useEffect(() => startMealClock(user.user_id), [user.user_id]);
   const [toast, setToast] = useState('');
@@ -99,7 +97,7 @@ export default function Layout() {
 
   return (
     <div className={onboarding ? 'app-layout health-onboarding' : 'app-layout'}>
-      {toast && <motion.div className="meal-toast" role="status" initial={reduced ? false : { opacity: 0, y: -32 }}
+      {toast && <motion.div className="meal-toast" role="status" initial={{ opacity: 0, y: -32 }}
         animate={{ opacity: 1, y: 0 }} transition={{ type: 'spring', stiffness: 300, damping: 23 }}>
         <FoodSticker name="bowl" />{toast}
       </motion.div>}
@@ -112,7 +110,7 @@ export default function Layout() {
             onPointerEnter={() => preloadRoute(to)} onFocus={() => preloadRoute(to)} onPointerDown={() => preloadRoute(to)}>
             {({ isActive }) => <>
             {isActive && <motion.span className="sidebar-active-indicator" layoutId="sidebar-selection" aria-hidden="true"
-              transition={reduced ? { duration: 0 } : { type: 'spring', stiffness: 440, damping: 38 }} />}
+              transition={{ type: 'spring', stiffness: 440, damping: 38 }} />}
             <Icon size={19} aria-hidden="true" /><span>{label}</span>
             {to === '/alerts' && unreadCount > 0 && <span className="nav-count" aria-label={`${unreadCount} unread`}>{unreadCount}</span>}
             </>}
@@ -136,7 +134,7 @@ export default function Layout() {
         </header>}
         <main id="page-content" tabIndex={-1} data-focus-target key={pathname} className="route-scene"><Suspense fallback={<RouteLoading />}><Outlet context={{ showBadges, toggleBadges }} /></Suspense></main>
       </div>
-      {!onboarding && <MobileNavigation items={navItems} activeTab={activeTab} unreadCount={unreadCount} reduced={reduced} />}
+      {!onboarding && <MobileNavigation items={navItems} activeTab={activeTab} unreadCount={unreadCount} />}
     </div>
   );
 }

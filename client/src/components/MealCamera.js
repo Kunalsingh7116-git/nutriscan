@@ -1,7 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Camera, Check, ChevronLeft, ImagePlus, RotateCcw, SwitchCamera, Volume2, X, Zap, ZapOff } from 'lucide-react';
 import { motion, useIsPresent } from 'motion/react';
-import useReducedMotion from '../hooks/useReducedMotion';
 import { acceptedPhotos, optimizePhoto } from '../utils/photo';
 import './MealCamera.css';
 
@@ -21,9 +20,8 @@ const cameraStartupTimeout = 15000;
 const pressSpring = { type: 'spring', stiffness: 520, damping: 33 };
 
 function CameraControl({ disabled, ...props }) {
-  const reducedMotion = useReducedMotion();
   return <motion.button type="button" {...props} disabled={disabled}
-    whileTap={disabled || reducedMotion ? undefined : { scaleX: 0.94, scaleY: 0.88 }}
+    whileTap={disabled ? undefined : { scaleX: 0.94, scaleY: 0.88 }}
     transition={pressSpring} />;
 }
 

@@ -3,7 +3,6 @@ import { Link } from 'react-router-dom';
 import { motion } from 'motion/react';
 import { Bookmark, Check, Plus } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import useReducedMotion from '../hooks/useReducedMotion';
 import { dateKey, timeKey } from '../utils/mealDate';
 import api from '../utils/api';
 import { FoodArt, NutrientPills, whole, spring } from './TabKit';
@@ -12,7 +11,6 @@ import './SavedFoods.css';
 
 function QuickAdd({ food, onAdded }) {
   const { workspaceCache } = useAuth();
-  const reduced = useReducedMotion();
   const [state, setState] = useState('idle');
   const request = useRef(null);
   const timer = useRef(null);
@@ -38,7 +36,7 @@ function QuickAdd({ food, onAdded }) {
       onAdded(food);
       setState('added');
       window.dispatchEvent(new Event('nutriscan:alerts-updated'));
-      if (!reduced) navigator.vibrate?.(8);
+      navigator.vibrate?.(8);
       timer.current = setTimeout(() => setState('idle'), 1900);
     } catch { setState('failed'); }
   }
@@ -46,7 +44,7 @@ function QuickAdd({ food, onAdded }) {
   return <>
     <motion.button type="button" className="btn pantry-add" disabled={busy || added} aria-busy={busy}
       aria-label={(added ? 'Added ' : 'Quick Add ') + food.name} onClick={add} data-added={added}
-      whileTap={reduced ? undefined : { scale: .9 }} transition={spring}>
+      whileTap={{ scale: .9 }} transition={spring}>
       {busy ? 'Adding…' : added ? <>Added <Check size={16} /></> : <>Quick Add <Plus size={16} /></>}
     </motion.button>
     {state === 'failed' && <p role="alert">Couldn’t log this serving. Try again.</p>}

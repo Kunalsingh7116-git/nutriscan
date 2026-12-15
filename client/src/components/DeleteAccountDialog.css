@@ -123,4 +123,3 @@
 @media (min-width: 440px) {
   .delete-account-reasons { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 8px; }
 }
-html[data-motion="reduced"] .delete-account-reasons label { transition: none; }

@@ -128,8 +128,3 @@
 
 @keyframes login-fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes login-check { from { opacity: 0; transform: scale(.7); } to { opacity: 1; transform: none; } }
-
-@media (prefers-reduced-motion: reduce) {
-  .login-experience *, .login-experience *::before, .login-experience *::after,
-  .login-experience { animation: none !important; transition: none !important; }
-}

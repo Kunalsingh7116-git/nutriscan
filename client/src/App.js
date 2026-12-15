@@ -1,4 +1,4 @@
-import React, { lazy, Suspense, useLayoutEffect } from 'react';
+import React, { lazy, Suspense } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useMatch } from 'react-router-dom';
 import { Analytics } from '@vercel/analytics/react';
 import { AuthProvider, useAuth } from './context/AuthContext';
@@ -8,7 +8,6 @@ import Login from './pages/Login';
 import { googleHost, pendingAppState } from './utils/googleFlow';
 import RouteLoading from './components/RouteLoading';
 import SessionWelcome from './components/SessionWelcome';
-import { useMotionPreference } from './hooks/useReducedMotion';
 import { routeLoaders } from './utils/routeLoaders';
 import Register from './pages/Register';
 const Dashboard = lazy(routeLoaders.dashboard);
@@ -58,19 +57,9 @@ function AccountRoute({ children }) {
   return user?.isGuest ? <><RouteLoading /><Navigate to="/profile" replace /></> : children;
 }
 
-function AccountMotion() {
-  const { user } = useAuth();
-  const { changePreference } = useMotionPreference();
-  useLayoutEffect(() => {
-    if (user?.motionPreference) changePreference(user.motionPreference);
-  }, [user?.user_id, user?.motionPreference, changePreference]);
-  return null;
-}
-
 export default function App() {
   return (
     <AuthProvider>
-      <AccountMotion />
       <BrowserRouter>
         <SessionWelcome>
         <Suspense fallback={<RouteLoading />}>

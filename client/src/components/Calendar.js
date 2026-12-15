@@ -3,7 +3,6 @@ import { createPortal } from 'react-dom';
 import { CalendarDays, ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { AnimatePresence, motion, useIsPresent } from 'motion/react';
 import { spring, useToday } from './TabKit';
-import useReducedMotion from '../hooks/useReducedMotion';
 import { dateKey } from '../utils/mealDate';
 import api from '../utils/api';
 import './Calendar.css';
@@ -38,7 +37,6 @@ function DatePage({ children, direction }) {
 }
 
 export function DateSlide({ page, onStep, children }) {
-  const reduced = useReducedMotion();
   const previous = useRef(page);
   const start = useRef(null);
   const swiped = useRef(false);
@@ -66,15 +64,14 @@ export function DateSlide({ page, onStep, children }) {
         event.stopPropagation();
       }
     }}>
-    {reduced ? children : <AnimatePresence initial={false} custom={direction}>
+    <AnimatePresence initial={false} custom={direction}>
       <DatePage key={page} direction={direction}>{children}</DatePage>
-    </AnimatePresence>}
+    </AnimatePresence>
   </div>;
 }
 
 function CalendarPanel({ anchor, value, today, onPick, close, marked }) {
   const ref = useRef(null);
-  const reduced = useReducedMotion();
   const [month, setMonth] = useState((value || today).slice(0, 7));
   const meals = useMealDays(marked ? null : month);
   const day = new Date(month + '-01T12:00');
@@ -114,10 +111,10 @@ function CalendarPanel({ anchor, value, today, onPick, close, marked }) {
     };
   }, [anchor]);
 
-  const tap = reduced ? undefined : { scale: .84 };
+  const tap = { scale: .84 };
   return <dialog className="ns-calendar" ref={ref} aria-label="Choose a date" onCancel={close}
     onClick={e => { if (e.target === e.currentTarget) close(); }}>
-    <motion.div initial={reduced ? false : { y: -9, scale: .93, opacity: 0 }}
+    <motion.div initial={{ y: -9, scale: .93, opacity: 0 }}
       animate={{ y: 0, scale: 1, opacity: 1 }} transition={spring}>
       <header>
         <div className="month-capsule">
@@ -155,12 +152,11 @@ export default function Calendar({ value, onChange, marked, label, children, dis
   const [open, setOpen] = useState(false);
   const today = useToday();
   const anchor = useRef(null);
-  const reduced = useReducedMotion();
   const close = () => setOpen(false);
   return <>
     <motion.button id={id} type="button" className={'ns-date-trigger ' + className}
       disabled={disabled} aria-label={label} aria-haspopup="dialog" aria-expanded={open} ref={anchor}
-      whileTap={reduced ? undefined : { scale: .92 }} transition={spring} onClick={() => setOpen(true)}>
+      whileTap={{ scale: .92 }} transition={spring} onClick={() => setOpen(true)}>
       <CalendarDays size={16} aria-hidden="true" />{children}
     </motion.button>
     {open && createPortal(<CalendarPanel anchor={anchor} today={today} value={value} marked={marked}

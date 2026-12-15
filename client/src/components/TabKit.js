@@ -5,7 +5,6 @@ import { motion } from 'motion/react';
 import { Sky, FoodSticker } from './ProfileSky';
 import StoredMealPhoto from './StoredMealPhoto';
 import TechText from './ui/TechText';
-import useReducedMotion from '../hooks/useReducedMotion';
 import { dateKey } from '../utils/mealDate';
 import './TabKit.css';
 
@@ -31,9 +30,8 @@ export function useToday() {
 }
 
 export const Tech = memo(function Tech({ children, counter = false }) {
-  const reduced = useReducedMotion();
   const text = String(children);
-  const canDraw = !reduced && typeof ResizeObserver === 'function' && typeof IntersectionObserver === 'function'
+  const canDraw = typeof ResizeObserver === 'function' && typeof IntersectionObserver === 'function'
     && typeof window.CanvasRenderingContext2D === 'function' && text.length < 32;
   if (!canDraw) return <span>{text}</span>;
   return <span className="tab-tech">
@@ -72,24 +70,23 @@ export function BackHeader({ title, back, backLabel, children }) {
 
 export function PillRow({ label, options, value, onChange, className = '' }) {
   const id = useId();
-  const reduced = useReducedMotion();
   return <motion.div role="group" aria-label={label} className={'tab-pills ' + className} layoutScroll>
     {options.map(option => {
       const key = option.value ?? option;
       const active = value === key;
       return <motion.button key={key} aria-label={option.description} type="button" aria-pressed={active}
-        whileTap={reduced ? undefined : { scale: .94 }} transition={spring}
+        whileTap={{ scale: .94 }} transition={spring}
         onClick={event => {
           if (active) return;
           const button = event.currentTarget;
           const strip = button.parentElement;
           if (strip.scrollWidth > strip.clientWidth) {
-            strip.scrollTo({ left: button.offsetLeft - (strip.clientWidth - button.offsetWidth) / 2, behavior: reduced ? 'instant' : 'smooth' });
+            strip.scrollTo({ left: button.offsetLeft - (strip.clientWidth - button.offsetWidth) / 2, behavior: 'smooth' });
           }
           onChange(key);
         }}>
         {active && <motion.span className="pill-fill" aria-hidden="true" initial={false}
-          layoutId={reduced ? undefined : id} transition={spring} />}
+          layoutId={id} transition={spring} />}
         <span>{option.label ?? option}</span>
       </motion.button>;
     })}

@@ -3,7 +3,6 @@ import { animate, motion, useMotionValue } from 'motion/react';
 import { Activity, ArrowLeft, Bell, Bookmark, CalendarDays, Camera, HeartPulse, Trash2, Utensils } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import useReducedMotion from '../hooks/useReducedMotion';
 import api from '../utils/api';
 import { accountDate, accountName, ProfileAvatar } from './ProfileIdentity';
 import { Tech } from './TabKit';
@@ -83,14 +82,12 @@ const DataLoss = memo(function DataLoss({ user, summary }) {
   </>;
 });
 
-function useSheetMotion(dialog, sheet, origin, reduced, present, onExited) {
+function useSheetMotion(dialog, sheet, origin, present, onExited) {
   const x = useMotionValue(0);
   const y = useMotionValue(0);
   const scaleX = useMotionValue(1);
   const scaleY = useMotionValue(1);
-  const opacity = useMotionValue(1);
-  const backdrop = useMotionValue(0);
-  const running = useRef([]);
+  const opacity = useMotionValue(0);
   const motionValues = useRef([x, y, scaleX, scaleY]);
   const remove = useRef(onExited);
   remove.current = onExited;
@@ -119,11 +116,6 @@ function useSheetMotion(dialog, sheet, origin, reduced, present, onExited) {
   }, [dialog, origin]);
 
   useLayoutEffect(() => {
-    let canceled = false;
-    function stop() {
-      canceled = true;
-      running.current.forEach(animation => animation.stop());
-    }
     function delta() {
       const target = sheet.current.getBoundingClientRect();
       const trigger = origin.getBoundingClientRect();
@@ -135,32 +127,26 @@ function useSheetMotion(dialog, sheet, origin, reduced, present, onExited) {
         Math.max(0.05, trigger.width / targetWidth), Math.max(0.05, trigger.height / targetHeight),
       ];
     }
-    if (reduced) {
-      motionValues.current.forEach((value, index) => value.set(index < 2 ? 0 : 1));
-      opacity.set(1);
-      backdrop.set(present ? 1 : 0);
-      if (!present) remove.current?.();
-      return;
-    }
     const destination = present ? [0, 0, 1, 1] : delta();
-    if (present && backdrop.get() === 0) {
+    if (present) {
       delta().forEach((value, index) => motionValues.current[index].set(value));
-      opacity.set(0);
     }
-    running.current = motionValues.current.map((value, index) => animate(value, destination[index], spring));
-    running.current.push(animate(opacity, present ? 1 : 0, { duration: present ? 0.23 : 0.13 }));
-    running.current.push(animate(backdrop, present ? 1 : 0, { duration: present ? 0.2 : 0.22 }));
-    if (!present) Promise.all(running.current).then(() => { if (!canceled) remove.current?.(); });
-    return stop;
-  }, [backdrop, opacity, origin, present, reduced, scaleX, scaleY, sheet, x, y]);
+    const running = motionValues.current.map((value, index) => animate(value, destination[index], spring));
+    // Fade the entire surface, including the gradient. Release the native
+    // dialog as soon as the fade ends, even if the spring is still settling.
+    running.push(animate(opacity, present ? 1 : 0, {
+      duration: present ? 0.23 : 0.18,
+      onComplete: present ? undefined : () => remove.current?.(),
+    }));
+    return () => running.forEach(animation => animation.stop());
+  }, [opacity, origin, present, scaleX, scaleY, sheet, x, y]);
 
-  return { transform: { x, y, scaleX, scaleY }, opacity, backdrop };
+  return { shellStyle: { x, y, scaleX, scaleY, opacity }, opacity };
 }
 
 export default function DeleteAccountDialog({ onExited, origin }) {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
-  const reduced = useReducedMotion();
   const [closing, setClosing] = useState(false);
   const present = !closing;
   const dialog = useRef(null);
@@ -173,7 +159,7 @@ export default function DeleteAccountDialog({ onExited, origin }) {
   const [error, setError] = useState('');
   const [confirming, setConfirming] = useState(false);
   const summary = useDeletionSummary(present);
-  const { transform, opacity, backdrop } = useSheetMotion(dialog, sheet, origin, reduced, present, onExited);
+  const { shellStyle, opacity } = useSheetMotion(dialog, sheet, origin, present, onExited);
   const canDelete = !user?.requires_password || Boolean(password);
 
   useLayoutEffect(() => {
@@ -218,12 +204,13 @@ export default function DeleteAccountDialog({ onExited, origin }) {
 
   return (
     <dialog ref={dialog} className="delete-account-dialog" aria-labelledby="delete-account-title"
+      onClose={event => { if (!event.currentTarget.open) onExited(); }}
       onCancel={event => { event.preventDefault(); requestClose(); }}>
-      <motion.div className="delete-account-backdrop" aria-hidden="true" onClick={requestClose} style={{ opacity: backdrop }} />
-      <motion.div className="delete-account-shell" ref={sheet} style={transform}>
+      <motion.div className="delete-account-backdrop" aria-hidden="true" onClick={requestClose} style={{ opacity }} />
+      <motion.div className="delete-account-shell" ref={sheet} style={shellStyle}>
         <motion.form className="delete-account-sheet" onSubmit={submit} aria-busy={deleting}
-          data-step={confirming ? 'summary' : 'reason'} layout={reduced ? false : 'size'} transition={{ layout: spring }}>
-          <motion.div className="delete-account-content" style={{ opacity }}>
+          data-step={confirming ? 'summary' : 'reason'} layout="size" transition={{ layout: spring }}>
+          <div className="delete-account-content">
             <header>
               {confirming
                 ? <button className="icon-button" type="button" onClick={back} aria-label="Back to reason for leaving" disabled={deleting || !present}><ArrowLeft size={20} aria-hidden="true" /></button>
@@ -238,8 +225,8 @@ export default function DeleteAccountDialog({ onExited, origin }) {
                   {label}
                 </label>)}
               </div>
-            </fieldset> : <motion.div initial={reduced ? false : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}
-              transition={reduced ? { duration: 0 } : spring}>
+            </fieldset> : <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}
+              transition={spring}>
               <DataLoss user={user} summary={summary} />
               {user?.requires_password && <div className="delete-reauth">
                 <label className="form-label" htmlFor="delete-password">Current password</label>
@@ -248,14 +235,14 @@ export default function DeleteAccountDialog({ onExited, origin }) {
               </div>}
             </motion.div>}
             {error && <p className="alert-box alert-error" role="alert">{error}</p>}
-          </motion.div>
-          <motion.div className="delete-account-actions" style={{ opacity }}>
+          </div>
+          <div className="delete-account-actions">
             <button className="btn btn-outline" type="button" disabled={deleting || !present} onClick={requestClose}>Cancel</button>
             <button className={confirming ? 'btn btn-delete-confirm' : 'btn btn-primary'} type="submit"
               disabled={deleting || !present || (confirming && !canDelete)}>
               {!confirming ? 'Continue' : deleting ? 'Deleting…' : 'Permanently delete account'}
             </button>
-          </motion.div>
+          </div>
         </motion.form>
       </motion.div>
     </dialog>

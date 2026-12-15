@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowUp } from 'lucide-react';
 
-export function LoginScrollControls({ page, title, reducedMotion }) {
+export function LoginScrollControls({ page, title }) {
   const bar = useRef(null);
   const [showTop, setShowTop] = useState(false);
 
@@ -35,7 +35,7 @@ export function LoginScrollControls({ page, title, reducedMotion }) {
 
   function goTop() {
     title.current.focus({ preventScroll: true });
-    window.scrollTo({ top: 0, behavior: reducedMotion ? 'auto' : 'smooth' });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
   return <>

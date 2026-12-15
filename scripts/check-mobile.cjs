@@ -70,8 +70,8 @@ async function waterEffects(page, origin) {
   await page.waitForTimeout(90);
   assert.ok(!(await page.locator(surface + ' path').last().getAttribute('d')).includes('NaN'));
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.waitForSelector('.water-bubble', { state: 'detached' });
-  assert.equal(await page.locator(surface).getAttribute('transform'), 'translate(0 37.5)');
+  await page.waitForSelector('.water-glass.water-moving');
+  assert.equal(await page.locator('.water-bubble').count(), 6);
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   async function openWater(query) {
     await page.goto(origin + '/dashboard?' + query);
@@ -131,7 +131,7 @@ async function waterEffects(page, origin) {
     return parseFloat(left.slice(3)) - parseFloat(right) > 6;
   });
   assert.equal(await page.locator('.water-quick').isEnabled(), true);
-  console.log('PASS automatic orientation, first tap, tilt, shake, reduced motion, denied access, plus/minus and hover ripples');
+  console.log('PASS automatic orientation, first tap, tilt, shake, built-in motion, denied access, plus/minus and hover ripples');
 }
 
 async function review(page, origin) {

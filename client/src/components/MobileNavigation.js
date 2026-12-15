@@ -5,9 +5,8 @@ import useHorizontalScrub from '../hooks/useHorizontalScrub';
 import { preloadRoute } from '../utils/routeLoaders';
 
 const selectionSpring = { type: 'spring', stiffness: 420, damping: 32, mass: .86 };
-const noMotion = { duration: 0 };
 
-export default function MobileNavigation({ items, activeTab, unreadCount, reduced }) {
+export default function MobileNavigation({ items, activeTab, unreadCount }) {
   const navigate = useNavigate();
   const dock = useRef(null);
   const [hovered, setHovered] = useState(null);
@@ -20,10 +19,9 @@ export default function MobileNavigation({ items, activeTab, unreadCount, reduce
   useLayoutEffect(() => {
     if (scrubbing) return;
     const position = activeTab * 100 + '%';
-    if (reduced) { x.jump(position); return; }
     const slide = animate(x, position, selectionSpring);
     return () => slide.stop();
-  }, [activeTab, reduced, scrubbing, x]);
+  }, [activeTab, scrubbing, x]);
 
   useLayoutEffect(() => {
     const navigation = dock.current;
@@ -64,8 +62,8 @@ export default function MobileNavigation({ items, activeTab, unreadCount, reduce
       <div className="nav-track" data-scrubbing={scrubbing || undefined}
         {...scrub}>
         <div className="nav-indicator-clip" aria-hidden="true"><motion.span className="nav-active-indicator" initial={false}
-          style={{ x }} animate={{ scaleX: !reduced && scrubbing ? 1.12 : 1 }}
-          transition={reduced ? noMotion : selectionSpring} /></div>
+          style={{ x }} animate={{ scaleX: scrubbing ? 1.12 : 1 }}
+          transition={selectionSpring} /></div>
         {items.map(({ to, Icon, label }, index) => (
           <NavLink key={to} to={to} className="mobile-nav-item" draggable={false}
             data-nav-tab={index} data-scrub-item={index} data-selected={index === selected || undefined}
@@ -77,9 +75,9 @@ export default function MobileNavigation({ items, activeTab, unreadCount, reduce
               }
             }}>
             <motion.span className="dock-icon" initial={false} aria-hidden="true"
-              animate={{ y: reduced ? 0 : index === hovered ? -4 : index === selected ? -2 : 0,
-                scale: reduced ? 1 : index === hovered ? 1.23 : index === selected ? 1.12 : 1 }}
-              transition={reduced ? noMotion : selectionSpring}>
+              animate={{ y: index === hovered ? -4 : index === selected ? -2 : 0,
+                scale: index === hovered ? 1.23 : index === selected ? 1.12 : 1 }}
+              transition={selectionSpring}>
               <Icon size={19} />
             </motion.span>
             <span>{label}</span>

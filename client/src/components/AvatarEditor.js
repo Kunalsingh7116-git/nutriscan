@@ -8,7 +8,6 @@ import { CloudWaves } from './ProfileSky';
 import FoodAvatar from './FoodAvatar';
 import { ProfileAvatar } from './ProfileIdentity';
 import avatarNames from '../utils/avatarNames';
-import useReducedMotion from '../hooks/useReducedMotion';
 import './AvatarEditor.css';
 
 const center = { x: 0, y: 0, zoom: 1, turn: 0 };
@@ -96,7 +95,6 @@ function Crop({ image, view, update }) {
 export default function AvatarEditor({ user, onClose, onApply }) {
   const dialog = useRef(null);
   const fileInput = useRef(null);
-  const reduced = useReducedMotion();
   const [view, setView] = useState(center);
   const [image, setImage] = useState(null);
   const [optimizing, setOptimizing] = useState(false);
@@ -141,7 +139,7 @@ export default function AvatarEditor({ user, onClose, onApply }) {
   return createPortal(<dialog ref={dialog} aria-labelledby="avatar-title" className="avatar-editor"
     onCancel={e => { e.preventDefault(); if (!busy) onClose(); }}
     onClick={e => { if (e.target === e.currentTarget && !busy) onClose(); }}>
-    <motion.section initial={reduced ? false : { opacity: 0, y: 35, scale: .92 }}
+    <motion.section initial={{ opacity: 0, y: 35, scale: .92 }}
       animate={{ opacity: 1, y: 0, scale: 1 }} transition={spring}>
       <CloudWaves className="avatar-clouds" />
       <button type="button" className="avatar-close" aria-label="Close avatar editor" disabled={busy} onClick={onClose}><X size={18}/></button>
@@ -157,7 +155,7 @@ export default function AvatarEditor({ user, onClose, onApply }) {
       </> : <>
         <ProfileAvatar user={user} className="avatar-preview" />
         <button type="button" className="avatar-primary" disabled={busy} onClick={() => fileInput.current.click()}>
-          <Upload size={17}/>{optimizing ? <motion.span role="status" animate={reduced ? undefined : { opacity: [.55, 1, .55] }}
+          <Upload size={17}/>{optimizing ? <motion.span role="status" animate={{ opacity: [.55, 1, .55] }}
             transition={{ repeat: Infinity, duration: 1.2 }}>Optimizing photo…</motion.span> : 'Upload Photo'}
         </button>
         <input ref={fileInput} type="file" accept={acceptedPhotos} hidden onChange={loadPhoto} />
@@ -165,8 +163,8 @@ export default function AvatarEditor({ user, onClose, onApply }) {
         <div className="avatar-tray">
           {Object.entries(avatarNames).map(([key, name]) => <motion.button key={key} type="button"
             aria-label={name} title={name} aria-pressed={key === user.avatar} disabled={busy}
-            onClick={() => apply(key)} whileHover={reduced ? undefined : { scale: 1.11, y: -3 }}
-            whileTap={reduced ? undefined : { scale: .83, rotate: -9 }} transition={spring}>
+            onClick={() => apply(key)} whileHover={{ scale: 1.11, y: -3 }}
+            whileTap={{ scale: .83, rotate: -9 }} transition={spring}>
             <FoodAvatar avatar={key} />
           </motion.button>)}
         </div>
@@ -179,10 +177,9 @@ export default function AvatarEditor({ user, onClose, onApply }) {
 }
 
 export function Portrait({ user, disabled, onOpen }) {
-  const reduced = useReducedMotion();
   return <motion.button type="button" className="portrait-launch" aria-label="Change profile photo"
     aria-haspopup="dialog" disabled={disabled} onClick={onOpen} transition={spring}
-    whileTap={reduced ? undefined : { scale: .94 }} whileHover={reduced ? undefined : { scale: 1.04 }}>
+    whileTap={{ scale: .94 }} whileHover={{ scale: 1.04 }}>
     <ProfileAvatar user={user} shared />
     <span className="profile-photo-button"><Camera size={18} aria-hidden="true" /></span>
   </motion.button>;

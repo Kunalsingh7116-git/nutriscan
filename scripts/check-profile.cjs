@@ -4,7 +4,8 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 const express = require('express');
 const { chromium } = require('playwright-core');
-const browserBinary = require('@sparticuz/chromium');
+const chromiumPackage = require('@sparticuz/chromium');
+const browserBinary = chromiumPackage.default ?? chromiumPackage;
 
 async function check() {
   const app = express();
@@ -176,8 +177,29 @@ async function check() {
         await page.locator('.sky-settings').click();
         await page.getByRole('switch', { name: 'Unread alert badges' }).click();
         await page.waitForSelector('.nav-count', { state: 'detached' });
-        await page.getByRole('switch', { name: 'Reduce motion' }).click();
-        await page.waitForSelector('html[data-motion=reduced]');
+        assert.equal(await page.getByRole('switch').count(), 1);
+        assert.equal(await page.getByText('Reduce motion').count(), 0);
+        const trigger = page.locator('.account-setting-delete');
+        const dialog = page.locator('.delete-account-dialog');
+        for (const dismiss of ['cancel', 'escape', 'backdrop', 'summary']) {
+          await trigger.click();
+          await dialog.waitFor();
+          assert.equal(await dialog.locator('input:checked').inputValue(), '');
+          if (dismiss === 'summary') {
+            await dialog.locator('input[type="radio"]').first().check();
+            await dialog.getByRole('button', { name: 'Continue' }).click();
+            await dialog.locator('[data-step="summary"]').waitFor();
+          }
+          if (dismiss === 'escape') await page.keyboard.press('Escape');
+          else if (dismiss === 'backdrop') await page.mouse.click(4, 5);
+          else await dialog.getByRole('button', { name: 'Cancel' }).click();
+          await dialog.waitFor({ state: 'detached' });
+          assert.equal(await trigger.locator('svg').count(), 2);
+          assert.ok(await trigger.evaluate(button =>
+            document.activeElement === button && document.body.style.overflow !== 'hidden'));
+          await trigger.click({ trial: true });
+        }
+        console.log('PASS repeated delete dismissal, focus and row restoration');
         await page.getByRole('link', { name: 'Personal information' }).click();
         await page.waitForSelector('.profile-editor');
         await page.locator('.portrait-launch').tap();
@@ -190,7 +212,7 @@ async function check() {
         assert.equal(await page.getByRole('button', { name: /Muscle Gain/ }).getAttribute('aria-pressed'), 'true');
         await page.locator('.mobile-nav-item[href="/profile"]').tap();
         await page.waitForSelector('.story-bio');
-        console.log('PASS badge setting, reduced motion, activity pills and dock');
+        console.log('PASS badge setting, activity pills and dock');
       }
     }
     for (const width of [320, 390]) {

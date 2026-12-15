@@ -109,7 +109,6 @@ const TechText = ({
     const scratchCtx = scratch.getContext('2d');
     if (!container || !canvas || !ctx || !scratchCtx) return undefined;
 
-    const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
     let width = 1;
     let height = 1;
     let dpr = 1;
@@ -706,12 +705,12 @@ const TechText = ({
         introKind = s.intro;
         introClock = 0;
       }
-      const introOn = introKind !== 'none' && !reducedMotion && glyphs.length > 0;
+      const introOn = introKind !== 'none' && glyphs.length > 0;
       if (introOn && fontsReady) introClock += dt;
       const progress = introOn ? clamp01((introClock - INTRO_DELAY) / Math.max(0.3, s.introDuration)) : 1;
       introducing = introOn && progress < 1;
 
-      const sweeping = !introducing && s.sweep && !reducedMotion && !pointer.inside && dragging < 0;
+      const sweeping = !introducing && s.sweep && !pointer.inside && dragging < 0;
       if (sweeping) clock += dt * s.speed;
       pulse += dt;
       let targetX = pointer.x;
@@ -940,7 +939,6 @@ const TechText = ({
         e.type === 'pointerup' &&
         press.index >= 0 &&
         settingsRef.current?.clickKick &&
-        !reducedMotion &&
         performance.now() - press.time < 450
       ) {
         const rect = container.getBoundingClientRect();

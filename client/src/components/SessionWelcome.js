@@ -1,5 +1,4 @@
 import { useCallback, useLayoutEffect, useState } from 'react';
-import useReducedMotion from '../hooks/useReducedMotion';
 import { SplashContext } from './RouteLoading';
 import LogoWelcome from './LogoWelcome';
 
@@ -47,7 +46,6 @@ function watchResume(onResume) {
 }
 
 export default function SessionWelcome({ children }) {
-  const reduced = useReducedMotion();
   const [tickets, setTickets] = useState([]);
   // A fresh document (including a reload) always starts in boot. Only an
   // actual foreground event can open another splash after this phase ends.
@@ -72,7 +70,7 @@ export default function SessionWelcome({ children }) {
 
   useLayoutEffect(() => {
     if (phase === 'ready') return;
-    const reveal = () => setPhase(reduced ? 'ready' : 'leaving');
+    const reveal = () => setPhase('leaving');
     if (phase === 'boot') {
       if (busy) return;
       // Let auth redirects and lazy route handoffs register before first paint.
@@ -81,10 +79,10 @@ export default function SessionWelcome({ children }) {
     }
     // A resume is brief and independent of any in-flight request.
     const timer = phase === 'resume'
-      ? setTimeout(reveal, reduced ? 350 : 850)
+      ? setTimeout(reveal, 850)
       : setTimeout(() => setPhase('ready'), 220);
     return () => clearTimeout(timer);
-  }, [phase, busy, reduced]);
+  }, [phase, busy]);
 
   const blocking = (!hasAppBooted && busy) || phase === 'resume';
   const action = tickets.find(entry => entry.action)?.action;
