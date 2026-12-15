@@ -1,19 +1,10 @@
-name: NutriScan analytics delivery
+name: NutriScan frontend delivery
 on:
-  workflow_dispatch:
-    inputs:
-      publish:
-        description: "Publish after verification (otherwise stage only)"
-        type: boolean
-        default: false
   push:
-    branches: [main]
-    paths: [.github/workflows/nutriscan-delivery.yml]
-concurrency: nutriscan-release
+    branches: [deploy/nutriscan-ui-544c2e4]
 permissions: {}
 jobs:
   delivery:
-    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 6
     steps:
@@ -25,269 +16,8 @@ jobs:
           unzip -q app.zip -d web
           test -s web/index.html
           find web -maxdepth 1 -type f -printf '%f\n'
-      - name: Test private reporting and build analytics assets
-        run: |
-          set -eu
-          cat > insights.mjs <<'NS_FILE'
-          const nsDay=86400000, nsOffset=19800000;
-          function nsDate(at){return new Date(at+nsOffset).toISOString().slice(0,10)}
-          async function nsHash(s){return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s))),x=>x.toString(16).padStart(2,'0')).join('')}
-          function nsReply(data,status=200){return Response.json(data,{status,headers:{'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Vary':'Cookie'}})}
-          function nsSource(value){
-           const v=String(value||'').toLowerCase()
-           const names={instagram:'Instagram',ig:'Instagram',facebook:'Facebook',fb:'Facebook',whatsapp:'WhatsApp',wa:'WhatsApp',youtube:'YouTube',google:'Google',linkedin:'LinkedIn',x:'X',twitter:'X',telegram:'Telegram',bing:'Bing',reddit:'Reddit',threads:'Threads',tiktok:'TikTok'}
-           return Object.hasOwn(names,v)?names[v]:v==='direct'?'Direct / unknown':'Other'
-          }
-          function nsClean(v){return typeof v==='string'&&/^[\p{L}\p{M} .’'-]{1,50}$/u.test(v)?v:'Unknown'}
-          function nsReport(rows,n,now,start){
-           const first=nsDate(now-(n-1)*nsDay),people=new Set(),repeat=new Set(),sessions=new Map(),days={},tables={country:{},city:{},source:{},device:{},campaign:{}}
-           for(let i=n-1;i>=0;i--)days[nsDate(now-i*nsDay)]={visits:0,ready:0,signup:0}
-           const total={ready:0,retake:0,failed:0,signup:0,google:0}
-           for(const r of rows){
-             if(r.day<first)continue
-             if(r.kind!=='visit'){
-              if(Object.hasOwn(total,r.kind))total[r.kind]+=r.num
-              if(['ready','signup'].includes(r.kind))days[r.day][r.kind]+=r.num
-              continue
-             }
-             people.add(r.person);if(r.revisit)repeat.add(r.person)
-             if(sessions.has(r.sid))continue
-             sessions.set(r.sid,r.seconds);days[r.day].visits++
-             for(const [k,map] of Object.entries(tables)){let v=r[k];map[v]=(Object.hasOwn(map,v)?map[v]:0)+1}
-           }
-           return {start,now,n,total,visits:sessions.size,people:people.size,returning:repeat.size,seconds:Math.round([...sessions.values()].reduce((a,b)=>a+b,0)/(sessions.size||1)),days,tables}
-          }
-          function nsStore(sql,event,now=Date.now()){
-           const run=(s,...a)=>sql.exec(s,...a)
-           run('CREATE TABLE IF NOT EXISTS nsmeta(start INTEGER PRIMARY KEY)')
-           run('INSERT INTO nsmeta SELECT ? WHERE NOT EXISTS(SELECT 1 FROM nsmeta)',now)
-           run('CREATE TABLE IF NOT EXISTS nsday(day TEXT,kind TEXT,num INTEGER,PRIMARY KEY(day,kind))')
-           run('CREATE TABLE IF NOT EXISTS nsvisit(sid TEXT PRIMARY KEY,person TEXT,day TEXT,country TEXT,city TEXT,source TEXT,device TEXT,campaign TEXT,seconds INTEGER,revisit INTEGER)')
-           run('CREATE INDEX IF NOT EXISTS ns_by_day ON nsvisit(day)')
-           run('CREATE INDEX IF NOT EXISTS ns_person ON nsvisit(person)')
-           const day=nsDate(now),cut=nsDate(now-29*nsDay)
-           run('DELETE FROM nsvisit WHERE day<?',cut);run('DELETE FROM nsday WHERE day<?',cut)
-           if(event.kind==='report')return nsReport([...run("SELECT *, 'visit' AS kind FROM nsvisit"),...run('SELECT * FROM nsday')],event.n,now,[...run('SELECT start FROM nsmeta')][0].start)
-           if(event.kind==='visit'){
-             const {sid,person,country,city,source,device,campaign,seconds}=event
-             const found=[...run('SELECT person FROM nsvisit WHERE sid=?',sid)][0]
-             if(found){if(found.person===person)run('UPDATE nsvisit SET seconds=max(seconds,?) WHERE sid=?',seconds,sid)}
-             else run('INSERT INTO nsvisit VALUES(?,?,?,?,?,?,?,?,?,EXISTS(SELECT 1 FROM nsvisit WHERE person=?))',sid,person,day,country,city,source,device,campaign,seconds,person)
-           }else run('INSERT INTO nsday VALUES(?,?,1) ON CONFLICT(day,kind) DO UPDATE SET num=num+1',day,event.kind)
-           return true
-          }
-          async function nsHandle(req,env,ctx,original){
-           const u=new URL(req.url),p=u.pathname.replace(/\/$/,'')
-           if(u.origin!==env.APP_ORIGIN)return original(req,env,ctx)
-           const store=e=>env.BACKEND.getByName('private-insights-v1').insights(e)
-           if(p==='/api/insights'){
-             if(req.method!=='GET')return nsReply({},405)
-             try{
-               const r=await original(new Request(u.origin+'/api/users/me',{headers:{cookie:req.headers.get('cookie')||''}}),env,ctx)
-               if(!r.ok)return nsReply({},r.status===401?401:503)
-               const user=await r.json()
-               if(!user.email||user.isGuest||await nsHash(user.email.trim().toLowerCase())!=='ee6980dcba25d12396fcd1e115e7967f7c6aa5eab17094d59608f23b81c037b6')return nsReply({},403)
-               const n=Number(u.searchParams.get('days'))
-               return nsReply(await store({kind:'report',n:[1,7,30].includes(n)?n:7}))
-             }catch{return nsReply({},503)}
-           }
-           if(p==='/api/insights/visit'){
-            if(req.method!=='POST'||req.headers.get('origin')!==u.origin||req.headers.get('content-type')!=='application/json'||!(Number(req.headers.get('content-length'))>0&&Number(req.headers.get('content-length'))<=512))return nsReply({},400)
-            try{
-             const v=await req.json()
-             if(![v.id,v.sid].every(x=>typeof x==='string'&&/^[a-f0-9-]{36}$/.test(x)))return nsReply({},400)
-             const cf=req.cf||{},ua=req.headers.get('user-agent')||''
-             const device=/android/i.test(ua)?'Android':/iphone|ipad|ipod/i.test(ua)?'iOS':/mobile/i.test(ua)?'Mobile':'Desktop / other'
-             await store({kind:'visit',sid:(await nsHash(v.sid)).slice(0,32),person:(await nsHash(v.id)).slice(0,32),country:nsClean(cf.country),city:nsClean(cf.city),source:nsSource(v.source),device,campaign:['reel','bio','story','post','short','share'].includes(v.campaign)?v.campaign:'Untagged',seconds:Math.min(86400,Math.max(0,Math.round(Number(v.seconds)||0)))})
-             return nsReply({ok:true})
-            }catch{return nsReply({},503)}
-           }
-           const response=await original(req,env,ctx)
-           if(req.method==='POST'&&['/api/meal-scan','/api/auth/register','/api/auth/google/claim','/api/auth/google/native/finish'].includes(p)){
-            try{
-             const copy=response.ok?response.clone():null
-             ctx.waitUntil((async()=>{
-              let kind
-              if(p==='/api/meal-scan')kind=!copy?'failed':(await copy.json()).status==='ready'?'ready':'retake'
-              else if(p==='/api/auth/register'&&response.status===201)kind='signup'
-              else if(copy&&p.includes('google')&&(await copy.json()).user?.user_id)kind='google'
-              if(kind)await store({kind})
-             })().catch(()=>{}))
-            }catch{}
-           }
-           return response
-          }
-          NS_FILE
-          cat > insights.html <<'NS_FILE'
-          <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>NutriScan · Insights</title><link rel="stylesheet" href="/insights.css"><script defer src="/insights.js"></script></head>
-          <body><main><header><a href="/">← NutriScan</a><b>OWNER ONLY</b></header>
-          <div class="line"><h1>Audience & activity</h1><div><select aria-label="Period" id="period"><option value="1">Today</option><option value="7" selected>7 days</option><option value="30">30 days</option></select> <button id="refresh">Refresh</button></div></div>
-          <p id="status" role="status">Checking your account…</p><section id="data" hidden>
-          <div id="cards" class="cards"></div>
-          <h2>Daily activity</h2><article><table><thead><tr><th>Date · IST</th><th>Visits</th><th>Ready scans</th><th>Email signups</th></tr></thead><tbody id="daily"></tbody></table></article>
-          <h2>Where visits came from</h2><p>Only consenting browsers appear here. Locations are approximate. Missing referrers appear as direct or unknown. Campaign tags override referrers.</p><div id="groups" class="groups"></div>
-          <h2>Share a tracked link</h2><article><select id="source" aria-label="Source"><option>Instagram</option><option>WhatsApp</option><option>Facebook</option><option>YouTube</option><option>LinkedIn</option><option>Google</option><option>Telegram</option></select> <select aria-label="Campaign" id="campaign"><option>Reel</option><option>Bio</option><option>Story</option><option>Post</option><option>Short</option><option>Share</option></select> <button id="copy">Copy link</button><input readonly id="link" aria-label="Tracking link"></article>
-          <p>Visits use a 30-minute inactivity window. Returning browsers have an earlier visit in retained data. Visible time is approximate. Scan and registration totals are service counts across all traffic, including tests. Google sign-ins can include existing accounts. No meal photos or account details are stored in analytics.</p></section></main></body></html>
-          NS_FILE
-          cat > insights.css <<'NS_FILE'
-          *{box-sizing:border-box}body{margin:0;background:#f2f6f3;color:#13372f;font:15px/1.5 system-ui,sans-serif}main{max-width:1060px;margin:auto;padding:24px 5% 70px}header,.line,.row{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}header{border-bottom:1px solid #c8dcd2;padding-bottom:16px;margin-bottom:24px}header b{letter-spacing:2px;font-size:11px}a{color:#096352;text-decoration:none;font-weight:750}h1{font-size:clamp(27px,4vw,42px);letter-spacing:-1.4px;margin:0}h2{margin:32px 0 10px;font-size:21px}h3{margin:0 0 16px;font-size:16px}p,small{color:#49685e;font-size:14px}select,button,input{padding:10px 12px;background:white;border-radius:11px;border:1px solid #c6dcd1;color:inherit;font:inherit;margin:4px 0}button{background:#115b49;color:white;cursor:pointer;border-color:#115b49}input{width:100%;font-size:13px}article{background:white;border:1px solid #dae7df;border-radius:18px;padding:18px;overflow:auto}.cards,.groups{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,265px),1fr));gap:12px}.cards{grid-template-columns:repeat(4,1fr)}.cards article:first-child{background:#103f36;color:#dcffab}.cards article:first-child small{color:white}strong{font-size:30px;display:block}table{width:100%;border-collapse:collapse;text-align:right;font-variant-numeric:tabular-nums}td,th{border-bottom:1px solid #e4eee8;padding:9px 4px;font-size:14px}th:first-child,td:first-child{text-align:left}meter{width:100%;height:11px;margin:0 0 9px;accent-color:#16805c}article{max-height:370px}@media(max-width:680px){.cards{grid-template-columns:1fr 1fr}article{padding:12px}th,td{font-size:12px}select,button{font-size:14px}}
-          NS_FILE
-          cat > insights.js <<'NS_FILE'
-          const el=id=>document.getElementById(id)
-          function add(parent,tag,text,cls){const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;parent.append(e);return e}
-          const stamp=n=>new Date(n).toLocaleString('en-IN',{timeZone:'Asia/Kolkata',dateStyle:'medium',timeStyle:'short'})
-          let generation=0
-          async function load(){
-           const version=++generation
-           el('data').hidden=true
-           el('status').textContent='Checking your account…'
-           try{
-           const r=await fetch('/api/insights?days='+el('period').value,{cache:'no-store'})
-           if(version!==generation)return
-           if(!r.ok)throw Error(r.status===401?'Sign in to NutriScan, then reopen this page.':r.status===403?'This account does not have owner access.':'Analytics unavailable. Try refreshing shortly.')
-           const d=await r.json(),t=d.total
-           if(version!==generation)return
-           el('status').textContent='Started '+stamp(d.start)+' · Updated '+stamp(d.now)+' IST'
-           for(const k of ['cards','groups','daily'])el(k).replaceChildren()
-           for(const [label,value] of Object.entries({'Unique browsers':d.people,'Visits':d.visits,'Returning browsers':d.returning,'Avg. visible time':d.seconds+'s','Ready scans':t.ready,'Retake requested':t.retake,'Failed requests':t.failed,'Email signups':t.signup,'Google sign-ins':t.google})){
-            const a=add(el('cards'),'article');add(a,'small',label);add(a,'strong',value)
-           }
-           const first=new Date(d.start+19800000).toISOString().slice(0,10)
-           for(const [day,v] of Object.entries(d.days).reverse()){
-           if(day<first)continue
-           const row=add(el('daily'),'tr');for(const item of [day.slice(5),v.visits,v.ready,v.signup])add(row,'td',item)
-           }
-           for(const [k,title] of Object.entries({source:'Platforms',country:'Countries',device:'Devices',city:'Cities',campaign:'Campaigns'})){
-           const a=add(el('groups'),'article');add(a,'h3',title)
-           if(!d.visits)add(a,'p','No opted-in visits yet.')
-           for(let [name,count] of Object.entries(d.tables[k]).sort((a,b)=>b[1]-a[1])){
-           if(k==='country'&&/^[A-Z]{2}$/.test(name))try{name=new Intl.DisplayNames(['en'],{type:'region'}).of(name)}catch{}
-           const row=add(a,'div',undefined,'row');add(row,'span',name);add(row,'b',count+' · '+Math.round(count/d.visits*100)+'%')
-           const bar=add(a,'meter');bar.max=d.visits;bar.value=count
-           }
-           }
-           el('data').hidden=false
-           }catch(e){if(version===generation)el('status').textContent=e.message}
-          }
-          function link(){el('link').value=location.origin+'/?utm_source='+el('source').value.toLowerCase()+'&utm_campaign='+el('campaign').value.toLowerCase();el('copy').textContent='Copy link'}
-          el('source').onchange=el('campaign').onchange=link
-          el('copy').onclick=async()=>{try{await navigator.clipboard.writeText(el('link').value);el('copy').textContent='Copied'}catch{el('link').select()}}
-          el('period').onchange=el('refresh').onclick=load
-          window.addEventListener('pagehide',()=>{generation++;el('data').hidden=true})
-          window.addEventListener('pageshow',()=>{link();load()})
-          NS_FILE
-          cat > audience.js <<'NS_FILE'
-          (()=>{
-           'use strict'
-           if(window.top!==window||navigator.globalPrivacyControl||navigator.doNotTrack==='1'||location.pathname.startsWith('/auth/'))return
-           const key='ns:analytics:v1',prefs=key+':choice',query=new URLSearchParams(location.search)
-           const ref=(()=>{try{return new URL(document.referrer).hostname}catch{return ''}})()
-           const hosts={'instagram.com':'instagram','facebook.com':'facebook','whatsapp.com':'whatsapp','youtube.com':'youtube','youtu.be':'youtube','google.com':'google','google.co.in':'google','linkedin.com':'linkedin','t.co':'x','x.com':'x','bing.com':'bing','reddit.com':'reddit','threads.net':'threads','tiktok.com':'tiktok','t.me':'telegram'}
-           const guess=Object.keys(hosts).find(h=>ref===h||ref.endsWith('.'+h))
-           const tag=(query.get('utm_source')||'').toLowerCase()
-           const source=Object.values(hosts).includes(tag)||['ig','fb','wa'].includes(tag)?tag:tag?'other':guess?hosts[guess]:/Instagram/i.test(navigator.userAgent)?'instagram':/FBAV|FBAN/i.test(navigator.userAgent)?'facebook':ref&&ref!==location.hostname?'other':'direct'
-           const campaign=['reel','post','short','bio','story','share'].find(x=>x===query.get('utm_campaign'))||''
-           function start(){
-            const now=Date.now()
-            let s=JSON.parse(localStorage.getItem(key)||'{}')
-            if(!s.id||now-s.since>2592000000)s={id:crypto.randomUUID(),since:now}
-            if(!s.sid||now-s.last>1800000||tag&&source!==s.source||campaign&&campaign!==s.campaign)s={id:s.id,since:s.since,sid:crypto.randomUUID(),source,campaign,seconds:0}
-            let began=document.hidden?0:now
-            function update(){
-             const at=Date.now()
-             if(began)s.seconds+=Math.min(1800,Math.max(0,at-began)/1000)
-             began=document.hidden?0:at
-             if(localStorage.getItem(prefs)!=='yes')return
-             const current=JSON.parse(localStorage.getItem(key)||'{}')
-             if(current.last>now&&current.sid!==s.sid)return
-             s.last=at
-             s.seconds=Math.max(s.seconds,current.sid===s.sid?current.seconds:0)
-             localStorage.setItem(key,JSON.stringify(s))
-             fetch('/api/insights/visit',{method:'POST',credentials:'omit',referrerPolicy:'no-referrer',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify(s)}).catch(()=>{})
-            }
-            update()
-            document.addEventListener('visibilitychange',update)
-            window.addEventListener('pagehide',()=>{if(began)update()})
-           }
-           try{
-            if(localStorage.getItem(prefs)==='yes'&&!query.has('analytics-settings'))return start()
-            if(localStorage.getItem(prefs)==='no'&&!query.has('analytics-settings'))return
-            const box=document.createElement('aside')
-            box.setAttribute('aria-label','Optional analytics')
-            box.style.cssText='position:fixed;bottom:calc(76px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(372px,91vw);box-sizing:border-box;z-index:1000;border:1px solid #b7d9cc;border-radius:18px;padding:16px;background:white;color:#19362e;font:14px/1.45 system-ui;box-shadow:0 8px 32px #163d3224'
-            box.innerHTML='<strong>Help improve NutriScan?</strong><div style="margin:6px 0 12px">Allow a random browser ID to measure visits, approximate city, source, device and time for 30 days? No meal details. Change later at /?analytics-settings.</div>'
-            for(const [choice,label] of [['no','No thanks'],['yes','Allow analytics']]){
-             const b=document.createElement('button');b.type='button';b.textContent=label
-             b.style.cssText='margin-right:6px;padding:10px 12px;border-radius:12px;font:600 14px system-ui;color:white;background:#135b4b;border:none;cursor:pointer'
-             b.onclick=()=>{box.remove();try{localStorage.setItem(prefs,choice);if(choice==='yes')start();else localStorage.removeItem(key)}catch{}}
-             box.append(b)
-            }
-            document.body.append(box)
-           }catch{}
-          })()
-          NS_FILE
-          cat > test.mjs <<'NS_FILE'
-          import {DatabaseSync} from 'node:sqlite'
-          import assert from 'node:assert/strict'
-          const db=new DatabaseSync(':memory:'),sql={exec:(s,...v)=>db.prepare(s).all(...v)}
-          let now=Date.now(),user=null,queued=[],env={APP_ORIGIN:'https://example.org',BACKEND:{getByName:()=>({insights:e=>nsStore(sql,e,now)})}},ctx={waitUntil:p=>queued.push(p)}
-          async function test(path,body,status=200,reply={},origin=env.APP_ORIGIN){
-           let req=new Request(env.APP_ORIGIN+'/api/'+path,body?{method:'POST',body:JSON.stringify(body),headers:{origin,'content-type':'application/json','content-length':String(JSON.stringify(body).length),'user-agent':'Android'}}:{})
-           req.cf={country:'IN',city:'Delhi'}
-           const res=await nsHandle(req,env,ctx,async r=>r.url.endsWith('/users/me')?nsReply(user,user?200:401):nsReply(reply,status))
-           await Promise.all(queued);return res
-          }
-          assert.equal((await test('insights')).status,401)
-          user={email:'other@example.org'}
-          assert.equal((await test('insights')).status,403)
-          user={email:process.env.OWNER}
-          const v={id:crypto.randomUUID(),sid:crypto.randomUUID(),source:'ig',campaign:'reel',seconds:9}
-          assert.equal((await test('insights/visit',v,200,{},'https://example.net')).status,400)
-          assert.equal((await test('insights/visit',{})).status,400)
-          assert.equal((await test('insights/visit',v)).status,200)
-          await test('insights/visit',{...v,seconds:29})
-          await test('insights/visit',{...v,sid:crypto.randomUUID(),seconds:1})
-          await test('meal-scan',{},200,{status:'ready'})
-          await test('meal-scan',{},200,{status:'retake'})
-          await test('meal-scan',{},503)
-          await test('auth/register',{},201)
-          await test('auth/google/claim',{},200,{user:{user_id:1}})
-          let a=await (await test('insights')).json()
-          assert.deepEqual([a.people,a.visits,a.returning,a.seconds,a.tables.source.Instagram,a.tables.country.IN,a.tables.city.Delhi,a.tables.device.Android,a.tables.campaign.reel],[1,2,1,15,2,2,2,2,2])
-          assert.deepEqual(a.total,{ready:1,retake:1,failed:1,signup:1,google:1})
-          assert(!JSON.stringify(a).includes(v.id))
-          now+=31*86400000
-          assert.equal((await (await test('insights?days=30')).json()).visits,0)
-          assert.equal(db.prepare('select count(*) as n from nsvisit').get().n,0)
-          console.log('Passed auth, origin, invalid payload, session deduplication, counts, attribution, retention')
-          NS_FILE
-          node --check audience.js
-          node --check insights.js
-          # Substitute a test identity in the isolated unit-test copy only.
-          digest=$(printf test@example.org | sha256sum | cut -d' ' -f1)
-          sed "s/ee6980dcba25d12396fcd1e115e7967f7c6aa5eab17094d59608f23b81c037b6/$digest/" insights.mjs > run.mjs
-          cat test.mjs >> run.mjs
-          OWNER=test@example.org node run.mjs
-          cp audience.js insights.html insights.css insights.js web/
-      - name: Check live production assets and anonymous access
-        if: github.event_name == 'push'
-        run: |
-          set -euo pipefail
-          origin=https://nutriscan.dummybunny966.workers.dev
-          curl -fsSL "$origin/" -o home.html
-          grep -q 'audience.js' home.html
-          for file in insights.js audience.js insights.css; do
-            curl -fsSL "$origin/$file" -o "live-$file"
-            cmp "$file" "live-$file"
-          done
-          curl -fsSL "$origin/insights" -o live-report.html
-          grep -q 'OWNER ONLY' live-report.html
-          test "$(curl -sS -o /dev/null -w '%{http_code}' "$origin/api/insights")" = 401
-          test "$(curl -sS -o /dev/null -w '%{http_code}' "$origin/api/users/me")" = 401
       - name: Preserve existing NutriScan API and check release
-        if: github.event_name == 'workflow_dispatch'
         env:
-          PUBLISH: ${{ inputs.publish }}
           CF_AUTH: ${{ secrets.NUTRISCAN_RELEASE_544C2E4 }}
         run: |
           python - <<'PY'
@@ -310,7 +40,7 @@ jobs:
               assert len(deploy)==1 and deploy[0]['percentage']==100
               return deploy[0]['version_id']
           old=deployed()
-          assert old.startswith('a14afc7d')
+          assert old.startswith('7640e1ad')
           v=api(script+'/versions/'+old)
           r=v['resources']
           resp=api(script+'/content/v2',raw=True)
@@ -339,20 +69,6 @@ jobs:
               assert sorted(nr['bindings'],key=lambda x:x['name'])==sorted(r['bindings'],key=lambda x:x['name']), 'binding change'
               print('All runtime settings, headers, routes and bindings match')
           root=pathlib.Path('web')
-          index=root/'index.html'
-          html=index.read_text()
-          assert '</head>' in html and 'audience.js' not in html
-          index.write_text(html.replace('</head>','<script defer src="/audience.js"></script></head>',1))
-          import subprocess
-          js=parts['api.js'][1].decode()
-          anchor='async runReminders(){'
-          export='export{Hy as NutriScanAPI,Gy as default};'
-          assert js.count(anchor)==1 and js.count(export)==1
-          assert 'n.use("/api/users",AA())' in js and 'p.get("/me",u,' in js
-          js=js.replace(anchor,'async insights(value){return nsStore(this.ctx.storage.sql,value)}'+anchor)
-          js=js.replace(export,pathlib.Path('insights.mjs').read_text()+'\nconst nsWorker={...Gy,fetch(req,env,ctx){return nsHandle(req,env,ctx,Gy.fetch)}};export{Hy as NutriScanAPI,nsWorker as default};')
-          pathlib.Path('release.mjs').write_text(js)
-          subprocess.run(['node','--check','release.mjs'],check=True)
           manifest={}
           files={}
           for f in root.rglob('*'):
@@ -377,33 +93,12 @@ jobs:
           metadata={'main_module':'api.js','compatibility_date':runtime['compatibility_date'],'compatibility_flags':runtime['compatibility_flags'],
             'keep_bindings':['plain_text','secret_text','durable_object_namespace'],
             'assets':{'jwt':completion,'config':config},
-            'annotations':{'workers/message':'NutriScan owner insights with optional audience measurement'}}
+            'annotations':{'workers/message':'NutriScan shimmer UI 544c2e4; retain deployed API'}}
           assert deployed()==old
-          candidate=api(script+'/versions','POST',files={'metadata':(None,json.dumps(metadata),'application/json'),'api.js':('api.js',js.encode(),parts['api.js'][0])})
+          candidate=api(script+'/versions','POST',files={'metadata':(None,json.dumps(metadata),'application/json'),'api.js':('api.js',parts['api.js'][1],parts['api.js'][0])})
           new=candidate['id']
           print('Created inactive version',new)
           verify(new)
           assert deployed()==old
-          if os.environ['PUBLISH']!='true':
-              print('Staged only. Traffic unchanged.')
-              raise SystemExit
-          def switch(version):
-              api(script+'/deployments','POST',json={'strategy':'percentage','versions':[{'version_id':version,'percentage':100}]})
-          switch(new)
-          try:
-              for attempt in range(8):
-                  time.sleep(5)
-                  if deployed()!=new: continue
-                  def get(url):
-                      return requests.get(origin+url,timeout=15,allow_redirects=False)
-                  page=get('/')
-                  admin=get('/insights.html')
-                  report=get('/api/insights')
-                  if page.ok and 'audience.js' in page.text and admin.status_code in (200,307,308) and get('/insights.js').ok and report.status_code==401 and get('/api/users/me').status_code==401:
-                      print('Production UI, API and anonymous access denial verified')
-                      break
-              else: raise RuntimeError('Production check failed')
-          except Exception:
-              if deployed()==new: switch(old)
-              raise
+          print('Traffic unchanged')
           PY
