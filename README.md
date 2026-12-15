@@ -8,7 +8,7 @@
 
 Turn a single food photo into estimated calories, protein, carbs and fats, and track your daily progress in one place.
 
-[![Live Demo](https://img.shields.io/badge/Live_Demo-Try_Now-168363?style=for-the-badge&logo=cloudflare&logoColor=white)](https://nutriscan.dummybunny966.workers.dev/)
+[![Live Demo](https://img.shields.io/badge/Live_Demo-Try_Now-168363?style=for-the-badge&logo=cloudflare&logoColor=white)](https://nutriscan.runs-on.dev/)
 [![Download NutriScan v1.8 Android debug APK](https://img.shields.io/badge/Android-Download_APK-168363?style=for-the-badge&logo=android&logoColor=white)](https://github.com/Kunalsingh7116-git/nutriscan/releases/download/android-v1.8-debug/NutriScan-1.8-debug.apk)
 
 ![React](https://img.shields.io/badge/React_18-20232A?style=flat-square&logo=react&logoColor=61DAFB)
@@ -26,7 +26,7 @@ Turn a single food photo into estimated calories, protein, carbs and fats, and t
 
 <br>
 
-<a href="https://nutriscan.dummybunny966.workers.dev/">
+<a href="https://nutriscan.runs-on.dev/">
   <img src="./screenshots/web-overview.png" width="100%" alt="NutriScan dashboard showing daily nutrition, water intake, meal highlights and weekly calorie trends">
 </a>
 
@@ -64,7 +64,7 @@ Searching for every ingredient, estimating portions and entering nutritional val
 > [!TIP]
 > **Want to try it without creating an account?**
 >
-> [Open NutriScan](https://nutriscan.dummybunny966.workers.dev/) → **Continue as Guest** → **Food Log** → **Log Food** → **Try an example scan**.
+> [Open NutriScan](https://nutriscan.runs-on.dev/) → **Continue as Guest** → **Food Log** → **Log Food** → **Try an example scan**.
 
 ---
 
@@ -170,9 +170,9 @@ Searching for every ingredient, estimating portions and entering nutritional val
 
 | Platform | Availability | Get Started |
 | :--- | :---: | :--- |
-| 🌐 Web | Available | [Launch NutriScan](https://nutriscan.dummybunny966.workers.dev/) |
+| 🌐 Web | Available | [Launch NutriScan](https://nutriscan.runs-on.dev/) |
 | 🤖 Android | v1.8 (debug) | [Download APK](https://github.com/Kunalsingh7116-git/nutriscan/releases/download/android-v1.8-debug/NutriScan-1.8-debug.apk) |
-| 🍎 iPhone | Web App | [Open in Safari](https://nutriscan.dummybunny966.workers.dev/) → Share → Add to Home Screen |
+| 🍎 iPhone | Web App | [Open in Safari](https://nutriscan.runs-on.dev/) → Share → Add to Home Screen |
 
 > **Android 1.7 users** · The [1.8 debug release](https://github.com/Kunalsingh7116-git/nutriscan/releases/tag/android-v1.8-debug) uses a different signing certificate. Verify your saved meals in the web app before uninstalling 1.7. Uninstalling clears local guest data and settings.
 
@@ -534,6 +534,6 @@ Netaji Subhas University of Technology, Delhi
 
 If you find NutriScan useful, consider giving the repository a ⭐
 
-**[Launch NutriScan](https://nutriscan.dummybunny966.workers.dev/) · [Back to Top](#nutriscan)**
+**[Launch NutriScan](https://nutriscan.runs-on.dev/) · [Back to Top](#nutriscan)**
 
 </div>
