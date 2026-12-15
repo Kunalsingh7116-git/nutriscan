@@ -116,11 +116,13 @@ jobs:
             'assets':{'jwt':completion,'config':config},
             'annotations':{'workers/message':'NutriScan leaf tab icon 458ef6b; retain deployed API'}}
           assert deployed()==old
-          candidate=api(script+'/versions','POST',files={'metadata':(None,json.dumps(metadata),'application/json'),**{n:(n,b,mime) for n,(mime,b) in parts.items()}})
+          candidate=api(script+'/versions','POST',files={'metadata':(None,json.dumps(metadata),'application/json'),'api.js':('api.js',parts['api.js'][1],parts['api.js'][0])})
           new=candidate['id']
           print('Created inactive version',new)
           verify(new)
-          assert module(new)==parts
+          staged=module(new)
+          report('API unchanged '+str(staged['api.js']==parts['api.js'])+' modules identical '+str(staged==parts))
+          assert staged==parts
           assert deployed()==old
           print('API matches active version')
           api(script+'/deployments','POST',json={'strategy':'percentage','versions':[{'version_id':new,'percentage':100}],'annotations':{'workers/message':'Activate verified NutriScan tab icon'}})
