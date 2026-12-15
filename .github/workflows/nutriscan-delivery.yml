@@ -43,15 +43,14 @@ jobs:
           assert old.startswith('a14afc7d')
           v=api(script+'/versions/'+old)
           r=v['resources']
-          resp=api(script+'/content/v2',raw=True)
-          print('Content',resp.headers.get('content-type','').split(';')[0],len(resp.content))
-          def parse(response):
-              content=response.headers['content-type']
-              assert 'multipart/' in content
-              raw=('Content-Type: '+content+'\r\nMIME-Version: 1.0\r\n\r\n').encode()+response.content
-              return {p.get_param('name',header='content-disposition') or p.get_filename():(p.get_content_type(),p.get_payload(decode=True)) for p in email.message_from_bytes(raw,policy=email.policy.default).iter_parts()}
-          parts=parse(resp)
           import base64
+          def module(version):
+              info=api('/workers/nutriscan/versions/'+version+'?include=modules')
+              assert info['main_module']=='api.js' and len(info['modules'])==1
+              m=info['modules'][0]
+              assert m['name']=='api.js'
+              return m['content_type'],base64.b64decode(m['content_base64'])
+          parts={'api.js':module(old)}
           assert list(parts)==['api.js'] and len(parts['api.js'][1])==3464936
           runtime=r['script_runtime']
           assets=runtime['assets']
@@ -107,6 +106,10 @@ jobs:
           new=candidate['id']
           print('Created inactive version',new)
           verify(new)
+          assert module(new)==parts['api.js']
           assert deployed()==old
-          print('Traffic unchanged')
+          print('API matches active version')
+          api(script+'/deployments','POST',json={'strategy':'percentage','versions':[{'version_id':new,'percentage':100}],'annotations':{'workers/message':'Activate verified NutriScan tab icon'}})
+          assert deployed()==new
+          print('Activated',new)
           PY
