@@ -8,8 +8,8 @@
 
 Turn a single food photo into estimated calories, protein, carbs and fats, and track your daily progress in one place.
 
-[![Live Demo](https://img.shields.io/badge/Live_Demo-Try_Now-168363?style=for-the-badge&logo=vercel&logoColor=white)](https://nutriscan-six-theta.vercel.app/)
-[![Download NutriScan v1.5 Android debug APK](https://img.shields.io/badge/Android-Download_APK-168363?style=for-the-badge&logo=android&logoColor=white)](https://github.com/Kunalsingh7116-git/nutriscan/releases/download/android-v1.5-debug/NutriScan-1.5-debug.apk)
+[![Live Demo](https://img.shields.io/badge/Live_Demo-Try_Now-168363?style=for-the-badge&logo=cloudflare&logoColor=white)](https://nutriscan.dummybunny966.workers.dev/)
+[![Download NutriScan v1.8 Android debug APK](https://img.shields.io/badge/Android-Download_APK-168363?style=for-the-badge&logo=android&logoColor=white)](https://github.com/Kunalsingh7116-git/nutriscan/releases/download/android-v1.8-debug/NutriScan-1.8-debug.apk)
 
 ![React](https://img.shields.io/badge/React_18-20232A?style=flat-square&logo=react&logoColor=61DAFB)
 ![JavaScript](https://img.shields.io/badge/JavaScript-F7DF1E?style=flat-square&logo=javascript&logoColor=black)
@@ -18,7 +18,7 @@ Turn a single food photo into estimated calories, protein, carbs and fats, and t
 ![MongoDB](https://img.shields.io/badge/MongoDB-47A248?style=flat-square&logo=mongodb&logoColor=white)
 ![Gemini](https://img.shields.io/badge/Gemini-4285F4?style=flat-square&logo=googlegemini&logoColor=white)
 ![OpenAI](https://img.shields.io/badge/OpenAI-412991?style=flat-square&logo=openai&logoColor=white)
-![Vercel](https://img.shields.io/badge/Vercel-000000?style=flat-square&logo=vercel&logoColor=white)
+![Cloudflare](https://img.shields.io/badge/Cloudflare-F38020?style=flat-square&logo=cloudflare&logoColor=white)
 
 ![Stars](https://img.shields.io/github/stars/Kunalsingh7116-git/nutriscan?style=flat-square&color=168363)
 ![Last Commit](https://img.shields.io/github/last-commit/Kunalsingh7116-git/nutriscan?style=flat-square&color=168363)
@@ -26,7 +26,7 @@ Turn a single food photo into estimated calories, protein, carbs and fats, and t
 
 <br>
 
-<a href="https://nutriscan-six-theta.vercel.app/">
+<a href="https://nutriscan.dummybunny966.workers.dev/">
   <img src="./screenshots/web-overview.png" width="100%" alt="NutriScan dashboard showing daily nutrition, water intake, meal highlights and weekly calorie trends">
 </a>
 
@@ -64,7 +64,7 @@ Searching for every ingredient, estimating portions and entering nutritional val
 > [!TIP]
 > **Want to try it without creating an account?**
 >
-> [Open NutriScan](https://nutriscan-six-theta.vercel.app/) → **Continue as Guest** → **Food Log** → **Log Food** → **Try an example scan**.
+> [Open NutriScan](https://nutriscan.dummybunny966.workers.dev/) → **Continue as Guest** → **Food Log** → **Log Food** → **Try an example scan**.
 
 ---
 
@@ -170,9 +170,11 @@ Searching for every ingredient, estimating portions and entering nutritional val
 
 | Platform | Availability | Get Started |
 | :--- | :---: | :--- |
-| 🌐 Web | Available | [Launch NutriScan](https://nutriscan-six-theta.vercel.app/) |
-| 🤖 Android | v1.5 (debug) | [Download APK](https://github.com/Kunalsingh7116-git/nutriscan/releases/download/android-v1.5-debug/NutriScan-1.5-debug.apk) |
-| 🍎 iPhone | Web App | [Open in Safari](https://nutriscan-six-theta.vercel.app/) → Share → Add to Home Screen |
+| 🌐 Web | Available | [Launch NutriScan](https://nutriscan.dummybunny966.workers.dev/) |
+| 🤖 Android | v1.8 (debug) | [Download APK](https://github.com/Kunalsingh7116-git/nutriscan/releases/download/android-v1.8-debug/NutriScan-1.8-debug.apk) |
+| 🍎 iPhone | Web App | [Open in Safari](https://nutriscan.dummybunny966.workers.dev/) → Share → Add to Home Screen |
+
+> **Android 1.7 users** · The [1.8 debug release](https://github.com/Kunalsingh7116-git/nutriscan/releases/tag/android-v1.8-debug) uses a different signing certificate. Verify your saved meals in the web app before uninstalling 1.7. Uninstalling clears local guest data and settings.
 
 ---
 
@@ -196,7 +198,7 @@ NutriScan is a full-stack JavaScript application that combines AI image analysis
 | **Notifications** | Web Push, Vercel Queues | Scheduled meal reminders |
 | **Email** | Resend | Account verification and recovery |
 | **Mobile** | Java, Android WebView, PWA | Mobile access and camera integration |
-| **Deployment** | Vercel | Frontend hosting and API deployment |
+| **Deployment** | Cloudflare Workers | Live web app and API |
 
 ### System Architecture
 
@@ -532,6 +534,6 @@ Netaji Subhas University of Technology, Delhi
 
 If you find NutriScan useful, consider giving the repository a ⭐
 
-**[Launch NutriScan](https://nutriscan-six-theta.vercel.app/) · [Back to Top](#nutriscan)**
+**[Launch NutriScan](https://nutriscan.dummybunny966.workers.dev/) · [Back to Top](#nutriscan)**
 
 </div>
