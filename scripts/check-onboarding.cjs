@@ -37,7 +37,11 @@ module.exports = async function checkOnboarding(page, origin) {
   await page.route('**/api/**', respond);
   const tap = name => page.getByRole('button', { name, exact: true }).tap();
   async function singleSkip(step) {
-    await page.getByText('Step ' + step + ' of 4', { exact: true }).waitFor();
+    await page.getByText('Step ' + step + ' of 4', { exact: true }).waitFor().catch(async error => {
+      console.log('Setup handoff', new URL(page.url()).pathname, signedIn, (await page.locator('body').innerText()).slice(0, 280));
+      throw error;
+    });
+    await page.waitForSelector('.session-pages[inert]', { state: 'detached' });
     assert.equal(await page.getByRole('button', { name: /^Skip/i }).count(), 1);
     assert.equal(await page.locator('.workspace-header .setup-skip').count(), 1);
     assert.equal(await page.locator('.setup-actions button').count(), step === 1 ? 1 : 2);
@@ -65,7 +69,9 @@ module.exports = async function checkOnboarding(page, origin) {
   await page.setViewportSize({ width: 320, height: 720 });
   await page.goto(origin + '/login');
   await page.locator('.login-guest-button').tap();
+  await page.waitForSelector('.session-pages:not([inert]) #guest-name');
   await page.fill('#guest-name', 'Sam');
+  assert.equal(await page.inputValue('#guest-name'), 'Sam');
   await page.locator('.auth-submit').tap();
   await firstStep();
   await tap('Continue');
@@ -122,6 +128,7 @@ module.exports = async function checkOnboarding(page, origin) {
   account = null;
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(origin + '/register');
+  await page.waitForSelector('.session-pages:not([inert]) #register-first');
   for (const [key, value] of Object.entries({ first: 'Sam', last: 'Green', email: 'sam@example.test',
     password: 'Synthetic password 1', dob: '2000-01-01' })) await page.fill('#register-' + key, value);
   await page.locator('.auth-submit').tap();

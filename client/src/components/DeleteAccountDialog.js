@@ -66,7 +66,7 @@ const DataLoss = memo(function DataLoss({ user, summary }) {
     <h3 className="delete-summary-heading">You'll permanently lose access to the following data</h3>
     <div className="delete-summary-status" role="status">
       {summary.error ? <>Your activity counts couldn’t load. <button type="button" className="text-button" onClick={summary.retry}>Try again</button></>
-        : !summary.data ? 'Loading your activity…' : null}
+        : null}
     </div>
     <ul className="delete-summary-list" aria-busy={!summary.data && !summary.error}>
       {stats.map(([key, label, singular, plural, Icon]) => {

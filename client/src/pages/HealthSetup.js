@@ -1,3 +1,4 @@
+import RouteLoading from '../components/RouteLoading';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { motion } from 'motion/react';
@@ -262,7 +263,7 @@ function EditHealthProfile() {
   if (state === 'ready') return <Wizard profile={profile} />;
   return <div className="page sky-tab sky-subpage">
     <SkyHeader title="Health profile" />
-    {state === 'loading' ? <p role="status" className="loading">Loading health profile…</p>
+    {state === 'loading' ? <RouteLoading />
       : <div className="tab-card tab-empty" role="alert">Couldn’t load your profile.<button className="btn btn-primary" onClick={retry}>Try again</button></div>}
   </div>;
 }

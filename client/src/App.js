@@ -6,6 +6,7 @@ import { postAuthPath } from './utils/healthOnboarding';
 import Layout from './components/Layout';
 import Login from './pages/Login';
 import { googleHost, pendingAppState } from './utils/googleFlow';
+import RouteLoading from './components/RouteLoading';
 import SessionWelcome from './components/SessionWelcome';
 import { useMotionPreference } from './hooks/useReducedMotion';
 import { routeLoaders } from './utils/routeLoaders';
@@ -22,17 +23,19 @@ const AccountSettings = lazy(routeLoaders.accountSettings);
 
 function SessionStatus() {
   const { authError, retryAuth } = useAuth();
-  return <div className="loading" role="status">{authError
-    ? <><p>Your session couldn’t load. Please try again.</p><button type="button" className="btn btn-primary" onClick={retryAuth}>Try again</button></>
-    : <><div className="spinner" />{window.location.pathname === '/auth/google' ? 'Verifying Google sign-in…' : 'Loading...'}</>}</div>;
+  if (!authError) return <RouteLoading />;
+  return <main className="session-retry" role="alert">
+    <p>Your session couldn’t load. Please try again.</p>
+    <button type="button" className="btn btn-primary" onClick={retryAuth}>Try again</button>
+  </main>;
 }
 
 function PrivateRoute({ children }) {
   const { user, loading } = useAuth();
   const health = useMatch('/profile/health');
   if (loading) return <SessionStatus />;
-  if (!user) return <Navigate to="/login" replace />;
-  if (!health && !user.hasCompletedOrSkippedHealthProfile) return <Navigate to={postAuthPath(user)} replace />;
+  if (!user) return <><RouteLoading /><Navigate to="/login" replace /></>;
+  if (!health && !user.hasCompletedOrSkippedHealthProfile) return <><RouteLoading /><Navigate to={postAuthPath(user)} replace /></>;
   return children;
 }
 
@@ -41,8 +44,8 @@ function PublicRoute({ children, allowGuest = false }) {
   if (loading) return <SessionStatus />;
   // A cold start after the external picker loads the wrapper's home URL.
   if (window.location.pathname === '/' && (!user || user.isGuest)
-    && googleHost() !== 'web' && pendingAppState()) return <Navigate to="/auth/google" replace />;
-  return user && !(allowGuest && user.isGuest) ? <Navigate to={postAuthPath(user)} replace /> : children;
+    && googleHost() !== 'web' && pendingAppState()) return <><RouteLoading /><Navigate to="/auth/google" replace /></>;
+  return user && !(allowGuest && user.isGuest) ? <><RouteLoading /><Navigate to={postAuthPath(user)} replace /></> : children;
 }
 
 function GoogleCallback() {
@@ -52,7 +55,7 @@ function GoogleCallback() {
 
 function AccountRoute({ children }) {
   const { user } = useAuth();
-  return user?.isGuest ? <Navigate to="/profile" replace /> : children;
+  return user?.isGuest ? <><RouteLoading /><Navigate to="/profile" replace /></> : children;
 }
 
 function AccountMotion() {
@@ -69,8 +72,8 @@ export default function App() {
     <AuthProvider>
       <AccountMotion />
       <BrowserRouter>
-        <SessionWelcome skip={['/', '/login', '/register', '/auth/google'].includes(window.location.pathname)}>
-        <Suspense fallback={<div className="loading" role="status"><div className="spinner" />Loading...</div>}>
+        <SessionWelcome>
+        <Suspense fallback={<RouteLoading />}>
         <Routes>
           <Route path="/" element={<PublicRoute><Login key="welcome" welcome /></PublicRoute>} />
           <Route path="/login" element={<PublicRoute><Login /></PublicRoute>} />
@@ -87,6 +90,7 @@ export default function App() {
             <Route path="profile/edit" element={<EditProfile />} />
             <Route path="profile/account" element={<AccountRoute><AccountSettings /></AccountRoute>} />
           </Route>
+          <Route path="*" element={<><RouteLoading /><Navigate to="/" replace /></>} />
         </Routes>
         </Suspense>
         </SessionWelcome>

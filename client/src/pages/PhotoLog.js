@@ -1,3 +1,4 @@
+import RouteLoading from '../components/RouteLoading';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
@@ -334,7 +335,7 @@ function Scanner() {
             {cameraLayer}
           </div>}
 
-          {stage === 'library-loading' && <div className="upload-panel" role="status">Loading saved food…</div>}
+          {stage === 'library-loading' && <RouteLoading />}
           {stage === 'library-error' && <div className="upload-panel">
             <p role="alert">{error}</p><Link className="btn btn-outline" to="/food-products">Back to Food Library</Link>
           </div>}
@@ -356,13 +357,8 @@ function Scanner() {
             </div>
             {saveChoice === null && <button type="button" className="text-button" onClick={() => { setError(''); setStage('review'); }}>Back to review</button>}
           </dialog>}
-          {!cameraProcessing && (stage === 'preparing' || stage === 'analyzing') && <div className="upload-panel" role="status">
-            {photo && stage === 'analyzing' && <img className="meal-photo" src={photo} alt="Meal awaiting analysis" />}
-            <motion.div className="spinner" aria-hidden="true" animate={reducedMotion ? undefined : { opacity: [.55, 1, .55] }}
-              transition={{ repeat: Infinity, duration: 1.2, ease: 'easeInOut' }} />
-            <h2 tabIndex={-1} data-focus-target ref={heading}>{stage === 'preparing' ? 'Optimizing photo for AI scan…' : 'Scanning your meal…'}</h2>
-            {stage === 'analyzing' && <button type="button" className="text-button" onClick={reset}>Cancel scan</button>}
-          </div>}
+          {!cameraProcessing && (stage === 'preparing' || stage === 'analyzing') &&
+            <RouteLoading cancelLabel={stage === 'analyzing' ? 'Cancel scan' : undefined} onCancel={reset} />}
 
           {(displayStage === 'failed' || displayStage === 'retake' || displayStage === 'setup') && <div className="upload-panel meal-camera-host" data-camera-open={cameraVisible || undefined} style={cameraHostStyle}>
             <div {...idleAttributes}>

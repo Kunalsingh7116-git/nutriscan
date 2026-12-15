@@ -24,6 +24,7 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.EditText;
+import android.widget.FrameLayout;
 import androidx.core.content.FileProvider;
 import androidx.credentials.CredentialManager;
 import androidx.credentials.CredentialManagerCallback;
@@ -48,6 +49,9 @@ public class MainActivity extends Activity {
     private static final int NOTIFICATION_PERMISSION = 3;
     private String bridgeToken;
     private String pendingReminderToken;
+    private static final int SKY = 0xFF7CC4F8;
+    private FrameLayout container;
+    private WebView launch;
     private WebView webView;
     private URI server;
     private ValueCallback<Uri[]> pendingPhoto;
@@ -63,7 +67,10 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle state) {
         super.onCreate(state);
 
+        container = new FrameLayout(this);
+        container.setBackgroundColor(SKY);
         webView = new WebView(this);
+        webView.setBackgroundColor(SKY);
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setUserAgentString(settings.getUserAgentString() + " NutriScanAndroid NutriScanNativeGoogle NutriScanInlineCamera");
@@ -75,6 +82,11 @@ public class MainActivity extends Activity {
         MealReminders.restore(this);
         webView.addJavascriptInterface(new ReminderBridge(), "NutriScanAlarmHost");
         webView.setWebViewClient(new WebViewClient() {
+            @Override
+            public void onPageCommitVisible(WebView view, String url) {
+                revealWhenDrawn(view, url);
+            }
+
             @Override
             public void onPageStarted(WebView view, String url, Bitmap favicon) {
                 bridgeToken = null;
@@ -112,6 +124,7 @@ public class MainActivity extends Activity {
 
             @Override
             public void onPageFinished(WebView view, String url) {
+                revealWhenDrawn(view, url);
                 if (sameServer(Uri.parse(url)) && url.equals(view.getUrl()) && bridgeToken == null) {
                     // Only the trusted top-level document gets this capability, never embedded frames.
                     bridgeToken = java.util.UUID.randomUUID().toString();
@@ -165,7 +178,19 @@ public class MainActivity extends Activity {
             }
         });
 
-        setContentView(webView);
+        container.addView(webView);
+        // Never attach the app's native bridges or network requests to
+        // the temporary local artwork. Release it after the first remote frame.
+        launch = new WebView(this);
+        launch.setBackgroundColor(SKY);
+        launch.getSettings().setBlockNetworkLoads(true);
+        launch.getSettings().setAllowFileAccess(false);
+        launch.getSettings().setAllowContentAccess(false);
+        launch.getSettings().setJavaScriptEnabled(false);
+        launch.setImportantForAccessibility(android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        container.addView(launch);
+        setContentView(container);
+        launch.loadUrl("file:///android_asset/sky.html");
         String saved = BuildConfig.DEBUG
             ? getPreferences(MODE_PRIVATE).getString("server", BuildConfig.DEFAULT_SERVER)
             : BuildConfig.DEFAULT_SERVER;
@@ -448,8 +473,29 @@ public class MainActivity extends Activity {
         finish();
     }
 
+    private void revealWhenDrawn(WebView view, String url) {
+        if (launch == null || !sameServer(Uri.parse(url))) return;
+        view.postVisualStateCallback(0, new WebView.VisualStateCallback() {
+            @Override public void onComplete(long requestId) {
+                // A client-side redirect may have replaced the original path.
+                if (isDestroyed() || launch == null || view.getUrl() == null
+                        || !sameServer(Uri.parse(view.getUrl()))) return;
+                launch.animate().alpha(0f).setDuration(160).withEndAction(MainActivity.this::releaseLaunch);
+            }
+        });
+    }
+
+    private void releaseLaunch() {
+        if (launch == null) return;
+        launch.animate().cancel();
+        container.removeView(launch);
+        launch.destroy();
+        launch = null;
+    }
+
     @Override
     protected void onDestroy() {
+        releaseLaunch();
         if (googleRequest != null) googleRequest.cancel();
         denyPendingCamera();
         finishPhoto(null);

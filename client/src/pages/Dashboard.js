@@ -1,3 +1,4 @@
+import RouteLoading from '../components/RouteLoading';
 import Calendar from '../components/Calendar';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
@@ -9,7 +10,6 @@ import api from '../utils/api';
 import { getAll } from '../utils/paginatedApi';
 import useReducedMotion from '../hooks/useReducedMotion';
 import { FoodArt, FoodSticker, number, whole, SkyHeader, spring, Tech, useToday } from '../components/TabKit';
-import ShimmerSkeleton from '../components/ui/ShimmerSkeleton';
 import LiquidWater from '../components/LiquidWater';
 import './Overview.css';
 
@@ -181,6 +181,7 @@ export default function Dashboard() {
     finally { setSaving(false); }
   }
 
+  if (!activeData && !error) return <RouteLoading />;
   return <div className="page sky-tab sky-overview">
     <SkyHeader title={firstName ? Array.from(firstName).slice(0, 18).join('') : 'Overview'} eyebrow={greeting + (firstName ? ',' : '')}
       badge={<><Flame size={15} fill="#ffac45" color="#d45617" />{streak == null ? 'Daily overview' : streak + ' day streak'}</>} />
@@ -264,14 +265,14 @@ export default function Dashboard() {
             <strong>{meal.display_name}</strong><small>{whole.format(meal.nutrients.calories)} kcal · {mealTime(meal.date, meal.time)}</small>
           </Link>)}
         </div> : <div className="tab-card tab-empty"><Utensils size={24} />
-          <strong>{activeData ? 'No meals logged yet' : error ? 'Meals unavailable' : 'Loading meals…'}</strong>
+          <strong>{activeData ? 'No meals logged yet' : 'Meals unavailable'}</strong>
           {activeData && <Link to="/food-products" className="inline-link">Choose from Food Library</Link>}
         </div>}
       </section>
       <section className="card insights-card">
           <div className="section-heading"><div><h2>Calorie trend</h2><p>Daily intake over 7 days</p></div></div>
           <div className="weekly-chart" role="img" aria-label={activeData ? week.map(day => `${day.label} ${day.calories} kcal`).join(', ') : 'Calorie trend unavailable'}>
-            <Suspense fallback={<ShimmerSkeleton className="weekly-chart" label="Loading calorie chart" />}><WeeklyChart week={week} date={date} /></Suspense>
+            <Suspense fallback={<RouteLoading />}><WeeklyChart week={week} date={date} /></Suspense>
           </div>
         </section>
     </div>

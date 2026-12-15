@@ -9,12 +9,15 @@ android {
     namespace 'com.nutriscan.mobile'
     compileSdk 34
 
+    // Package the same self-contained first paint used by the web build.
+    sourceSets.main.assets.srcDir '../../client/launch'
+
     defaultConfig {
         applicationId 'com.nutriscan.mobile'
         minSdk 24
         targetSdk 34
-        versionCode 6
-        versionName '1.5'
+        versionCode 7
+        versionName '1.6'
         buildConfigField 'String', 'DEFAULT_SERVER', groovy.json.JsonOutput.toJson(productionServer)
     }
 

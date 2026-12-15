@@ -1,17 +1,17 @@
 .logo-welcome {
-  position: fixed; z-index: 100; inset: 0; display: grid; place-items: center; overflow: hidden;
-  background: linear-gradient(#6ec1f6, #c0ebff 46%, #fff 85%);
+  position: fixed; z-index: 10000; transition: opacity 200ms ease-out; inset: 0; display: grid; place-items: center; overflow: hidden;
+  background: linear-gradient(#7CC4F8, #c0ebff 46%, #fff 85%);
 }
 .splash-clouds { position: absolute; inset: 0; width: 100%; height: 90%; }
 .logo-welcome-center {
   position: relative; display: grid; place-content: center; justify-items: center; gap: 15px;
-  width: min(96vw, 610px); height: min(87svh, 122vw, 536px); text-align: center;
+  width: min(96vw, 610px); height: min(87vh, 122vw, 536px); height: min(87svh, 122vw, 536px); text-align: center;
 }
-.logo-welcome-center .entry-sticker { width: min(19%, 18svh); }
+.logo-welcome-center .entry-sticker { position: absolute; width: 19%; width: min(19%, 18svh); transform: rotate(-14deg); }
 .logo-welcome .entry-avocado { top: 5%; left: 9%; }
-.logo-welcome .entry-fire { top: 9%; right: 13%; width: min(15%, 16svh); }
+.logo-welcome .entry-fire { top: 9%; right: 13%; transform: rotate(14deg); width: min(15%, 16svh); }
 .logo-welcome .entry-berry { bottom: 12%; left: 15%; width: min(14%, 15svh); }
-.logo-welcome .entry-bowl { bottom: 6%; right: 7%; }
+.logo-welcome .entry-bowl { transform: rotate(14deg); bottom: 6%; right: 7%; }
 .logo-welcome-brand.brand { color: #123d32; font-size: clamp(30px, 9vw, 52px); letter-spacing: -.055em; }
 .logo-welcome-brand .brand-mark { width: 1.55em; height: 1.55em; border-radius: 32%; background: #1b4d3e; margin-right: .32em; }
 .logo-welcome-brand .brand-mark svg { width: 56%; height: 56%; }
@@ -20,6 +20,16 @@
 .logo-welcome-accent { width: min(52vw,230px); height: 6px; border-radius: 8px; overflow: hidden; background: #ffffffcd; }
 .logo-welcome-accent::after {
   content: ''; display: block; height: 100%; background: #1b4d3e; border-radius: inherit; transform-origin: left;
-  animation: fill-splash 2.2s cubic-bezier(.3,.12,.25,1) both;
+  animation: fill-splash 2.4s cubic-bezier(.3,.12,.25,1) both, breathe-splash 1.4s 2.4s ease-in-out infinite alternate;
 }
-@keyframes fill-splash { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes fill-splash { from { transform: scaleX(.12); } to { transform: scaleX(.88); } }
+@keyframes breathe-splash { to { opacity: .62; } }
+.logo-welcome[data-leaving] { opacity: 0; pointer-events: none; }
+.logo-welcome[data-leaving] .logo-welcome-accent::after { animation: none; }
+body:has(.session-pages[inert]) { overflow: hidden; }
+.splash-cancel { position: relative; z-index: 3; color: #1b4d3e; background: #ffffffed; border-radius: 24px; padding: 12px 18px; border: none; font-weight: 700; cursor: pointer; }
+@media (max-height: 420px) {
+  .logo-welcome-center { gap: 8px; }
+  .logo-welcome-brand.brand { font-size: 28px; }
+  .logo-welcome-center .entry-sticker { width: min(13%, 18vh); }
+}

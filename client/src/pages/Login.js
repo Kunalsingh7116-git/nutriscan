@@ -1,3 +1,4 @@
+import { useSplash } from '../components/RouteLoading';
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowLeft, Check, Eye, EyeOff } from 'lucide-react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
@@ -70,6 +71,7 @@ export default function Login({ welcome = false }) {
   const request = useRef(null);
   const shouldFocusTitle = useRef(false);
   const busy = Boolean(pending || success || googlePending);
+  useSplash(pending === 'guest' || pending === 'login' || Boolean(success));
 
   useEffect(() => {
     const query = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -111,7 +113,14 @@ export default function Login({ welcome = false }) {
   }, [resetStep, namingGuest]);
 
   useLayoutEffect(() => {
-    if (namingGuest) nameInput.current?.focus({ preventScroll: true });
+    if (!namingGuest) return;
+    const focus = () => nameInput.current?.focus({ preventScroll: true });
+    focus();
+    // A guest lookup may have held the form inert until this commit.
+    if (nameInput.current?.closest('[inert]')) {
+      const frame = requestAnimationFrame(focus);
+      return () => cancelAnimationFrame(frame);
+    }
   }, [namingGuest]);
 
   async function run(action) {

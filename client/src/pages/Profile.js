@@ -1,3 +1,4 @@
+import RouteLoading from '../components/RouteLoading';
 import { useEffect, useState } from 'react';
 import { Activity, Camera, Check, Cloud, LogOut, Target, UserRound, ChevronDown, ChevronRight, Flame, HeartPulse, Pencil, Ruler, Settings, Shield, Weight, Zap } from 'lucide-react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
@@ -74,7 +75,7 @@ function MealMemories({ summary }) {
     </div>
     {summary.error ? <div className="memory-empty" role="alert">
       <p>Your meals couldn’t load.</p><button type="button" className="btn btn-outline" onClick={summary.retry}>Try again</button>
-    </div> : !summary.data ? <p className="memory-empty" role="status">Loading your meals…</p>
+    </div> : !summary.data ? <RouteLoading />
       : !photos.length ? <Link to="/log-food?scan=1" className="memory-empty">
         <Camera size={25} aria-hidden="true" /><strong>Log a meal photo</strong>
         <span>Today’s photos will appear here.</span>
@@ -191,7 +192,7 @@ function AccountProfile({ user, summary }) {
         </dl>
       </section>
 
-      {state === 'loading' ? <p role="status" className="loading"><span className="spinner" aria-hidden="true" />Loading health profile…</p>
+      {state === 'loading' ? <RouteLoading />
         : state === 'error' ? <section className="card profile-load-error" aria-label="Health profile">
           <p role="alert">Your health profile couldn’t load.</p>
           <button className="btn btn-outline" type="button" onClick={retry}>Try again</button>

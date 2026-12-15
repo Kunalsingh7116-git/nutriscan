@@ -1,0 +1,81 @@
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- First paint for the web document and Android's offline launch surface. No scripts or network dependencies. -->
+<style>
+  #ns-launch { position:fixed; inset:0; z-index:10000; display:grid; place-items:center; overflow:hidden;
+    font:650 clamp(14px,4vw,18px)/1.25 'DM Sans',system-ui,sans-serif; color:#254f45;
+    background:linear-gradient(#7CC4F8,#c0ebff 46%,#fff 85%); }
+  #ns-launch .clouds { position:absolute; inset:0; width:100%; height:90%; }
+  #ns-launch .center { position:relative; width:min(96vw,610px); height:min(87vh,122vw,536px);
+    height:min(87svh,122vw,536px); display:grid; place-content:center; justify-items:center; gap:15px; }
+  #ns-launch .center > svg { position:absolute; width:min(19%,18vh); overflow:visible; transform:rotate(-14deg);
+    filter:drop-shadow(0 5px 4px #13608735); }
+  #ns-launch .avocado { top:5%; left:9%; }
+  #ns-launch .center .fire { top:9%; right:13%; width:min(15%,16vh); transform:rotate(14deg); }
+  #ns-launch .center .berry { bottom:12%; left:15%; width:min(14%,15vh); }
+  #ns-launch .center .bowl { bottom:6%; right:7%; transform:rotate(14deg); }
+  #ns-launch strong { display:flex; align-items:center; color:#123d32; letter-spacing:-.055em;
+    font:800 clamp(30px,9vw,52px)/1 Manrope,system-ui,sans-serif; }
+  #ns-launch strong svg { width:1.55em; height:1.55em; margin-right:.32em; border-radius:32%; background:#1b4d3e; }
+  #ns-launch strong span { color:#89ad60; }
+  #ns-launch i { width:min(52vw,230px); height:6px; border-radius:8px; overflow:hidden; background:#93b36c; }
+  #ns-launch i::after { content:''; display:block; height:100%; background:#1b4d3e; border-radius:inherit; transform-origin:left; }
+  @media (prefers-reduced-motion:no-preference) {
+    #ns-launch i::after { animation:ns-boot 3s ease-out both; }
+    #ns-launch .center > svg { animation:ns-drift 2.1s ease-in-out infinite alternate; }
+  }
+  @keyframes ns-boot { from {transform:scaleX(.12)} to {transform:scaleX(.85)} }
+  @keyframes ns-drift { to { translate:0 -4px; } }
+  @media (max-height:420px) { #ns-launch strong {font-size:28px} #ns-launch .center {gap:8px} }
+</style>
+<div id="ns-launch" role="status" aria-label="Opening NutriScan">
+  <svg viewBox="0 0 420 200" preserveAspectRatio="none" aria-hidden="true" class="clouds">
+        <path fill="#fff" opacity=".47" d="M0 55q18-1 20 17 34-11 37 17 23-5 29 14H0ZM420 40q-20-2-27 11-26-5-29 17-29-3-30 15h86Z"/>
+        <path fill="#fff" opacity=".68" d="M0 128q36-29 63 5 42-25 60 13 31-8 50 22h73q15-32 47-23 14-32 44-23 21-32 52-9 14-10 31-9v96H0Z"/>
+        <path fill="white" d="M0 153q32-20 59 8 30-12 52 8 29-5 39 14h120q17-24 52-14 19-26 51-12 16-23 47-20v63H0Z"/>
+        <path fill="#fff" d="m132 31 3 9 9 3-9 3-3 9-3-9-9-3 9-3Zm149 32 3 10 10 3-10 3-3 10-3-10-10-3 10-3ZM56 114l2 6 6 2-6 2-2 6-2-6-6-2 6-2Zm314-17 2 6 6 2-6 2-2 6-2-6-6-2 6-2Z"/>
+      </svg>
+  <div class="center">
+    <svg class="avocado" viewBox="0 0 100 100" aria-hidden="true">
+      <defs><g id="splash-avocado"><path fill="#24764b" d="M52 6C30 3 28 25 14 48 0 72 19 94 48 94c28 0 45-22 35-44L70 21Q65 7 52 6Z"/>
+    <path fill="#b7e661" d="M49 11C33 11 31 32 19 50 6 71 24 87 47 87s38-18 30-35C63 26 66 11 49 11Z"/>
+    <path fill="#ecf9a9" d="M49 24c-9 0-11 14-21 31-8 15 3 26 19 26s30-13 22-27C57 35 59 24 49 24Z"/>
+    <circle cx="47" cy="62" r="17" fill="#884526"/><circle cx="45" cy="59" r="14" fill="#b46232"/>
+    <path d="M36 59q1-7 9-9" fill="none" stroke="#f1ab65" stroke-width="5" stroke-linecap="round"/>
+    <path d="M33 34q3-10 7-13" stroke="#fffcd8" stroke-width="4" stroke-linecap="round"/></g></defs>
+      <use href="#splash-avocado" stroke="white" stroke-width="9" stroke-linejoin="round" stroke-linecap="round"/>
+      <use href="#splash-avocado"/>
+    </svg>
+    <svg class="fire" viewBox="0 0 100 100" aria-hidden="true">
+      <defs><g id="splash-fire"><path fill="#ef4d27" d="M47 5C45 29 23 29 23 54L14 42C0 76 27 95 50 94 82 94 99 60 76 28l-5 14C68 24 59 11 47 5Z"/>
+    <path fill="#ff972c" d="M48 22c-3 16-17 21-15 39l-10-6c-1 22 12 32 27 32 23 0 32-21 26-35l-9 8Q65 35 48 22Z"/>
+    <path fill="#ffe773" d="M53 46c-2 13-20 18-16 31 5 17 29 12 29-4q0-11-13-27Z"/>
+    <path d="M41 40q-4 4-5 9" stroke="#fff5bd" stroke-width="5" stroke-linecap="round"/></g></defs>
+      <use href="#splash-fire" stroke="white" stroke-width="9" stroke-linejoin="round" stroke-linecap="round"/>
+      <use href="#splash-fire"/>
+    </svg>
+    <svg class="berry" viewBox="0 0 100 100" aria-hidden="true">
+      <defs><g id="splash-berry"><path fill="#cf2e4a" d="M50 26C23 10-3 36 17 63q35 61 68-3C102 29 75 16 50 26Z"/>
+    <path fill="#ff5063" d="M48 27C26 18 7 33 18 57q26 49 56 2c16-27 0-38-26-32Z"/>
+    <path fill="#258356" d="M48 24Q35 8 20 14l13 13-15 11q18 1 28-6l7 15 5-15q10 8 24 3L68 24l9-10q-10-4-22 6L54 6l-8 1Z"/>
+    <path d="M28 46v4m11 10v4m9 9v4m12-21v4m10-17v4m-28-3v4" stroke="#ffe78e" stroke-width="5" stroke-linecap="round"/></g></defs>
+      <use href="#splash-berry" stroke="white" stroke-width="9" stroke-linejoin="round" stroke-linecap="round"/>
+      <use href="#splash-berry"/>
+    </svg>
+    <svg class="bowl" viewBox="0 0 100 100" aria-hidden="true">
+      <defs><g id="splash-bowl"><path d="m60 50 24-39m-14 40L94 19" stroke="#a26645" stroke-width="6" stroke-linecap="round"/>
+    <path fill="#38844f" d="M12 59Q0 44 14 38q-2-16 15-12 14-13 23 6 18-6 31 22Z"/>
+    <circle cx="62" cy="43" r="16" fill="#fff8d4"/><circle cx="63" cy="43" r="9" fill="#ffb827"/>
+    <circle cx="31" cy="47" r="12" fill="#ff624f"/><circle cx="79" cy="48" r="9" fill="#9bcb4c"/>
+    <path fill="#384da3" d="M7 51h86Q90 78 67 85v6H33v-6Q10 76 7 51Z"/>
+    <path fill="#657bed" d="M8 51h76Q71 89 36 82 15 76 8 51Z"/>
+    <path d="M8 54h84" stroke="#a3c2ff" stroke-width="8" stroke-linecap="round"/>
+    <path d="M24 65q4 7 13 9" fill="none" stroke="white" stroke-width="5" stroke-linecap="round"/></g></defs>
+      <use href="#splash-bowl" stroke="white" stroke-width="9" stroke-linejoin="round" stroke-linecap="round"/>
+      <use href="#splash-bowl"/>
+    </svg>
+    <strong><svg viewBox="-10 -10 44 44" fill="none" stroke="#e9f8e7" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M11 20A7 7 0 0 1 9.8 6C15.5 5 17 4.5 19 2c1 2 2 4.5 2 9 0 5-4.35 9-10 9Z"/><path d="M2 22c0-3 1.85-5.36 5.08-6C9.5 15.52 12 14 13 13"/>
+    </svg>NutriScan<span>.</span></strong>
+    <span>Your meals. Your nutrition.</span><i aria-hidden="true"></i>
+  </div>
+</div>

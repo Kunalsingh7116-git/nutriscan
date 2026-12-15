@@ -1,3 +1,4 @@
+import RouteLoading from '../components/RouteLoading';
 import Calendar from '../components/Calendar';
 import React, { useState, useEffect } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -70,7 +71,7 @@ export default function LogFood() {
             <h3 style={{ fontSize: '0.9rem', fontWeight: 800, marginBottom: 16, color: 'var(--text-dim)' }}>Choose a product</h3>
             {success && <div className="alert-box alert-success">{success}</div>}
             {error && <div className="alert-box alert-error">{error}</div>}
-            {catalogStatus === 'loading' && <p role="status">Loading food products…</p>}
+            {catalogStatus === 'loading' && <RouteLoading />}
             {(catalogStatus === 'empty' || catalogStatus === 'error') && (
               <div className="empty-state">
                 <p role="status">{catalogStatus === 'empty'
