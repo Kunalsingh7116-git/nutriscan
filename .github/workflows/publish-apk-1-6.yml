@@ -1,0 +1,36 @@
+name: Publish verified NutriScan Android 1.6 APK
+on:
+  push:
+    branches: ['publish/android-1.6-b82e395']
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify archived main build and Android signature
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16849512697/zip" > build.zip
+          echo "d83b426de7a9621013c51e1658d6f0d9ab7a7e973612c062e8fca9c421ac4d79  build.zip" | sha256sum -c -
+          unzip -p build.zip app-debug.apk > NutriScan-1.6-debug.apk
+          tools="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
+          "$tools/apksigner" verify --verbose NutriScan-1.6-debug.apk
+          "$tools/aapt" dump badging NutriScan-1.6-debug.apk | grep "^package: name='com.nutriscan.mobile' versionCode='7' versionName='1.6'"
+          unzip -p NutriScan-1.6-debug.apk assets/sky.html | grep -F "Your meals. Your nutrition."
+          sha256sum NutriScan-1.6-debug.apk > NutriScan-1.6-debug.apk.sha256
+          cat NutriScan-1.6-debug.apk.sha256
+      - name: Publish the original APK against its source commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create 'android-v1.6-debug' 'NutriScan-1.6-debug.apk' 'NutriScan-1.6-debug.apk.sha256' --repo "$GITHUB_REPOSITORY" --target 'b82e3958426bcd8ceb5954b1ed85a90cfd6f3519' --prerelease --title 'NutriScan 1.6 for Android (debug build)' --notes 'This Android debug build loads the NutriScan cloud artwork locally at startup and connects to the live web app. Download NutriScan-1.6-debug.apk. Android may require a clean install if a previous debug build used a different signing key. Uninstalling removes local guest data.'
+      - name: Check the public download without signing in
+        run: |
+          curl -fsSL --retry 5 --retry-all-errors --retry-delay 3 'https://github.com/Kunalsingh7116-git/nutriscan/releases/download/android-v1.6-debug/NutriScan-1.6-debug.apk' -o download.apk
+          cmp NutriScan-1.6-debug.apk download.apk
+          echo 'Public download matches the verified Android build.'
