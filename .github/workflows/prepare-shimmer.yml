@@ -1,0 +1,19 @@
+name: NutriScan shimmer preview
+on:
+  push:
+    branches: [chore/shimmer-preview-779d0e8]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          ref: 779d0e8e8ef3cdfc1c1241d6fdb1973fa3296bcd
+      - name: Find loading placeholders
+        run: |
+          git grep -nEi 'Loading\.{3}|Loading…|spinner|Loader2|<RouteLoading|useBootWait' -- 'client/src/*.js' 'scripts/*.cjs' | cut -c1-175
+          git grep -nE 'fuel-grid|fuel-metrics|fuel-ring |meal-camera-progress|camera-load' -- 'client/src/*.css' | cut -c1-150
