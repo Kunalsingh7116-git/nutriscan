@@ -113,7 +113,14 @@ export default function Login({ welcome = false }) {
   }, [resetStep, namingGuest]);
 
   useLayoutEffect(() => {
-    if (namingGuest) nameInput.current?.focus({ preventScroll: true });
+    if (!namingGuest) return;
+    const focus = () => nameInput.current?.focus({ preventScroll: true });
+    focus();
+    // A guest lookup may have held the form inert until this commit.
+    if (nameInput.current?.closest('[inert]')) {
+      const frame = requestAnimationFrame(focus);
+      return () => cancelAnimationFrame(frame);
+    }
   }, [namingGuest]);
 
   async function run(action) {

@@ -22,19 +22,20 @@ export default function SessionWelcome({ children }) {
       return;
     }
     if (!visible) return;
+    if (reduced) {
+      setVisible(false);
+      return;
+    }
     // Allow redirects and Suspense handoffs to commit before revealing the page.
     let timer;
     const frame = requestAnimationFrame(() => {
-      if (reduced) setVisible(false);
-      else {
-        setLeaving(true);
-        timer = setTimeout(() => setVisible(false), 220);
-      }
+      setLeaving(true);
+      timer = setTimeout(() => setVisible(false), 220);
     });
     return () => { cancelAnimationFrame(frame); clearTimeout(timer); };
   }, [busy, visible, reduced]);
 
-  const blocking = visible && !leaving;
+  const blocking = busy;
   const action = tickets.find(entry => entry.action)?.action;
   return <SplashContext.Provider value={register}>
     <div className="session-pages" inert={blocking ? '' : undefined} aria-hidden={blocking || undefined}>{children}</div>
