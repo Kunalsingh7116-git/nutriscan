@@ -11,7 +11,7 @@ import Ruler from '../components/MeasurementRuler';
 import AllergyChips from '../components/AllergyChips';
 import Brand from '../components/Brand';
 import { rememberGuestHealth } from '../utils/healthOnboarding';
-import { FoodSticker, PillRow, SkyHeader, spring, Tech, whole } from '../components/TabKit';
+import { leanArrow, useStepSlide, useInstant, FoodSticker, PillRow, SkyHeader, spring, Tech } from '../components/TabKit';
 import api from '../utils/api';
 import { lifestyles, useHealthProfile } from '../utils/healthProfile';
 import { maintenance } from '../utils/energyEstimate';
@@ -110,7 +110,7 @@ function Targets({ form, mode, setMode, custom, setCustom, calories, canEstimate
     <div className="health-summary">
       <span className="setup-bowl"><FoodSticker name="bowl" /></span>
       <h2>{calories ? 'Your daily plan' : 'Daily reference'}</h2>
-      <strong><Tech counter>{whole.format(calories ?? 2000)}</Tech> <small>kcal</small></strong>
+      <strong><Tech counter value={calories ?? 2000} /> <small>kcal</small></strong>
       <div>{Object.entries(macros).map(([key, value]) =>
         <span className={'plan-' + key} key={key}><b>{value} g</b>{key === 'fat' ? 'Fats' : key}</span>)}</div>
     </div>
@@ -137,6 +137,9 @@ function Wizard({ profile }) {
   const navigate = useNavigate();
   const heading = useRef(null);
   const [step, setStep] = useState(0);
+  const panel = useRef(null);
+  const instant = useInstant();
+  useStepSlide(panel, step);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const onboarding = !user.hasCompletedOrSkippedHealthProfile;
@@ -201,6 +204,7 @@ function Wizard({ profile }) {
       if (skipAll) window.dispatchEvent(new CustomEvent('nutriscan:toast', {
         detail: 'You can customize your health goals anytime in Profile!',
       }));
+      if (!skipAll) window.dispatchEvent(new CustomEvent('nutriscan:toast', { detail: 'Saved' }));
       navigate(onboarding || state?.from === 'overview' ? '/dashboard' : '/profile', {
         replace: true, state: skipAll ? null : { profileSaved: true },
       });
@@ -224,23 +228,24 @@ function Wizard({ profile }) {
       <SkyHeader eyebrow="Health profile" title={titles[step]} headingRef={heading} badge={'Step ' + (step + 1) + ' of 4'} />
       <section className="tab-card setup-panel">
         <div className="setup-progress" role="progressbar" aria-label="Health setup" aria-valuenow={step + 1} aria-valuemin={0} aria-valuemax={4}>
-          <motion.div initial={false} animate={{ scaleX: (step + 1) / 4 }} transition={spring} />
+          <motion.div initial={false} animate={{ scaleX: (step + 1) / 4 }} transition={instant ? { duration: 0 } : spring} />
         </div>
         <fieldset disabled={busy}>
-          <motion.div key={step} initial={{ y: 10, opacity: .5 }} animate={{ y: 0, opacity: 1 }} transition={spring}>
+          <div ref={panel} key={step}>
             {step === 0 && <Preferences form={form} patch={patch} />}
             {step === 1 && <Numbers form={form} patch={patch} />}
             {step === 2 && <Routine canEstimate={canEstimate} form={form} patch={patch} mode={targetMode}
               setMode={value => setMode(value === 'Off' ? user.calorieGoal ? 'My own' : 'Reference' : value)} />}
             {step === 3 && <Targets canEstimate={canEstimate} form={form} calories={calories} mode={targetMode} custom={custom}
               setMode={value => { setError(''); setMode(value); }} setCustom={setCustom} />}
-          </motion.div>
+          </div>
         </fieldset>
         {error && <p className="alert-box alert-error" role="alert">{error}</p>}
         <div className="setup-actions">
-          {step > 0 ? <button className="btn btn-outline" disabled={busy} onClick={() => go(step - 1)}><ArrowLeft size={16} />Back</button>
+          {step > 0 ? <button className="btn btn-outline" disabled={busy} onPointerMove={leanArrow} onPointerLeave={leanArrow} onPointerCancel={leanArrow} onClick={() => go(step - 1)}><ArrowLeft size={16} />Back</button>
             : !onboarding && <Link to={back} className="btn btn-outline">Cancel</Link>}
-          <motion.button className="btn btn-primary" disabled={busy} onClick={advance} whileTap={{ scale: .96 }} transition={spring}>
+          <motion.button className="btn btn-primary" disabled={busy} aria-busy={busy} onClick={advance}
+            onPointerMove={leanArrow} onPointerLeave={leanArrow} onPointerCancel={leanArrow}>
             {busy ? 'Saving…' : step === 3 ? 'Save health profile' : 'Continue'}{step !== 3 && <ArrowRight size={17} />}
           </motion.button>
         </div>
