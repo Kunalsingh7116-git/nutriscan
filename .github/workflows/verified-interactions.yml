@@ -1,0 +1,173 @@
+name: NutriScan verified frontend release
+on:
+  push:
+    branches: [deploy/interactions-dec17]
+permissions:
+  actions: read
+  contents: read
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify production tree matches the tested source
+        run: |
+          git diff --exit-code 6df397c27d7d1d78a2fddea5b3306360ff7cc5c4 HEAD -- client scripts
+          git rev-parse HEAD >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/download-artifact@v4
+        with:
+          name: tested-web
+          run-id: 49995267612
+          github-token: ${{ github.token }}
+          path: web
+      - name: Preserve existing NutriScan API and check release
+        env:
+          CF_AUTH: ${{ secrets.NUTRISCAN_UI_DEC17 }}
+        run: |
+          python - <<'PY'
+          import os, json, requests, email, email.policy, pathlib, hashlib, re, time, mimetypes
+          import sys,traceback
+          def report(msg):
+              with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as f: print(msg+'  ',file=f)
+          def failed(kind,value,tb):
+              report(kind.__name__+' at '+str([x.lineno for x in traceback.extract_tb(tb) if x.filename=='<stdin>']))
+          sys.excepthook=failed
+          account,key=os.environ.pop('CF_AUTH').split(':',1)
+          base=f'https://api.cloudflare.com/client/v4/accounts/{account}/workers'
+          script='/scripts/nutriscan'
+          def api(path, method='GET', token=key, raw=False, **options):
+              resp=requests.request(method,base+path,headers={'Authorization':'Bearer '+token},timeout=50,allow_redirects=False,**options)
+              if not resp.ok:
+                  report('API response '+str(resp.status_code))
+                  try: codes=[e.get('code') for e in resp.json()['errors']]
+                  except Exception: codes=[]
+                  print('Failed',method,path,resp.status_code,codes)
+                  if codes: print(re.sub(r'[\w.=-]{22,}', '[id]',resp.json()['errors'][0]['message'][:230].replace(key,'[key]').replace(account,'[account]')))
+                  raise RuntimeError('Cloudflare request failed')
+              if raw: return resp
+              return resp.json()['result']
+          def deployed():
+              deploy=api(script+'/deployments')['deployments'][0]['versions']
+              assert len(deploy)==1 and deploy[0]['percentage']==100
+              return deploy[0]['version_id']
+          old=deployed()
+          assert old.startswith('edb6d35f')
+          v=api(script+'/versions/'+old)
+          r=v['resources']
+          import base64
+          def module(version):
+              info=api('/workers/nutriscan/versions/'+version+'?include=modules')
+              report('Module count '+str(len(info['modules']))+' main api.js '+str(info['main_module']=='api.js')+' sizes '+str([len(base64.b64decode(m['content_base64'])) for m in info['modules']]))
+              assert info['main_module']=='api.js'
+              modules={m['name']:(m['content_type'],base64.b64decode(m['content_base64'])) for m in info['modules']}
+              assert len(modules)==len(info['modules'])
+              if 'metadata' in modules:
+                  assert 'main_module' in json.loads(modules['metadata'][1])
+                  del modules['metadata']
+              assert 'api.js' in modules
+              return modules
+          parts=module(old)
+          report('Active module bytes '+str(len(parts['api.js'][1])))
+          assert len(parts['api.js'][1])==3464936
+          runtime=r['script_runtime']
+          assets=runtime['assets']
+          assert assets['raw_run_worker_first']==['/api','/api/*']
+          assert assets['not_found_handling']=='single-page-application'
+          assert {b['type'] for b in r['bindings']}=={'plain_text','secret_text','durable_object_namespace'}
+          origin='https://nutriscan.dummybunny966.workers.dev'
+          assert next(b['text'] for b in r['bindings'] if b['name']=='APP_ORIGIN')==origin
+          def verify(new):
+              nr=api(script+'/versions/'+new)['resources']
+              for k in ('compatibility_date','compatibility_flags','migration_tag','usage_model'):
+                  assert nr['script_runtime'].get(k)==runtime.get(k),k
+              for k in ('not_found_handling','raw_run_worker_first','raw_headers','serve_directly','static_routing','base_path','html_handling'):
+                  assert nr['script_runtime']['assets'].get(k)==assets.get(k),k
+              assert sorted(nr['bindings'],key=lambda x:x['name'])==sorted(r['bindings'],key=lambda x:x['name']), 'binding change'
+              print('All runtime settings, headers, routes and bindings match')
+          root=pathlib.Path('web')
+          page=root/'index.html'
+          html=page.read_bytes()
+          assert (root/'leaf.svg').is_file()
+          assert b'rel="icon"' in html and b'nutriscan-domain-return.js' in html
+          assert requests.get(origin+'/nutriscan-domain-return.js',timeout=20).content==(root/'nutriscan-domain-return.js').read_bytes()
+          assert re.findall(r'(?:src|href)="(/?static/[^"]+\.(?:js|css))"',html.decode())
+          assert any(b'ns-restored' in f.read_bytes() for f in root.rglob('*.css'))
+          report('Verified release CSS, favicon, sign-in script and entry assets')
+          manifest={}
+          files={}
+          for f in root.rglob('*'):
+              if not f.is_file(): continue
+              data=f.read_bytes()
+              path='/'+f.relative_to(root).as_posix()
+              mime={'.js':'application/javascript','.css':'text/css','.webmanifest':'application/manifest+json','.svg':'image/svg+xml','.html':'text/html'}.get(f.suffix) or mimetypes.guess_type(f.name)[0] or 'application/octet-stream'
+              if mime.startswith('text/') or f.suffix=='.js': mime+='; charset=utf-8'
+              h=hashlib.sha256(mime.encode()+b'\x00'+data).hexdigest()[:32]
+              manifest[path]={'hash':h,'size':len(data)}
+              files[h]=(h,base64.b64encode(data),mime)
+          print('Verified',len(manifest),'assets')
+          assert '/index.html' in manifest and any(b'ns-sweep' in f.read_bytes() for f in root.rglob('*.css'))
+          session=api(script+'/assets-upload-session','POST',json={'manifest':manifest})
+          token=session['jwt']
+          completion=None if session['buckets'] else token
+          for batch in session['buckets']:
+              data=api('/assets/upload?base64=true','POST',token=token,files={h:files[h] for h in batch})
+              if data and data.get('jwt'): completion=data['jwt']
+          assert completion
+          config={'not_found_handling':assets['not_found_handling'],'run_worker_first':assets['raw_run_worker_first'],'_headers':assets['raw_headers']}
+          metadata={'main_module':'api.js','compatibility_date':runtime['compatibility_date'],'compatibility_flags':runtime['compatibility_flags'],
+            'keep_bindings':['plain_text','secret_text','durable_object_namespace'],
+            'assets':{'jwt':completion,'config':config},
+            'annotations':{'workers/message':'NutriScan interactions af6cd8c; retain API and sign-in'}}
+          assert deployed()==old
+          candidate=api(script+'/versions','POST',files={'metadata':(None,json.dumps(metadata),'application/json'),'api.js':('api.js',parts['api.js'][1],parts['api.js'][0])})
+          new=candidate['id']
+          print('Created inactive version',new)
+          verify(new)
+          staged=module(new)
+          report('API unchanged '+str(staged['api.js']==parts['api.js'])+' modules identical '+str(staged==parts))
+          assert staged==parts
+          assert deployed()==old
+          print('API matches active version')
+          api(script+'/deployments','POST',json={'strategy':'percentage','versions':[{'version_id':new,'percentage':100}],'annotations':{'workers/message':'Activate tested NutriScan interactions af6cd8c'}})
+          assert deployed()==new
+          print('Activated',new)
+          def smoke(host):
+              root_url=host+'/'
+              def get(path):
+                  res=requests.get(root_url+path,timeout=15,allow_redirects=False)
+                  res.raise_for_status()
+                  return res
+              assert get('').content==html
+              assert get('dashboard').content==html
+              assert get('auth/google').content==html
+              assert get('nutriscan-domain-return.js').content==(root/'nutriscan-domain-return.js').read_bytes()
+              config=get('api/auth/google/config')
+              assert config.json().get('origin')==host
+              links=re.findall(r'(?:src|href)="(/?static/[^"]+\.(?:js|css))"',html.decode())
+              assert links
+              for link in set(links):
+                  path=link.lstrip('/')
+                  assert get(path).content==(root/path).read_bytes()
+              report(host+' verified index, SPA routes, Google return and '+str(len(set(links)))+' entry assets')
+          try:
+              for host in (origin,'https://nutriscan.runs-on.dev'):
+                  for attempt in range(7):
+                      try:
+                          smoke(host)
+                          break
+                      except Exception:
+                          if attempt==6: raise
+                          time.sleep(6)
+              report('Active version '+new+' previous '+old)
+          except Exception:
+              if deployed()==new:
+                  api(script+'/deployments','POST',json={'strategy':'percentage','versions':[{'version_id':old,'percentage':100}],'annotations':{'workers/message':'Restore prior version after failed frontend checks'}})
+                  assert deployed()==old
+                  report('Restored previous version '+old)
+              raise
+          PY
