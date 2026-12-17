@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import { ArrowLeft, Camera, Check, ChevronDown, CircleHelp, ImagePlus, RotateCcw, ScanLine } from 'lucide-react';
-import { SkyHeader, Tech, FoodSticker, spring } from '../components/TabKit';
+import { useStepSlide, useInstant, SkyHeader, Tech, FoodSticker, spring } from '../components/TabKit';
 import MealTimeline from './MealTimeline';
 import './ScanReview.css';
 import { acceptedPhotos, optimizePhoto, asDataURL } from '../utils/photo';
@@ -19,6 +19,7 @@ const portions = [
   [0.5, 'Half'], [0.75, '¾ portion'], [1, 'Estimated'], [1.25, '1¼ portions'], [1.5, '1½ portions'], [2, 'Double'],
 ];
 const nutrients = ['calories', 'protein', 'carbs', 'fat', 'fiber', 'sugar', 'sodium'];
+const plainNumber = { format: String };
 const summary = [['calories', 'Calories', 'kcal'], ['protein', 'Protein', 'g'], ['carbs', 'Carbs', 'g'], ['fat', 'Fat', 'g']];
 const moreNutrition = [['fiber', 'Fiber', 'g'], ['sugar', 'Sugar', 'g'], ['sodium', 'Sodium', 'mg'],
   ['saturatedFat', 'Saturated fat', 'g']];
@@ -120,6 +121,10 @@ function Scanner() {
   }, [savedId]);
 
   const questionIndex = stage === 'question' ? scan.foods.findIndex((food, index) => food.question && answers[index] === undefined) : -1;
+  const panel = useRef(null);
+  const instant = useInstant();
+  const reviewing = stage === 'review' || stage === 'library-choice';
+  useStepSlide(panel, reviewing ? scan.foods.length + 2 : questionIndex >= 0 ? questionIndex + 2 : stage === 'start' ? 0 : 1);
   const previousFocusScene = useRef({ stage, questionIndex });
   useEffect(() => {
     const previous = previousFocusScene.current;
@@ -142,13 +147,13 @@ function Scanner() {
 
   function startCamera(event) {
     const button = event.currentTarget;
-    const panel = button.closest('.upload-panel');
+    const hostPanel = button.closest('.upload-panel');
     cameraTrigger.current = button;
     setCameraOrigin({
       stage,
-      height: panel.offsetHeight,
-      collapsed: cameraClip(button, panel),
-      expanded: `inset(0px 0px 0px 0px round ${getComputedStyle(panel).borderTopLeftRadius})`,
+      height: hostPanel.offsetHeight,
+      collapsed: cameraClip(button, hostPanel),
+      expanded: `inset(0px 0px 0px 0px round ${getComputedStyle(hostPanel).borderTopLeftRadius})`,
     });
     const next = new URLSearchParams(params);
     next.set('camera', '1');
@@ -249,6 +254,7 @@ function Scanner() {
   }
 
   async function save(items, saveToLibrary = false) {
+    if (saving) return;
     setSaving(true);
     setError('');
     setSaveChoice(saveToLibrary);
@@ -319,7 +325,7 @@ function Scanner() {
       <input ref={uploadInput} type="file" accept={acceptedPhotos} onChange={chooseFile} hidden />
       <div className={displayStage === 'start' ? 'log-scanner pb-28' : 'log-scanner'}>
         <section className="card photo-card" aria-label="Log a meal">
-          {displayStage === 'start' && <div className="upload-panel meal-camera-host" data-camera-open={cameraVisible || undefined} style={cameraHostStyle}>
+          {displayStage === 'start' && <div ref={panel} className="upload-panel meal-camera-host" data-camera-open={cameraVisible || undefined} style={cameraHostStyle}>
             <div {...idleAttributes}>
               <span className="camera-glyph"><ScanLine size={34} aria-hidden="true" /></span>
               <h2 tabIndex={-1} data-focus-target ref={heading}>Snap your meal</h2>
@@ -346,10 +352,10 @@ function Scanner() {
             <p id="library-sheet-description">Keep the photo and these nutrition estimates so you can log it again.</p>
             {error && <p className="alert-box alert-error" role="alert">{error}</p>}
             <div className="scan-actions">
-              {saveChoice !== false && <button type="button" className="btn btn-primary" disabled={saving} onClick={() => save(items, true)}>
+              {saveChoice !== false && <button type="button" className="btn btn-primary" aria-busy={saving} disabled={saving} onClick={() => save(items, true)}>
                 {saving ? 'Saving…' : 'Log & save to library'}
               </button>}
-              {saveChoice !== true && <button type="button" className="btn btn-outline" disabled={saving} onClick={() => save(items)}>
+              {saveChoice !== true && <button type="button" className="btn btn-outline" aria-busy={saving} disabled={saving} onClick={() => save(items)}>
                 {saving ? 'Saving…' : 'Log meal only'}
               </button>}
             </div>
@@ -374,7 +380,7 @@ function Scanner() {
           <LoadSlot kind={savedId ? 'food' : 'scan'}
             pending={stage === 'library-loading' || (!cameraProcessing && (stage === 'preparing' || stage === 'analyzing'))}
             cancelLabel={stage === 'analyzing' ? 'Cancel scan' : undefined} onCancel={reset}>
-          {foodQuestion && <div className="photo-review">
+          {foodQuestion && <div ref={panel} className="photo-review">
             <img className="meal-photo" src={photo} alt={example ? 'Example chicken and quinoa bowl' : 'Your selected meal'} />
             <div className="review-label">{example ? 'Example scan' : 'Quick check'} · {scan.foods.slice(0, questionIndex + 1).filter(food => food.question).length} of {scan.foods.filter(food => food.question).length}</div>
             <h2 tabIndex={-1} data-focus-target ref={heading}>{foodQuestion.question}</h2>
@@ -384,14 +390,14 @@ function Scanner() {
             <button type="button" className="text-button" onClick={() => chooseAnswer(questionIndex, 0)}>Use the estimate</button>
           </div>}
 
-          {hasReview && <div className="photo-review">
+          {hasReview && <div ref={panel} className="photo-review">
             {savedFood ? <StoredMealPhoto id={savedFood.photo_id} className="meal-photo" alt={savedFood.title} />
               : <img className="meal-photo" src={photo} alt={example ? 'Example chicken and quinoa bowl' : 'Your selected meal'} />}
             <div className="review-label">{example ? 'Example scan' : savedFood ? 'From your Food Library' : 'Review your scan'}</div>
             <h2 tabIndex={-1} data-focus-target ref={stage === 'review' ? heading : null}><Tech>{title}</Tech></h2>
             <p>Estimated nutrition. Tap a food to change its portion or remove it.</p>
             <div className="review-totals">
-              {summary.map(([key, label, unit]) => <div key={key}><span>{label}</span><strong><Tech counter>{totals[key]}</Tech><small> {unit}</small></strong></div>)}
+              {summary.map(([key, label, unit]) => <div key={key}><span>{label}</span><strong><Tech counter value={totals[key]} format={plainNumber} /><small> {unit}</small></strong></div>)}
             </div>
             <details className="review-food">
               <summary><span>More nutrition details</span><ChevronDown size={17} /></summary>
@@ -422,9 +428,9 @@ function Scanner() {
             </div>
             {stage === 'review' && error && <p className="alert-box alert-error" role="alert">{error}</p>}
             <motion.div className="scan-actions review-actions"
-              initial={{ y: 10, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={spring}>
+              initial={{ y: 10, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={instant ? { duration: 0 } : spring}>
               {example ? <button type="button" className="btn btn-primary" onClick={reset}><Check size={16} /> Finish example</button> :
-                <button type="button" className="btn btn-primary" disabled={saving || !items.length} onClick={() => {
+                <button type="button" className="btn btn-primary" aria-busy={saving} disabled={saving || !items.length} onClick={() => {
                   if (savedFood) save(items);
                   else setStage('library-choice');
                 }}><Check size={16} /> {saving ? 'Saving…' : 'Save to Food Log'}</button>}
