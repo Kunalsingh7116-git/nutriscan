@@ -26,6 +26,21 @@ jobs:
         run: |
           set -o pipefail
           npm run build 2>&1 | tee /tmp/build.log || { tail -40 /tmp/build.log >> "$GITHUB_STEP_SUMMARY"; exit 1; }
+          python - <<'PY'
+          from pathlib import Path
+          root=Path('client/build')
+          page=root/'index.html'
+          html=page.read_bytes()
+          assert b'rel="icon"' in html and html.count(b'<head>')==1
+          (root/'nutriscan-domain-return.js').write_text("""(() => {
+            if (location.origin !== 'https://nutriscan.dummybunny966.workers.dev' || location.pathname !== '/auth/google' || location.search || location.hash) return;
+            try {
+              if (sessionStorage.getItem('ns_google_claim') || localStorage.getItem('ns_google_return') || /NutriScanAndroid|NutriScanNativeGoogle/.test(navigator.userAgent)) return;
+              location.replace('https://nutriscan.runs-on.dev/auth/google');
+            } catch {}
+          })();""")
+          page.write_bytes(html.replace(b'<head>', b'<head><script src="/nutriscan-domain-return.js"></script>'))
+          PY
       - name: Jest suites
         id: jest
         run: |
