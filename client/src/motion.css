@@ -25,9 +25,7 @@
   .answer-options button:active:not(:disabled), .health-alert-read:active:not(:disabled) { transform: scale(.98); }
   .mobile-nav-item:active svg { transform: scale(.94); }
   .metric-track > div { transition: transform 550ms var(--motion-ease); }
-  .review-food summary svg { transition: transform 220ms var(--motion-ease); }
   .health-alerts-results { animation: panel-arrive 220ms var(--motion-ease); }
-  .photo-card > .photo-review, .photo-card > .upload-panel { animation: panel-arrive 260ms var(--motion-ease); }
   .modal-overlay { animation: overlay-arrive 180ms ease; }
   .modal { animation: panel-arrive 260ms var(--motion-ease); }
   .save-notice, .alert-success { animation: panel-arrive 260ms var(--motion-ease); }
@@ -68,4 +66,62 @@
 @keyframes meal-photo-zoom {
   from { transform: scale(1.04) translateY(-2px); }
   to { transform: scale(1) translateY(3px); }
+}
+
+/* Keep the action's hit box stationary while its face compresses. */
+:is(.manual-page, .sidebar-note, .pantry-page, .photo-card, .setup-actions, .meal-timeline, .sky-overview, .action-dialog) .btn,
+.btn.pantry-add {
+  position: relative;
+  overflow: visible;
+  transition: scale 130ms ease-out, background-color 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
+}
+:is(.manual-page, .sidebar-note, .pantry-page, .photo-card, .setup-actions, .meal-timeline, .sky-overview, .action-dialog) .btn:active:not(:disabled),
+.btn.pantry-add:active:not(:disabled) {
+  scale: .98;
+  transform: none !important;
+  transition-duration: 70ms;
+}
+:is(.manual-page, .sidebar-note, .pantry-page, .photo-card, .setup-actions, .meal-timeline, .sky-overview, .action-dialog) .btn::after,
+.btn.pantry-add::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  scale: 1;
+  transition: scale 130ms ease-out;
+}
+:is(.manual-page, .sidebar-note, .pantry-page, .photo-card, .setup-actions, .meal-timeline, .sky-overview, .action-dialog) .btn:active::after,
+.btn.pantry-add:active::after { scale: 1.02041; transition-duration: 70ms; }
+.app-layout :is(.mobile-nav-item, .sidebar-nav a, .health-alerts-filters button, .tab-pills button, .log-summary, .btn, summary):focus-visible {
+  outline: 2px solid #225e42;
+  outline-offset: 2px;
+}
+.setup-actions .btn svg { transition: translate 140ms ease-out; }
+.photo-card > :is(.photo-review, .upload-panel) { animation: none; }
+.ns-status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.ns-total { font-variant-numeric: tabular-nums; }
+.ns-restored { animation: restore-meal 180ms ease-out, mark-meal 850ms ease-out; }
+@keyframes restore-meal { from { translate: 0 8px; } }
+@keyframes mark-meal { from { background-color: #edf4ed; } }
+.ns-undo { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+@supports selector(details::details-content) {
+  :is(.review-food, .pantry-grid details)::details-content {
+    interpolate-size: allow-keywords;
+    height: 0;
+    overflow: clip;
+    transition: height 200ms ease-out, content-visibility 200ms allow-discrete;
+  }
+  :is(.review-food, .pantry-grid details)[open]::details-content { height: auto; }
+  :is(.review-food, .pantry-grid details):not([open])::details-content { interactivity: inert; }
+}
+.review-food summary svg { transition: transform 200ms ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  .app-layout :is(.btn, .health-alerts-filters button, .health-alerts-results, .route-scene, .mobile-nav-item, .mobile-nav-item svg, .setup-actions svg, .review-food summary svg),
+  .app-layout .btn::after, .action-dialog .btn, .action-dialog .btn::after, html[data-motion] .library-sheet[open], .ns-restored,
+  .review-food::details-content, .pantry-grid details::details-content {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+  .setup-actions .btn svg { translate: none !important; }
 }

@@ -8,7 +8,7 @@ import { useAuth } from '../context/AuthContext';
 import { dateKey, mealTime } from '../utils/mealDate';
 import api from '../utils/api';
 import { getAll } from '../utils/paginatedApi';
-import { FoodArt, FoodSticker, number, whole, SkyHeader, spring, Tech, useToday } from '../components/TabKit';
+import { useInstant, Disclosure, FoodArt, FoodSticker, number, whole, SkyHeader, spring, Tech, useToday } from '../components/TabKit';
 import LiquidWater from '../components/LiquidWater';
 import './Overview.css';
 
@@ -62,7 +62,7 @@ function EnergyRing({ calories, goal, ready, personal, expanded, onToggle }) {
       </>}
     </svg>
     <span className="ring-flame"><FoodSticker name="fire" /></span>
-    <strong>{ready ? <Tech counter>{whole.format(calories)}</Tech> : '—'}</strong>
+    <strong>{ready ? <Tech counter value={calories} /> : '—'}</strong>
     <span>of {whole.format(goal)} kcal</span>
     <small>{ready && over ? whole.format(calories - goal) + ' kcal over' : personal ? 'Daily goal' : 'Daily reference'}</small>
   </motion.button>;
@@ -81,13 +81,18 @@ export default function Dashboard() {
   const [waterError, setWaterError] = useState('');
   const waterRipple = useRef(null);
   const waterControls = useRef(null);
+  const instant = useInstant();
+  const [lastDetail, setLastDetail] = useState(null);
+  useEffect(() => {
+    if (detail) setLastDetail(detail);
+  }, [detail]);
   useEffect(() => {
     if (detail !== 'water') return;
     const frame = requestAnimationFrame(() => {
-      waterControls.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      waterControls.current?.scrollIntoView({ block: 'nearest', behavior: instant ? 'instant' : 'smooth' });
     });
     return () => cancelAnimationFrame(frame);
-  }, [detail]);
+  }, [detail, instant]);
   useEffect(() => {
     const controller = new AbortController();
     api.get('/consumption/profile', { signal: controller.signal, params: { date: today } })
@@ -148,7 +153,8 @@ export default function Dashboard() {
   const water = intake?.water_ml ?? 0;
   const calories = intake?.total_calories ?? 0;
   const incompleteCarbs = meals.some(meal => meal.carbs_unknown);
-  const selectedMetric = detail === 'calories' ? { name: 'Calories', unit: 'kcal' } : metrics.find(metric => metric.key === detail);
+  const displayed = detail || lastDetail;
+  const selectedMetric = displayed === 'calories' ? { name: 'Calories', unit: 'kcal' } : metrics.find(metric => metric.key === displayed);
   const logLink = '/log-food?date=' + date;
   const scanLink = '/log-food?scan=1&date=' + date;
 
@@ -168,7 +174,7 @@ export default function Dashboard() {
     setWaterError('');
     try {
       const { data: result } = await api.put('/daily-intake/water', { date, water_ml: Math.max(0, water + delta) });
-      if (delta > 0) setSplash(previous => previous + 1);
+      if (delta > 0 && !instant) setSplash(previous => previous + 1);
       workspaceCache.current.delete(date);
       setData(previous => previous?.date !== date ? previous : {
         ...previous, intake: [...previous.intake.filter(item => item.date !== date), { ...intake, date, water_ml: result.water_ml }],
@@ -181,6 +187,7 @@ export default function Dashboard() {
   return <div className="page sky-tab sky-overview">
     <SkyHeader title={firstName ? Array.from(firstName).slice(0, 18).join('') : 'Overview'} eyebrow={greeting + (firstName ? ',' : '')}
       badge={<><Flame size={15} fill="#ffac45" color="#d45617" />{streak == null ? 'Daily overview' : streak + ' day streak'}</>} />
+    <span role="status" className="ns-status">{saving && detail !== 'water' ? 'Saving…' : ''}</span>
     {state?.loggedDate === date && <div className="save-notice" role="status"><CircleCheck size={18} />
       {state.savedToLibrary ? 'Meal logged and saved to your Food Library.' : 'Meal added to your food log.'}
     </div>}
@@ -213,7 +220,7 @@ export default function Dashboard() {
               aria-expanded={detail === key} onClick={() => setDetail(detail === key ? null : key)}>
               {key === 'water' && <LiquidWater progress={progress} rippleRef={waterRipple} />}
               <span className="fuel-label"><Icon size={16} />{name}</span>
-              <span className="fuel-total"><strong>{activeData ? <Tech counter key={value}>{key === 'carbs' && incompleteCarbs ? '≥' + number.format(value) : number.format(value)}</Tech> : '—'}</strong> / {whole.format(goal)} {unit}</span>
+              <span className="fuel-total"><strong>{activeData ? <Tech counter value={value} format={number} prefix={key === 'carbs' && incompleteCarbs ? '≥' : ''} /> : '—'}</strong> / {whole.format(goal)} {unit}</span>
               <span className="fuel-rail"><motion.span initial={{ scaleX: 0 }} animate={{ scaleX: progress }}
                 transition={spring} /></span>
             </motion.button>
@@ -230,9 +237,9 @@ export default function Dashboard() {
           })}
         </div>
       </div>
-      {selectedMetric && <motion.div key={detail} className="metric-detail" ref={waterControls}
-        initial={{ y: -4, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={spring}>
-        {detail === 'water' ? <>
+      <Disclosure open={Boolean(detail)}>
+      {selectedMetric && <div className="metric-detail" ref={waterControls}>
+        {displayed === 'water' ? <>
           <div className="water-controls">
             <button aria-label="Remove 250 ml" disabled={saving || !activeData || refreshing || !water} {...waterButton(-250)}><Minus size={18} /></button>
             <span aria-live="polite">{saving ? 'Saving…' : whole.format(water) + ' ml logged'}</span>
@@ -241,16 +248,16 @@ export default function Dashboard() {
           {waterError && <p role="alert">{waterError}</p>}
         </> : <>
           <strong>{selectedMetric.name} by meal</strong>
-          {detail === 'carbs' && incompleteCarbs && <p>Only recorded carbs are included in the total.</p>}
+          {displayed === 'carbs' && incompleteCarbs && <p>Only recorded carbs are included in the total.</p>}
           {meals.length ? meals.map(meal => <div key={meal.record_id}><span>{meal.display_name}</span>
-            <b>{detail === 'carbs' && meal.carbs_unknown ? 'Unknown' : number.format(meal.nutrients[detail]) + ' ' + selectedMetric.unit}</b></div>)
+            <b>{displayed === 'carbs' && meal.carbs_unknown ? 'Unknown' : number.format(meal.nutrients[displayed]) + ' ' + selectedMetric.unit}</b></div>)
             : <p>No meals logged for this day.</p>}
           <Link className="inline-link" to="/profile/health" state={{ from: 'overview' }}>Edit daily targets</Link>
         </>}
-      </motion.div>}
+      </div>}
+      </Disclosure>
       </>}</LoadSlot>
-      <MotionLink className="btn btn-primary fuel-scan" to={scanLink} transition={spring}
-        whileHover={{ y: -2 }} whileTap={{ scale: .97 }}>
+      <MotionLink className="btn btn-primary fuel-scan" to={scanLink}>
         <Camera size={20} /> Scan Meal
       </MotionLink>
     </section>
