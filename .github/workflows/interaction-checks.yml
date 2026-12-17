@@ -1,0 +1,46 @@
+name: NutriScan interaction verification
+on:
+  push:
+    branches: [qa/nutriscan-interactions]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ui/nutriscan-microinteractions
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install locked dependencies
+        run: |
+          git rev-parse HEAD >> "$GITHUB_STEP_SUMMARY"
+          npm ci --no-audit --no-fund
+          npm ci --prefix client --no-audit --no-fund
+          npm install --prefix "$RUNNER_TEMP/browser" --no-save --no-audit --no-fund playwright-core@1.55.0 @sparticuz/chromium@140.0.0
+      - name: Production build
+        run: |
+          set -o pipefail
+          npm run build 2>&1 | tee /tmp/build.log || { tail -40 /tmp/build.log >> "$GITHUB_STEP_SUMMARY"; exit 1; }
+      - name: Jest suites
+        id: jest
+        run: |
+          set -o pipefail
+          npm test --prefix client -- --runInBand 2>&1 | tee /tmp/unit.log || { tail -80 /tmp/unit.log >> "$GITHUB_STEP_SUMMARY"; exit 1; }
+          tail -6 /tmp/unit.log >> "$GITHUB_STEP_SUMMARY"
+      - name: Chromium regression tests
+        if: always() && hashFiles('client/build/index.html') != ''
+        run: |
+          set -o pipefail
+          NODE_PATH="$RUNNER_TEMP/browser/node_modules" node scripts/check-profile.cjs 2>&1 | tee /tmp/browser.log || { tail -50 /tmp/browser.log >> "$GITHUB_STEP_SUMMARY"; exit 1; }
+          tail -40 /tmp/browser.log >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tested-web
+          path: client/build/
+          include-hidden-files: true
+          retention-days: 2
