@@ -18,10 +18,10 @@ jobs:
           node-version: 22
       - name: Install locked dependencies
         run: |
+          exec > >(tee -a "$GITHUB_STEP_SUMMARY") 2>&1
           git rev-parse HEAD >> "$GITHUB_STEP_SUMMARY"
-          npm ci --no-audit --no-fund
-          npm ci --prefix client --no-audit --no-fund
-          npm install --prefix "$RUNNER_TEMP/browser" --no-save --no-audit --no-fund playwright-core@1.55.0 @sparticuz/chromium@140.0.0
+          npm ci --prefix client --legacy-peer-deps --no-audit --no-fund
+          npm install --prefix "$RUNNER_TEMP/browser" --no-save --no-audit --no-fund express@4.22.3 playwright-core@1.55.0 @sparticuz/chromium@140.0.0
       - name: Production build
         run: |
           set -o pipefail
