@@ -99,6 +99,7 @@ function LogCustomFoodModal({ onClose }) {
               </div>
             ))}
           </div>
+          <span role="status" className="ns-status">{loading ? 'Saving…' : ''}</span>
           <SmoothButton type="submit" className="btn btn-primary auth-submit" loading={loading}>Log food</SmoothButton>
         </form>
       </section>
@@ -117,6 +118,7 @@ function AddProductModal({ onClose, onAdded }) {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (loading) return;
     setLoading(true); setError('');
     try {
       const r = await api.post('/food-products', form);
@@ -133,7 +135,7 @@ function AddProductModal({ onClose, onAdded }) {
           <h2 id="product-modal-title" className="modal-title"><span className="sheet-sticker"><FoodSticker name="berry" /></span><Tech>Add a food product</Tech></h2>
           <button className="modal-close" type="button" aria-label="Close add product" onClick={onClose}><X size={18} /></button>
         </div>
-        {error && <div className="alert-box alert-error">{error}</div>}
+        {error && <div className="alert-box alert-error" role="alert">{error}</div>}
         <form onSubmit={handleSubmit}>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
             {[['product_name', 'Product Name', 'Maggi Noodles'], ['brand', 'Brand', 'Nestle'], ['category', 'Category', 'Snacks'], ['barcode', 'Barcode', '12345'], ['serving_size', 'Serving Size', '70g']].map(([k, l, ph]) => (
@@ -154,6 +156,7 @@ function AddProductModal({ onClose, onAdded }) {
               ))}
             </div>
           </div>
+          <span role="status" className="ns-status">{loading ? 'Saving…' : ''}</span>
           <SmoothButton type="submit" className="btn btn-primary auth-submit" loading={loading}>Add product</SmoothButton>
         </form>
       </section>
@@ -242,7 +245,7 @@ export default function FoodProducts() {
           <p>{filter === 'Saved' ? 'Save a meal after scanning it to find it here.' : filter === 'Trending' ? 'Log a catalog item or saved meal to see it here.' : 'Try another filter, log a custom food, or scan your meal.'}</p>
           <Link className="btn btn-outline" to="/log-food?scan=1">Scan a meal</Link>
         </section>)}</LoadSlot>
-    {showModal && <AddProductModal onClose={() => setShowModal(false)} onAdded={p => { clear(); setProducts(prev => [p, ...prev]); }} />}
+    {showModal && <AddProductModal onClose={() => setShowModal(false)} onAdded={p => { window.dispatchEvent(new CustomEvent('nutriscan:toast', { detail: 'Saved' })); clear(); setProducts(prev => [p, ...prev]); }} />}
     {showCustomFood && <LogCustomFoodModal onClose={() => setShowCustomFood(false)} />}
   </div>;
 }
