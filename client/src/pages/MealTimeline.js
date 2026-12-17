@@ -2,13 +2,12 @@ import { LoadSlot } from '../components/RouteLoading';
 import Calendar, { DateSlide, useMealDays } from '../components/Calendar';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { AnimatePresence, LayoutGroup, motion } from 'motion/react';
+import { LayoutGroup, motion } from 'motion/react';
 import { ChevronDown, ChevronLeft, ChevronRight, Plus, Utensils } from 'lucide-react';
-import api from '../utils/api';
 import { dateKey, logDate, mealTime } from '../utils/mealDate';
 import { getAll } from '../utils/paginatedApi';
-import MealActions, { types } from '../components/MealActions';
-import { FoodArt, NutrientPills, PillRow, SkyHeader, spring, Tech, useToday, whole } from '../components/TabKit';
+import MealActions, { types, useMealTrash } from '../components/MealActions';
+import { Disclosure, useInstant, FoodArt, NutrientPills, PillRow, SkyHeader, spring, Tech, useToday, whole } from '../components/TabKit';
 import './MealTimeline.css';
 
 function mealType(item) {
@@ -76,16 +75,18 @@ function DayStrip({ date, today, select, logged }) {
   </section>;
 }
 
-function MealCard({ item, active, onChange, onRemove }) {
+function MealCard({ item, active, onChange, onRemove, restored }) {
+  const instant = useInstant();
   const [open, setOpen] = useState(active);
   const card = useRef(null);
   const n = item.nutrients;
   useEffect(() => {
     if (active) card.current?.scrollIntoView({ block: 'center' });
   }, [active]);
-  return <motion.li className="tab-card tap-card log-entry" ref={card}
-    layout="position" transition={spring}>
-    <button type="button" className="log-summary" aria-expanded={open} onClick={() => setOpen(!open)}>
+  return <motion.li data-meal-row={item.record_id}
+    className={'tab-card tap-card log-entry' + (restored ? ' ns-restored' : '')} ref={card}
+    layout={instant ? false : "position"} transition={spring}>
+    <button type="button" className="log-summary" aria-expanded={open} onClick={() => setOpen(value => !value)}>
       <span className="log-thumb"><FoodArt id={item.photo_id} name={item.display_name} /></span>
       <span className="log-copy">
         <span className="log-stamp">{mealType(item)} · <time dateTime={item.date + 'T' + item.time}>{mealTime(item.date, item.time)}</time></span>
@@ -93,13 +94,10 @@ function MealCard({ item, active, onChange, onRemove }) {
         <span className="log-energy">{whole.format(n.calories)} kcal {n.protein >= 15 && <span className="tab-chip chip-green">High Protein</span>}</span>
         <NutrientPills values={n} unknownCarbs={item.carbs_unknown} />
       </span>
-      <motion.span animate={{ rotate: open ? 180 : 0 }} transition={spring}><ChevronDown size={18} /></motion.span>
+      <motion.span animate={{ rotate: open ? 180 : 0 }} transition={{ duration: instant ? 0 : .2, ease: 'easeOut' }}><ChevronDown size={18} /></motion.span>
     </button>
-    <AnimatePresence initial={false} mode="popLayout">
-      {open && <motion.div className="log-disclosure" key="details"
-        initial={{ y: -8, scaleY: .92, opacity: 0 }}
-        animate={{ y: 0, scaleY: 1, opacity: 1 }} exit={{ y: -6, scaleY: .93, opacity: 0 }}
-        transition={{ ...spring, opacity: { duration: .12 } }}>
+    <Disclosure open={open}>
+      <div className="log-disclosure">
         <div>
           <NutrientPills extrasOnly values={n} />
           {item.carbs_unknown && <p className="tab-note">Carbs weren’t recorded for this product.</p>}
@@ -109,8 +107,8 @@ function MealCard({ item, active, onChange, onRemove }) {
             <MealActions item={item} category={mealType(item)} onChanged={onChange} onRemoved={onRemove} />
           </div>
         </div>
-      </motion.div>}
-    </AnimatePresence>
+      </div>
+    </Disclosure>
   </motion.li>;
 }
 
@@ -130,34 +128,35 @@ export default function MealTimeline() {
   }, [date, attempt]);
 
   const day = data?.date === date ? data : null;
-  const meals = day?.meals || [];
+  const { visible: meals, remove, feedback, restored } = useMealTrash(day?.meals || [], change);
   const shown = meals.filter(item => filter === 'All' || mealType(item) === filter);
   const total = meals.reduce((sum, item) => sum + item.nutrients.calories, 0);
   const scan = '/log-food?scan=1&date=' + date;
   function change(id, type) {
-    setData(prev => prev?.date !== date ? prev : { date, meals: type
+    setData(prev => prev?.date !== date || !prev.meals ? prev : { date, meals: type
       ? prev.meals.map(meal => meal.record_id === id ? { ...meal, meal_type: type } : meal)
       : prev.meals.filter(meal => meal.record_id !== id) });
   }
 
   return <div className="page sky-tab meal-timeline">
-    <SkyHeader title="Food Log" badge={<><Utensils size={14} />{day?.meals ? <><Tech counter>{whole.format(total)}</Tech> kcal logged</> : 'Meal history'}</>} />
-    <DayStrip logged={day?.meals?.length} date={date} today={today} select={day => setParams(day === today ? {} : { date: day }, { replace: true })} />
+    <SkyHeader title="Food Log" badge={<><Utensils size={14} />{day?.meals ? <><Tech counter value={total} /> kcal logged</> : 'Meal history'}</>} />
+    <DayStrip logged={day?.meals && meals.length} date={date} today={today} select={day => setParams(day === today ? {} : { date: day }, { replace: true })} />
     <PillRow label="Meal filters" options={['All', ...types]} value={filter} onChange={setFilter} />
     <div className="tab-head">
       <h2>{date === today ? 'Today’s meals' : new Date(date + 'T12:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</h2>
       <Link className="inline-link" to={'/log-food/manual?date=' + date}>Log manually</Link>
     </div>
+    {feedback}
     <LoadSlot pending={!day} kind="log">{day && (day.error ? <div className="tab-card tab-empty" role="alert">Couldn’t load meals.
         <button className="btn btn-outline" onClick={() => { setData(null); setAttempt(attempt + 1); }}>Try again</button>
       </div> : !shown.length ? <div className="tab-card tab-empty">
         <Utensils size={26} /><strong>{filter === 'All' ? 'No meals logged yet' : 'No entries for ' + filter.toLowerCase()}</strong>
         <Link to={scan} className="inline-link">Take or upload a photo</Link>
       </div> : <LayoutGroup><ul className="log-list">
-        {shown.map(item => <MealCard key={item.record_id} item={item} active={item.record_id === params.get('entry')} onChange={change} onRemove={change} />)}
+        {shown.map(item => <MealCard key={item.record_id} item={item} active={item.record_id === params.get('entry')} onChange={change} restored={restored === item.record_id} onRemove={remove} />)}
       </ul></LayoutGroup>)}</LoadSlot>
     <motion.div className="log-floating" initial={{ scale: .85, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}
-      transition={spring} whileTap={{ scale: .93 }}>
+      transition={spring}>
       <Link className="btn btn-primary" to={scan}><Plus size={21} />Log Food</Link>
     </motion.div>
   </div>;
