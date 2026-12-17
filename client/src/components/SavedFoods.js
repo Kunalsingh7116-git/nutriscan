@@ -1,12 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { motion } from 'motion/react';
 import { Bookmark, Check, Plus } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { dateKey, timeKey } from '../utils/mealDate';
 import api from '../utils/api';
-import { FoodArt, NutrientPills, whole, spring } from './TabKit';
-import './SavedFoods.css';
+import { FoodArt, NutrientPills, whole } from './TabKit';
 import './SavedFoods.css';
 
 function QuickAdd({ food, onAdded }) {
@@ -42,11 +40,11 @@ function QuickAdd({ food, onAdded }) {
   }
 
   return <>
-    <motion.button type="button" className="btn pantry-add" disabled={busy || added} aria-busy={busy}
-      aria-label={(added ? 'Added ' : 'Quick Add ') + food.name} onClick={add} data-added={added}
-      whileTap={{ scale: .9 }} transition={spring}>
-      {busy ? 'Adding…' : added ? <>Added <Check size={16} /></> : <>Quick Add <Plus size={16} /></>}
-    </motion.button>
+    <button type="button" className="btn pantry-add" disabled={busy || added} aria-busy={busy}
+      aria-label={(added ? 'Added ' : 'Quick Add ') + food.name} onClick={add} data-added={added}>
+      {busy ? 'Saving…' : added ? <>Added <Check size={16} /></> : <>Quick Add <Plus size={16} /></>}
+    </button>
+    <span className="ns-status" role="status">{busy ? 'Saving…' : added ? 'Saved' : ''}</span>
     {state === 'failed' && <p role="alert">Couldn’t log this serving. Try again.</p>}
   </>;
 }
