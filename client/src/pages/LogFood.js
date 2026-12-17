@@ -2,7 +2,7 @@ import RouteLoading, { LoadSlot } from '../components/RouteLoading';
 import Calendar from '../components/Calendar';
 import React, { useState, useEffect, useRef } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import MealActions from '../components/MealActions';
+import MealActions, { useMealTrash } from '../components/MealActions';
 import { BackHeader } from '../components/TabKit';
 import api from '../utils/api';
 import { useAuth } from '../context/AuthContext';
@@ -18,7 +18,9 @@ export default function LogFood() {
   const [products, setProducts] = useState([]);
   const [catalogStatus, setCatalogStatus] = useState('loading');
   const [form, setForm] = useState({ product_id: '', quantity: 1, date: today, time: now });
-  const [logs, setLogs] = useState([]);
+  const [records, setLogs] = useState([]);
+  const { visible: logs, feedback, remove, restored } = useMealTrash(records,
+    id => setLogs(rows => rows.filter(row => row.record_id !== id)));
   const [pendingLogs, setPendingLogs] = useState(true);
   const lastRequest = useRef(0);
   const [success, setSuccess] = useState('');
@@ -57,6 +59,7 @@ export default function LogFood() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (loading) return;
     setError(''); setSuccess(''); setLoading(true);
     try {
       await api.post('/consumption', form);
@@ -81,8 +84,8 @@ export default function LogFood() {
         <div>
           <div className="card" style={{ marginBottom: 16 }}>
             <h3 style={{ fontSize: '0.9rem', fontWeight: 800, marginBottom: 16, color: 'var(--text-dim)' }}>Choose a product</h3>
-            {success && <div className="alert-box alert-success">{success}</div>}
-            {error && <div className="alert-box alert-error">{error}</div>}
+            {success && <div role="status" className="alert-box alert-success">{success}</div>}
+            {error && <div role="alert" className="alert-box alert-error">{error}</div>}
             {catalogStatus === 'loading' && <RouteLoading kind="compact" />}
             {(catalogStatus === 'empty' || catalogStatus === 'error') && (
               <div className="empty-state">
@@ -117,8 +120,8 @@ export default function LogFood() {
                   <input id="manual-time" className="form-input" type="time" value={form.time} onChange={e => f('time', e.target.value)} required />
                 </div>
               </div>
-              <button className="btn btn-primary" style={{ width: '100%', justifyContent: 'center' }} disabled={loading}>
-                {loading ? 'Logging...' : 'Log food'}
+              <button className="btn btn-primary" style={{ width: '100%', justifyContent: 'center' }} aria-busy={loading} disabled={loading}>
+                {loading ? 'Saving…' : 'Log food'}
               </button>
             </form>}
           </div>
@@ -149,6 +152,7 @@ export default function LogFood() {
           <h3 style={{ fontSize: '0.9rem', fontWeight: 800, marginBottom: 16, color: 'var(--text-dim)' }}>
             CONSUMPTION RECORDS · {form.date}
           </h3>
+          {feedback}
           <LoadSlot pending={pendingLogs} kind="log">{logs.length === 0 ? (
             <div className="empty-state"><p>No food logged for this date</p></div>
           ) : (
@@ -165,7 +169,7 @@ export default function LogFood() {
               </thead>
               <tbody>
                 {logs.map(log => (
-                  <tr key={log.record_id}>
+                  <tr key={log.record_id} data-meal-row={log.record_id} className={restored === log.record_id ? 'ns-restored' : undefined}>
                     <td style={{ color: 'var(--text)', fontWeight: 600 }}>{log.display_name || log.product_id}</td>
                     <td>{log.product_brand || '—'}</td>
                     <td><span className="tag tag-blue">×{log.quantity}</span></td>
@@ -174,7 +178,7 @@ export default function LogFood() {
                       {log.nutrients ? Math.round(log.nutrients.calories) : '—'}
                     </td>
                     <td>
-                      <MealActions item={log} onRemoved={id => setLogs(rows => rows.filter(row => row.record_id !== id))} />
+                      <MealActions item={log} onRemoved={remove} />
                     </td>
                   </tr>
                 ))}
