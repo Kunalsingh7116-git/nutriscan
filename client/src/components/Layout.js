@@ -9,6 +9,7 @@ import { FoodSticker } from './ProfileSky';
 import Brand from './Brand';
 import { ProfileAvatar } from './ProfileIdentity';
 import RouteLoading from './RouteLoading';
+import { useInstant } from './TabKit';
 import MobileNavigation from './MobileNavigation';
 import { preloadRoute } from '../utils/routeLoaders';
 
@@ -26,6 +27,7 @@ const navItems = [
 ];
 
 export default function Layout() {
+  const instant = useInstant();
   const { user } = useAuth();
   const onboarding = !user.hasCompletedOrSkippedHealthProfile;
   const { pathname } = useLocation();
@@ -98,7 +100,7 @@ export default function Layout() {
   return (
     <div className={onboarding ? 'app-layout health-onboarding' : 'app-layout'}>
       {toast && <motion.div className="meal-toast" role="status" initial={{ opacity: 0, y: -32 }}
-        animate={{ opacity: 1, y: 0 }} transition={{ type: 'spring', stiffness: 300, damping: 23 }}>
+        animate={{ opacity: 1, y: 0 }} transition={instant ? { duration: 0 } : { type: 'spring', stiffness: 300, damping: 23 }}>
         <FoodSticker name="bowl" />{toast}
       </motion.div>}
       <a className="skip-content" href="#page-content">Skip to content</a>
@@ -110,7 +112,7 @@ export default function Layout() {
             onPointerEnter={() => preloadRoute(to)} onFocus={() => preloadRoute(to)} onPointerDown={() => preloadRoute(to)}>
             {({ isActive }) => <>
             {isActive && <motion.span className="sidebar-active-indicator" layoutId="sidebar-selection" aria-hidden="true"
-              transition={{ type: 'spring', stiffness: 440, damping: 38 }} />}
+              transition={{ duration: instant ? 0 : .18, ease: 'easeOut' }} />}
             <Icon size={19} aria-hidden="true" /><span>{label}</span>
             {to === '/alerts' && unreadCount > 0 && <span className="nav-count" aria-label={`${unreadCount} unread`}>{unreadCount}</span>}
             </>}
