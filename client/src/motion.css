@@ -69,19 +69,19 @@
 }
 
 /* Keep the action's hit box stationary while its face compresses. */
-:is(.manual-page, .photo-card, .setup-actions, .meal-timeline, .sky-overview, .action-dialog) .btn,
+:is(.manual-page, .sidebar-note, .pantry-page, .photo-card, .setup-actions, .meal-timeline, .sky-overview, .action-dialog) .btn,
 .btn.pantry-add {
   position: relative;
   overflow: visible;
   transition: scale 130ms ease-out, background-color 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
 }
-:is(.manual-page, .photo-card, .setup-actions, .meal-timeline, .sky-overview, .action-dialog) .btn:active:not(:disabled),
+:is(.manual-page, .sidebar-note, .pantry-page, .photo-card, .setup-actions, .meal-timeline, .sky-overview, .action-dialog) .btn:active:not(:disabled),
 .btn.pantry-add:active:not(:disabled) {
   scale: .98;
   transform: none !important;
   transition-duration: 70ms;
 }
-:is(.manual-page, .photo-card, .setup-actions, .meal-timeline, .sky-overview, .action-dialog) .btn::after,
+:is(.manual-page, .sidebar-note, .pantry-page, .photo-card, .setup-actions, .meal-timeline, .sky-overview, .action-dialog) .btn::after,
 .btn.pantry-add::after {
   content: "";
   position: absolute;
@@ -90,9 +90,9 @@
   scale: 1;
   transition: scale 130ms ease-out;
 }
-:is(.manual-page, .photo-card, .setup-actions, .meal-timeline, .sky-overview, .action-dialog) .btn:active::after,
+:is(.manual-page, .sidebar-note, .pantry-page, .photo-card, .setup-actions, .meal-timeline, .sky-overview, .action-dialog) .btn:active::after,
 .btn.pantry-add:active::after { scale: 1.02041; transition-duration: 70ms; }
-.app-layout :is(.mobile-nav-item, .tab-pills button, .log-summary, .btn, summary):focus-visible {
+.app-layout :is(.mobile-nav-item, .sidebar-nav a, .health-alerts-filters button, .tab-pills button, .log-summary, .btn, summary):focus-visible {
   outline: 2px solid #225e42;
   outline-offset: 2px;
 }
@@ -116,7 +116,7 @@
 }
 .review-food summary svg { transition: transform 200ms ease-out; }
 @media (prefers-reduced-motion: reduce) {
-  .app-layout :is(.btn, .route-scene, .mobile-nav-item, .mobile-nav-item svg, .setup-actions svg, .review-food summary svg),
+  .app-layout :is(.btn, .health-alerts-filters button, .health-alerts-results, .route-scene, .mobile-nav-item, .mobile-nav-item svg, .setup-actions svg, .review-food summary svg),
   .app-layout .btn::after, .action-dialog .btn, .action-dialog .btn::after, html[data-motion] .library-sheet[open], .ns-restored,
   .review-food::details-content, .pantry-grid details::details-content {
     animation: none !important;
