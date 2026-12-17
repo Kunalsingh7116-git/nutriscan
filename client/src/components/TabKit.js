@@ -85,7 +85,7 @@ export function useToday() {
   return today;
 }
 
-function Total({ value, format, prefix }) {
+export function Total({ value, format = whole, prefix = '', plain = false }) {
   const instant = useInstant();
   const face = useRef(null);
   const previous = useRef(value);
@@ -115,14 +115,15 @@ function Total({ value, format, prefix }) {
   }, [final, format, instant, prefix, value]);
   return <span className="ns-total">
     <span ref={face} aria-hidden="true" hidden={!moving} />
-    {!moving && <span aria-hidden="true"><Tech counter settled>{final}</Tech></span>}
+    {!moving && <span aria-hidden="true">{plain ? final : <Tech counter settled>{final}</Tech>}</span>}
     <span className="ns-status" aria-live="polite" aria-atomic="true">{final}</span>
   </span>;
 }
 
 export const Tech = memo(function Tech({ children, counter = false, value, format = whole, prefix = '', settled = false }) {
   const instant = useInstant();
-  if (counter && Number.isFinite(value)) return <Total value={value} format={format} prefix={prefix} />;
+  const amount = value ?? children;
+  if (counter && Number.isFinite(amount)) return <Total value={amount} format={format} prefix={prefix} />;
   const text = String(children);
   const canDraw = typeof ResizeObserver === 'function' && typeof IntersectionObserver === 'function'
     && typeof window.CanvasRenderingContext2D === 'function' && text.length < 32;
