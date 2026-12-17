@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { animate, motion, useMotionValue } from 'motion/react';
 import { Bell, BellRing, CheckCheck } from 'lucide-react';
 import useHorizontalScrub from '../hooks/useHorizontalScrub';
+import { useInstant } from './TabKit';
 import NumberTicker from './ui/NumberTicker';
 
 const options = [
@@ -9,9 +10,10 @@ const options = [
   { value: 'Unread', label: 'Unread', Icon: BellRing },
   { value: 'Read', label: 'Read', Icon: CheckCheck },
 ];
-const spring = { type: 'spring', stiffness: 430, damping: 42 };
+const slide = { duration: .18, ease: 'easeOut' };
 
 export default function AlertFilters({ filter, counts, onChange }) {
+  const instant = useInstant();
   const group = useRef(null);
   const bounds = useRef([]);
   const first = useRef(true);
@@ -21,7 +23,7 @@ export default function AlertFilters({ filter, counts, onChange }) {
   const width = useMotionValue(0);
   const active = options.findIndex(option => option.value === filter);
 
-  function place(index, instant) {
+  function place(index) {
     const box = bounds.current[index];
     if (!box) return;
     animation.current.forEach(control => control.stop());
@@ -29,7 +31,7 @@ export default function AlertFilters({ filter, counts, onChange }) {
       left.set(box.left);
       width.set(box.width);
     } else {
-      animation.current = [animate(left, box.left, spring), animate(width, box.width, spring)];
+      animation.current = [animate(left, box.left, slide), animate(width, box.width, slide)];
     }
   }
 
@@ -41,13 +43,13 @@ export default function AlertFilters({ filter, counts, onChange }) {
       }));
     }
     measure();
-    if (first.current) {
+    if (first.current || instant) {
       first.current = false;
       left.set(bounds.current[active].left);
       width.set(bounds.current[active].width);
     } else {
       const box = bounds.current[active];
-      animation.current = [animate(left, box.left, spring), animate(width, box.width, spring)];
+      animation.current = [animate(left, box.left, slide), animate(width, box.width, slide)];
     }
     const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(() => {
       const previous = bounds.current[active];
@@ -63,7 +65,7 @@ export default function AlertFilters({ filter, counts, onChange }) {
       observer?.disconnect();
       animation.current.forEach(control => control.stop());
     };
-  }, [active, left, width]);
+  }, [active, instant, left, width]);
 
   const scrub = useHorizontalScrub({
     active,
@@ -82,7 +84,7 @@ export default function AlertFilters({ filter, counts, onChange }) {
     },
     onDragEnd(target) {
       setPreview(null);
-      if (target === active) place(active, false);
+      if (target === active) place(active);
     },
     onCommit: index => onChange(options[index].value),
     onTouchTap(index) {
