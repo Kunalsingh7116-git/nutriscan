@@ -96,7 +96,7 @@ export function Total({ value, format = whole, prefix = '', plain = false }) {
     const start = previous.current;
     if (instant || start === value || !Number.isFinite(start) || !Number.isFinite(value)) {
       previous.current = value;
-      node.textContent = final;
+      node.textContent = '';
       setMoving(false);
       return;
     }
@@ -108,15 +108,19 @@ export function Total({ value, format = whole, prefix = '', plain = false }) {
       previous.current = fraction === 1 ? value : start + (value - start) * fraction;
       node.textContent = prefix + format.format(previous.current);
       if (fraction < 1) frame = requestAnimationFrame(draw);
-      else setMoving(false);
+      else {
+        node.textContent = '';
+        setMoving(false);
+      }
     }
     draw(began);
     return () => cancelAnimationFrame(frame);
   }, [final, format, instant, prefix, value]);
   return <span className="ns-total">
     <span ref={face} aria-hidden="true" hidden={!moving} />
-    {!moving && <span aria-hidden="true">{plain ? final : <Tech counter settled>{final}</Tech>}</span>}
-    <span className="ns-status" aria-live="polite" aria-atomic="true">{final}</span>
+    <span className={moving ? 'ns-status' : undefined} aria-live="polite" aria-atomic="true">
+      {plain ? final : <Tech counter settled>{final}</Tech>}
+    </span>
   </span>;
 }
 
