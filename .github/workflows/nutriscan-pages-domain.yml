@@ -1,7 +1,7 @@
 name: NutriScan Pages domain
 on:
   push:
-    branches: [deploy/nutriscan-pages-domain]
+    branches: [deploy/nutriscan-pages-domain, deploy/nutriscan-pages-analytics]
 permissions: {}
 jobs:
   pages:
@@ -46,6 +46,20 @@ jobs:
                 const loc = new URL(res.headers.get('location'),dest);
                 if (loc.origin===upstream) res.headers.set('location',u.origin+loc.pathname+loc.search+loc.hash);
               }
+              if (!api && req.method === 'GET' && res.status === 200 &&
+                  /^text\/html(?:;|$)/i.test(res.headers.get('content-type') || '')) {
+                const beacon = `<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token":"__NUTRISCAN_BEACON__"}'></script>`;
+                let installed = false;
+                res.headers.delete('content-length');
+                res.headers.delete('etag');
+                return new HTMLRewriter()
+                  .on('script[data-cf-beacon]', { element() { installed = true; } })
+                  .on('body', { element(body) {
+                    body.onEndTag(end => {
+                      if (!installed) end.before(beacon, { html: true });
+                    });
+                  }}).transform(res);
+              }
               return res;
             }
           };
@@ -79,7 +93,15 @@ jobs:
               p=requests.post(base,headers=h,json={'name':name,'production_branch':'main'})
           report('Project status '+str(p.status_code))
           assert p.ok and p.json()['result']['subdomain']==name+'.pages.dev'
+          # Only the public Web Analytics site token belongs in the HTML.
+          import re, pathlib
+          token=p.json()['result']['build_config']['web_analytics_token']
+          assert re.fullmatch('[0-9a-f]{32}',token), 'Missing Web Analytics site token'
+          worker=pathlib.Path('site/_worker.js')
+          assert worker.read_text().count('__NUTRISCAN_BEACON__')==1
+          worker.write_text(worker.read_text().replace('__NUTRISCAN_BEACON__',token))
           PY
+          node --check --input-type=module < site/_worker.js
           ./node_modules/.bin/wrangler pages deploy site --project-name "$PROJECT" --branch main --commit-dirty=true
       - name: Check public routes before DNS changes
         run: |
@@ -91,7 +113,7 @@ jobs:
           for i in range(15):
               try:
                   r=requests.get(site+'/',allow_redirects=False,timeout=10)
-                  if r.status_code==200 and '/leaf.svg' in r.text: break
+                  if r.status_code==200 and 'data-cf-beacon' in r.text: break
               except requests.RequestException: pass
               time.sleep(3)
           for path in ['/','/dashboard','/leaf.svg','/manifest.webmanifest','/api/auth/google/config']:
@@ -102,9 +124,11 @@ jobs:
               report(path+' '+str(r.status_code)+' '+r.headers.get('content-type','unknown'))
               assert r.status_code==200
               if path in ['/','/dashboard']: assert '/leaf.svg' in r.text and 'NutriScan' in r.text
+              assert r.content.count(b'data-cf-beacon') == (1 if path in ['/','/dashboard'] else 0)
               if path.startswith('/api'): assert 'origin' in r.json()
           PY
   return-page:
+    if: github.ref == 'refs/heads/deploy/nutriscan-pages-domain'
     needs: pages
     runs-on: ubuntu-latest
     timeout-minutes: 6
