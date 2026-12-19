@@ -111,7 +111,7 @@ export default function Welcome({ onGuest, busy, ready, error }) {
         </motion.div>
       </div>
       <motion.button className="tour-next" type="button" disabled={busy} whileTap={{ scale: .95 }}
-        transition={bounce} onClick={() => last ? navigate('/register') : move(1)}>
+        transition={bounce} onClick={() => last ? navigate('/login') : move(1)}>
         {last ? 'Get Started' : 'Continue'} <ArrowRight size={19} aria-hidden="true" />
       </motion.button>
       <motion.button type="button" className="tour-guest" disabled={busy} aria-busy={busy}
