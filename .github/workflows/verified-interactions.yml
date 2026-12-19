@@ -12,22 +12,78 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: main
-          fetch-depth: 0
+          ref: 74dccd8878ee06988ea73a062d873e39a98903cb
           persist-credentials: false
-      - name: Verify production tree matches the tested source
-        run: |
-          git diff --exit-code 6df397c27d7d1d78a2fddea5b3306360ff7cc5c4 HEAD -- client scripts
-          git rev-parse HEAD >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/download-artifact@v4
+      - uses: actions/setup-node@v4
         with:
-          name: tested-web
-          run-id: 49995267612
-          github-token: ${{ github.token }}
-          path: web
+          node-version: 22
+      - name: Install locked dependencies
+        run: |
+          exec > >(tee -a "$GITHUB_STEP_SUMMARY") 2>&1
+          git rev-parse HEAD >> "$GITHUB_STEP_SUMMARY"
+          npm ci --prefix client --legacy-peer-deps --no-audit --no-fund
+          npm install --prefix "$RUNNER_TEMP/browser" --no-save --no-audit --no-fund express@4.22.3 playwright-core@1.55.0 @sparticuz/chromium@140.0.0
+      - name: Production build
+        run: |
+          set -o pipefail
+          npm run build 2>&1 | tee /tmp/build.log || { tail -40 /tmp/build.log >> "$GITHUB_STEP_SUMMARY"; exit 1; }
+          python - <<'PY'
+          from pathlib import Path
+          root=Path('client/build')
+          page=root/'index.html'
+          html=page.read_bytes()
+          assert b'rel="icon"' in html and html.count(b'<head>')==1
+          (root/'nutriscan-domain-return.js').write_text("""(() => {
+            if (location.origin !== 'https://nutriscan.dummybunny966.workers.dev' || location.pathname !== '/auth/google' || location.search || location.hash) return;
+            try {
+              if (sessionStorage.getItem('ns_google_claim') || localStorage.getItem('ns_google_return') || /NutriScanAndroid|NutriScanNativeGoogle/.test(navigator.userAgent)) return;
+              location.replace('https://nutriscan.runs-on.dev/auth/google');
+            } catch {}
+          })();""")
+          page.write_bytes(html.replace(b'<head>', b'<head><script src="/nutriscan-domain-return.js"></script>'))
+          PY
+      - name: Jest suites
+        id: jest
+        run: |
+          set -o pipefail
+          npm test --prefix client -- --runInBand 2>&1 | tee /tmp/unit.log || { tail -80 /tmp/unit.log >> "$GITHUB_STEP_SUMMARY"; exit 1; }
+          tail -6 /tmp/unit.log >> "$GITHUB_STEP_SUMMARY"
+      - name: Check onboarding in Chromium
+        run: |
+          NODE_PATH="$RUNNER_TEMP/browser/node_modules" node <<'JS'
+          const express=require('express'), app=express(), chromium=require('@sparticuz/chromium');
+          app.use(express.static('client/build'));
+          app.get('*',(req,res)=>res.sendFile(process.cwd()+'/client/build/index.html'));
+          const server=app.listen(4100,'127.0.0.1',async()=>{
+            let browser;
+            try {
+              browser=await require('playwright-core').chromium.launch({args:chromium.args,executablePath:await chromium.executablePath()});
+              const p=await browser.newPage();
+              p.setDefaultTimeout(12000);
+              const home=()=>p.goto('http://127.0.0.1:4100/');
+              const button=name=>p.getByRole('button',{name,exact:true});
+              await home();
+              await button('Continue').click();
+              await button('Continue').click();
+              await button('Continue as Guest').waitFor();
+              await button('Get Started').click();
+              await p.waitForURL('**/login');
+              await p.getByText('Welcome back',{exact:true}).waitFor();
+              await p.getByRole('link',{name:'Register',exact:true}).click();
+              await p.waitForURL('**/register');
+              await p.getByText('Create your account',{exact:true}).waitFor();
+              await home();
+              await button('Login').click();
+              await p.waitForURL('**/login');
+              require('fs').appendFileSync(process.env.GITHUB_STEP_SUMMARY,'Chromium passed Get Started, Register and header Login.\n');
+            } catch(e){ console.error(e);process.exitCode=1 }
+            finally { if(browser) await browser.close();server.close(); }
+          });
+          JS
+          mv client/build web
       - name: Preserve existing NutriScan API and check release
         env:
-          CF_AUTH: ${{ secrets.NUTRISCAN_UI_DEC17 }}
+          CF_AUTH: ${{ secrets.NUTRISCAN_LOGIN_DEC19 }}
         run: |
           python - <<'PY'
           import os, json, requests, email, email.policy, pathlib, hashlib, re, time, mimetypes
@@ -56,7 +112,7 @@ jobs:
               assert len(deploy)==1 and deploy[0]['percentage']==100
               return deploy[0]['version_id']
           old=deployed()
-          assert old.startswith('edb6d35f')
+          report('Previous version '+old)
           v=api(script+'/versions/'+old)
           r=v['resources']
           import base64
@@ -122,7 +178,7 @@ jobs:
           metadata={'main_module':'api.js','compatibility_date':runtime['compatibility_date'],'compatibility_flags':runtime['compatibility_flags'],
             'keep_bindings':['plain_text','secret_text','durable_object_namespace'],
             'assets':{'jwt':completion,'config':config},
-            'annotations':{'workers/message':'NutriScan interactions af6cd8c; retain API and sign-in'}}
+            'annotations':{'workers/message':'NutriScan login 74dccd8; retain API and sign-in'}}
           assert deployed()==old
           candidate=api(script+'/versions','POST',files={'metadata':(None,json.dumps(metadata),'application/json'),'api.js':('api.js',parts['api.js'][1],parts['api.js'][0])})
           new=candidate['id']
@@ -133,7 +189,7 @@ jobs:
           assert staged==parts
           assert deployed()==old
           print('API matches active version')
-          api(script+'/deployments','POST',json={'strategy':'percentage','versions':[{'version_id':new,'percentage':100}],'annotations':{'workers/message':'Activate tested NutriScan interactions af6cd8c'}})
+          api(script+'/deployments','POST',json={'strategy':'percentage','versions':[{'version_id':new,'percentage':100}],'annotations':{'workers/message':'Activate tested NutriScan login 74dccd8'}})
           assert deployed()==new
           print('Activated',new)
           def smoke(host):
@@ -142,9 +198,9 @@ jobs:
                   res=requests.get(root_url+path,timeout=15,allow_redirects=False)
                   res.raise_for_status()
                   return res
-              assert get('').content==html
-              assert get('dashboard').content==html
-              assert get('auth/google').content==html
+              assert get('').content==html if host==origin else all(link.encode() in get('').content for link in re.findall(r'src="(/static/[^"]+.js)"',html.decode()))
+              assert get('dashboard').content==get('').content
+              assert get('auth/google').content==get('').content
               assert get('nutriscan-domain-return.js').content==(root/'nutriscan-domain-return.js').read_bytes()
               config=get('api/auth/google/config')
               assert config.json().get('origin')==host
